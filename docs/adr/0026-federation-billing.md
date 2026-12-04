@@ -16,7 +16,7 @@
   - Друг администратор: 403 („Only an owner of the organization can choose its plan.“). Чете страницата и историята, без форми.
   - Друг акаунт: 404, както за несъществуваща организация.
   - Асоциация, национален орган или неодобрена организация: 409, а страницата казва защо.
-- Цените са от матрицата: **$99 на месец**, **$990 годишно**, с „Proposed price (not final)“ (DEFAULT D09). Годишна цена има само Federation.
+- Цените са от матрицата: **$99 на месец**, **$990 годишно** ($900 от 04.12.2026, [ADR 0091](0091-plan-pages-organizations.md)), с „Proposed price (not final)“ (DEFAULT D09). Годишна цена има само Federation.
 - Federation остава `planned` в матрицата и на `/plans` (D12). Продава се за това, което дава сега (`ORGANIZATION_PURCHASABLE_PLANS`, `FEDERATION_BENEFITS_NOW` в `src/server/entitlements/plans.ts`; CLAUDE.md §11): членовете, свързаните школи и събитията на организацията без месечна граница. Под „For organizations“ на `/plans` едно изречение води собственика към страницата на организацията. Бутон за плащане там няма.
 - Новата страница е `/dashboard/organization/<id>/billing` (`billing.organization`, `GET /api/v1/billing/organizations/{organizationId}`). Тестовото плащане се връща към нея (`backHref`).
 

@@ -139,7 +139,7 @@ test('@M23 an administrator starts a trial without a card; the owner continues y
   await expect(visible(page.getByTestId('test-mode-banner'))).toContainText('Test mode, no real charge');
   await expect(visible(page.getByTestId('organization-billing-plan'))).toHaveAttribute('data-plan', 'none');
   await expect(visible(page.getByTestId('offer-federation-month'))).toContainText('$99.00 a month');
-  await expect(visible(page.getByTestId('offer-federation-year'))).toContainText('$990.00 a year');
+  await expect(visible(page.getByTestId('offer-federation-year'))).toContainText('$900.00 a year');
   await expect(visible(page.getByTestId('federation-benefits'))).toBeVisible();
   await expect(visible(page.getByTestId('no-payments'))).toBeVisible();
   await axeBothThemes(page, '/dashboard/organization/[id]/billing (no plan)');
@@ -186,7 +186,7 @@ test('@M23 an administrator starts a trial without a card; the owner continues y
   await expect(visible(page.getByTestId('checkout-done'))).toContainText('The organization’s plan is now Federation', { timeout: 30_000 });
   await expect(visible(page.getByTestId('organization-trial'))).toHaveAttribute('data-status', 'converted');
   await expect(visible(page.getByTestId('payment-history'))).toContainText('$0.00');
-  await expect(visible(page.getByTestId('billing-subscription'))).toContainText('$990.00 a year');
+  await expect(visible(page.getByTestId('billing-subscription'))).toContainText('$900.00 a year');
   // Still inside the trial's free period: a change waits for its end.
   await expect(visible(page.getByTestId('change-plan-month'))).toHaveAttribute('data-when', 'period_end');
   await axeBothThemes(page, '/dashboard/organization/[id]/billing (continued)');
@@ -206,7 +206,7 @@ test('@M23 monthly to yearly now, monthly again at the period end and taken back
   const toYear = visible(page.getByTestId('change-plan-year'));
   await expect(toYear).toHaveAttribute('data-when', 'now');
   await toYear.getByRole('button', { name: 'Switch to yearly billing' }).click();
-  await expect(visible(page.getByTestId('billing-subscription'))).toContainText('$990.00 a year', { timeout: 30_000 });
+  await expect(visible(page.getByTestId('billing-subscription'))).toContainText('$900.00 a year', { timeout: 30_000 });
   // The prorated invoice arrives with the provider's event, which the worker applies.
   await expect
     .poll(
@@ -223,7 +223,7 @@ test('@M23 monthly to yearly now, monthly again at the period end and taken back
   await expect(toMonth).toHaveAttribute('data-when', 'period_end');
   await toMonth.getByRole('button', { name: 'Switch to monthly billing' }).click();
   await expect(visible(page.getByTestId('scheduled-change'))).toContainText('billed monthly at $99.00');
-  await expect(visible(page.getByTestId('billing-subscription'))).toContainText('$990.00 a year');
+  await expect(visible(page.getByTestId('billing-subscription'))).toContainText('$900.00 a year');
   await axeBothThemes(page, '/dashboard/organization/[id]/billing (change scheduled)');
   await visible(page.getByTestId('cancel-change-form')).getByRole('button', { name: 'Keep the current plan and billing' }).click();
   await expect(page.getByTestId('scheduled-change')).toHaveCount(0);

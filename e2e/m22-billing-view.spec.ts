@@ -140,3 +140,19 @@ test('@M22 a member never reaches the administrator pages of billing', async ({ 
   await expect(shown(page.getByText('Not available'))).toBeVisible();
   await expect(page.getByTestId('admin-billing')).toHaveCount(0);
 });
+
+test('@M22 a Student who chose Professional Sifu on /plans sees it first, and one switch shows its monthly and yearly offers', async ({ page }) => {
+  // Tester feedback 2026-12-04 (ADR 0091): the student plans alone came up, with the way to Sifu below them.
+  await signInAs(page, 'new');
+  await page.goto('/account/plan?plan=pro_sifu');
+  const other = shown(page.getByTestId('other-type'));
+  await expect(other).toContainText('Professional Sifu');
+  await expect(other).toContainText('$19 a month or $190 a year (two months free)');
+  await axeBothThemes(page, '/account/plan?plan=pro_sifu (Student)');
+  await other.getByRole('button', { name: 'Switch to a Sifu account' }).click();
+  await expect(shown(page.getByTestId('offer-pro_sifu'))).toBeVisible();
+  await expect(shown(page.getByTestId('offer-pro_sifu-year'))).toContainText('$190.00 a year');
+  await expect(shown(page.getByTestId('offer-pro_sifu-year'))).toContainText('Two months free compared with paying monthly.');
+  await expect(page.getByTestId('other-type')).toHaveCount(0);
+  await expect(shown(page.getByTestId('settings-plan'))).toContainText('Free Sifu');
+});

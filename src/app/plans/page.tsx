@@ -358,11 +358,16 @@ export default function PlansPage() {
                   approved federation subscribes, in test mode, from the organization's billing page,
                   for what the plan gives now. The link is the same for every visitor. */}
               <p className="max-w-[60ch] text-ui text-fg-muted">
-                The owner of an approved federation can subscribe in test mode, with no real charge, from{' '}
-                <Link href="/dashboard/organization" className="link text-fg">
-                  the organization&rsquo;s billing page
+                The owner of an approved federation can subscribe in test mode, with no real charge, monthly or yearly, from the
+                organization&rsquo;s billing page, where what it gives now is listed.
+              </p>
+              {/* Tester feedback 2026-12-04 (ADR 0091): one plain way to the fee, through Plan and billing,
+                  which lists the organizations the account manages. */}
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <Link href="/account/plan?plan=federation#organizations-heading" className="link inline-flex min-h-11 items-center font-semibold" data-testid="organization-billing-link">
+                  Pay for your organization
                 </Link>
-                , where what it gives now is listed.
+                <span className="text-sm text-fg-muted">{TEST_MODE_LABEL}</span>
               </p>
             </header>
             <div className="grid gap-5 sm:grid-cols-2 sm:gap-x-8">

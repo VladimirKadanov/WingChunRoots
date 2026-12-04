@@ -13,7 +13,7 @@ import { textValue } from '@/lib/form-data';
 import type { FormState } from '@/lib/form-state';
 import { getRequestPrincipal } from '@/server/auth/web';
 import type { AccountType } from '@/server/entitlements/plans';
-import { formResult } from '@/server/forms/flash';
+import { formResult, keepFormResult } from '@/server/forms/flash';
 import { formStateFromFailure, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
 
@@ -43,4 +43,17 @@ async function setAccountType(form: FormData): Promise<FormState> {
     // A refusal, or one calm message for anything unexpected: never rethrown (review round 2, recheck-2).
     return formStateFromFailure(error, accountType ? { accountType } : undefined);
   }
+}
+
+/**
+ * Tester feedback 2026-12-04 (ADR 0091): "Switch to a Sifu account" beside a paid plan of the other
+ * type (/account/plan?plan=pro_sifu from /plans): the same account.setType, then back at the paid
+ * plans with that plan still chosen. Posted by a Server Component form, so the answer is kept for the
+ * page (the account type form shows it).
+ */
+export async function switchTypeForPlanAction(form: FormData): Promise<void> {
+  const plan = textValue(form, 'plan', 40);
+  const state = await setAccountType(form);
+  const page = /^[a-z_]{1,40}$/.test(plan) ? `/account/plan?plan=${plan}` : '/account/plan';
+  await keepFormResult({ form: 'account-type', page, anchor: state.status === 'done' ? 'billing' : 'account-type-heading' }, state);
 }

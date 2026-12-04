@@ -65,7 +65,7 @@ test('@M23 the owner of the demo federation: its plan, what it gives now and the
   // Role replay P2-6: the demo federation's plan is given by the team, and the page says so.
   await expect(shown(page.getByTestId('organization-grant-note'))).toContainText('given by the WingChunRoots team');
   await expect(shown(page.getByTestId('offer-federation-month'))).toContainText('$99.00 a month');
-  await expect(shown(page.getByTestId('offer-federation-year'))).toContainText('$990.00 a year');
+  await expect(shown(page.getByTestId('offer-federation-year'))).toContainText('$900.00 a year');
   await expect(shown(page.getByText('Proposed price (not final)'))).toHaveCount(2);
   await expect(page.getByTestId('organization-trial')).toHaveCount(0);
   await expect(shown(page.getByTestId('no-payments'))).toBeVisible();
@@ -110,8 +110,25 @@ test('@M23 the administrator’s page of the demo federation says why no trial c
 test('@M23 /plans points the owner of an approved federation to the billing page, and sells nothing itself', async ({ page }) => {
   await page.goto('/plans');
   const section = shown(page.locator('section#organizations'));
-  await expect(section.getByRole('link', { name: 'the organization’s billing page' })).toHaveAttribute('href', '/dashboard/organization');
+  // Tester feedback 2026-12-04 (ADR 0091): through Plan and billing, which lists the account's organizations.
+  await expect(section.getByRole('link', { name: 'Pay for your organization' })).toHaveAttribute('href', '/account/plan?plan=federation#organizations-heading');
+  await expect(section).toContainText('$99 a month or $900 a year');
   await expect(section).toContainText('test mode, with no real charge');
   await expect(page.getByTestId('choose-federation')).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
+});
+
+test('@M23 Plan and billing lists the organizations an account manages, with the Federation fee and the way to pay it', async ({ page }) => {
+  // Tester feedback 2026-12-04 (ADR 0091): the fee was only on the organization's own page.
+  await signInAs(page, 'demo-federation-owner');
+  await page.goto('/account/plan?plan=federation');
+  await expect(shown(page.getByTestId('organization-plan-note'))).toContainText('Federation is paid by an organization');
+  const section = shown(page.getByTestId('organization-plans'));
+  await expect(section).toContainText('$99 a month or $900 a year (save $288)');
+  const row = section.getByTestId('organization-plan').filter({ hasText: 'Demo Federation North' });
+  await expect(row).toContainText('You: Owner');
+  await row.getByRole('link', { name: 'Organization plan and billing' }).click();
+  await page.waitForURL(/\/dashboard\/organization\/[0-9a-f-]+\/billing$/);
+  await expect(shown(page.getByTestId('offer-federation-year'))).toContainText('$288 less than paying monthly for a year.');
+  await axeBothThemes(page, '/dashboard/organization/[id]/billing (from Plan and billing)');
 });
