@@ -40,6 +40,8 @@ export const SERVER_ACTION_TARGETS: Readonly<Record<string, ActionTarget>> = {
   // Journey review 2026-11-26, P2-2: "My lineage is not listed".
   'src/app/dashboard/lineages/missing/actions.ts#reportMissingLineageAction': { rpc: ['lineage.reportMissing'] },
   'src/app/account/plan/actions.ts#setAccountTypeAction': { rpc: ['account.setType'] },
+  // Tester feedback 2026-12-04 (ADR 0091): "Switch to a Sifu account" beside a plan of the other type.
+  'src/app/account/plan/actions.ts#switchTypeForPlanAction': { rpc: ['account.setType'] },
   // M18: notice e-mail preferences and the one-press unsubscribe.
   'src/app/account/notifications/actions.ts#setNotificationEmailsAction': { rpc: ['notifications.preferences', 'notifications.setPreference'] },
   'src/app/unsubscribe/actions.ts#unsubscribeAction': { rpc: ['notifications.unsubscribe'] },
