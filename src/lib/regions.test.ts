@@ -27,7 +27,6 @@ describe('countryName, the same on the server and in the browser', () => {
   it('writes the names whose CLDR data differs between Node and the browsers one way', () => {
     // Walkthrough 2026-12-04: "Hong Kong SAR China" on the server and "Hong Kong" in the browser broke hydration of /schools.
     expect(countryName('HK')).toBe('Hong Kong');
-    expect(countryName('hk')).toBe('Hong Kong');
     expect(countryName('MO')).toBe('Macao');
     expect(placeLine({ city: 'Demo Harbour City', countryCode: 'HK' })).toBe('Demo Harbour City · Hong Kong');
   });

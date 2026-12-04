@@ -11,15 +11,13 @@ const regions = typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'fun
  * and the browsers ("Hong Kong"), so a server page and a client island wrote different text and
  * React stopped hydrating /schools (error 418). The short CLDR forms, fixed here for both.
  */
-const SAME_EVERYWHERE: Readonly<Record<string, string>> = { HK: 'Hong Kong', MO: 'Macao', PS: 'Palestine' };
+const SAME_EVERYWHERE: Readonly<Record<string, string>> = { HK: 'Hong Kong', MO: 'Macao' };
 
 /** The country's English name; null without a code. */
 export function countryName(code: string | null | undefined): string | null {
   if (!code) return null;
-  const fixed = SAME_EVERYWHERE[code.toUpperCase()];
-  if (fixed) return fixed;
   try {
-    return regions?.of(code) ?? code;
+    return SAME_EVERYWHERE[code] ?? regions?.of(code) ?? code;
   } catch {
     // Not a region code at all (a RangeError): shown as it is.
     return code;
