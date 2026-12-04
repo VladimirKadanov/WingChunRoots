@@ -84,10 +84,16 @@ export function OrganizationsGlance({ overview }: { overview: OrganizationOvervi
               </ul>
             </div>
           ) : null}
-          <p>
+          <p className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link href={`/dashboard/organization/${org.id}`} className={buttonVariants({ variant: 'secondary' })}>
               Manage {org.name}
             </Link>
+            {/* Walkthrough 2026-12-04 (ADR 0091): the organization's own plan and payments, one tap away. */}
+            {org.approved ? (
+              <Link href={`/dashboard/organization/${org.id}/billing`} className="link inline-flex min-h-11 items-center" data-testid="glance-billing">
+                Plan and billing
+              </Link>
+            ) : null}
           </p>
         </article>
       ))}

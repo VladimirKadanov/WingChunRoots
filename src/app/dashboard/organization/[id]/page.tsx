@@ -25,6 +25,7 @@ import { guardRoute } from '@/server/auth/web';
 import { readFormResult } from '@/server/forms/flash';
 import { pageRead, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
+import { countryName } from '@/lib/regions';
 import { ADD_ADMIN_FORM, ADD_MEMBER_FORM, DETAILS_FORM, REQUEST_SCHOOL_FORM, rowForm } from '../form-ids';
 import { AddAdminForm, AddMemberForm, DetailsForm, RequestSchoolForm, RowAction } from '../forms';
 
@@ -402,7 +403,7 @@ export default async function ManageOrganizationPage({ params, searchParams }: P
                             {s.name}
                           </Link>
                           <span className="text-sm text-fg-muted">
-                            {s.city}, {s.countryCode} · {s.statusLabel}
+                            {[s.city, countryName(s.countryCode)].filter(Boolean).join(', ')} · {s.statusLabel}
                           </span>
                         </span>
                         {org.can.administration ? (

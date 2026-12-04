@@ -31,6 +31,7 @@ import { guardRoute } from '@/server/auth/web';
 import { readFormResult } from '@/server/forms/flash';
 import { pageRead, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
+import { countryName } from '@/lib/regions';
 import { requestPilotAccessAction } from '../../actions';
 import { SCHOOL_ACTION_FORM } from '../form-ids';
 import { PIN_TEXT } from '../labels';
@@ -89,7 +90,7 @@ export default async function SchoolEditorPage({ params, searchParams }: Props) 
   const formLabel = new Map(editor.forms.map((f) => [f.key, f.label]));
   const instructorLabel = new Map(editor.instructorOptions.map((o) => [o.id, o.label]));
   const details: [string, string][] = [
-    ['City', `${school.placeName}, ${school.countryCode}`],
+    ['City', [school.placeName, countryName(school.countryCode)].filter(Boolean).join(', ')],
     ['Pin', school.point ? `${school.point.lat}, ${school.point.lng}${school.locationPrivacy === 'city_only' ? ' (private)' : ''}` : 'None'],
     ['Website', school.websiteUrl ?? '—'],
     ['E-mail', school.contactEmail ?? '—'],
@@ -99,7 +100,7 @@ export default async function SchoolEditorPage({ params, searchParams }: Props) 
   ];
 
   return (
-    <EditorShell title={school.name} lead={`${school.placeName}, ${school.countryCode} · ${school.statusLabel}`}>
+    <EditorShell title={school.name} lead={`${[school.placeName, countryName(school.countryCode)].filter(Boolean).join(', ')} · ${school.statusLabel}`}>
       {one('saved') ? (
         <OutcomeNote testId="school-saved">
           {school.status === 'active'
