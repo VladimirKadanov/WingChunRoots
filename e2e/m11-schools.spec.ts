@@ -721,3 +721,14 @@ test('@M11 no axe violations on the /schools list view and a school page in dark
     await expectNoAxeViolations(page, `/schools (${theme})`);
   }
 });
+
+test('@M11 the school finder hydrates without an error (Hong Kong reads the same on the server and in the browser)', async ({ page }) => {
+  // Walkthrough 2026-12-04: "Kowloon, Hong Kong SAR China" from the server and "Kowloon, Hong Kong"
+  // in the browser stopped React hydrating /schools (minified error 418).
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(String(error)));
+  await page.goto('/schools');
+  await expect(page.getByRole('main').filter({ visible: true }).first()).toContainText('Kowloon, Hong Kong');
+  await page.waitForLoadState('networkidle');
+  expect(errors.filter((e) => /418|hydrat/i.test(e))).toEqual([]);
+});

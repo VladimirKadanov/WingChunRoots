@@ -16,6 +16,7 @@ import { SchoolPhotosManager } from '@/components/gallery/school-photos-manager'
 import { guardRoute } from '@/server/auth/web';
 import { pageRead, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
+import { countryName } from '@/lib/regions';
 import { EditorShell, SchoolNotFound } from '../../parts';
 
 export const instant = false;
@@ -49,7 +50,7 @@ export default async function SchoolPhotosPage({ params }: Props) {
   if (!editor || !photos || !photos.canChange) return <LoadError {...SCHOOL_LOAD_ERROR} retryHref={`${page}/photos`} />;
   const school = editor.school!;
   return (
-    <EditorShell title="Logo and photos" lead={`${school.name} · ${school.placeName}, ${school.countryCode}`}>
+    <EditorShell title="Logo and photos" lead={`${school.name} · ${[school.placeName, countryName(school.countryCode)].filter(Boolean).join(', ')}`}>
       <p>
         <Link href={page} className="link inline-flex min-h-11 items-center" data-testid="back-to-school">
           Back to the school

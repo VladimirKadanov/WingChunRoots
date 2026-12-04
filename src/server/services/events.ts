@@ -42,6 +42,7 @@ import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { cacheLife } from 'next/cache';
 import * as z from 'zod';
 
+import { countryName } from '../../lib/regions';
 import { canonicalTimeZone, formatEventWhen, isTimeZone, monthKey, monthLabel, toWallTime, wallTimeToInstant } from '../../lib/event-time';
 import { writeAudit } from '../audit';
 import { hasStaff2FA, requireStaff2FA, requireUser } from '../auth/guards';
@@ -1276,7 +1277,7 @@ export async function myEvents(principal: Principal | null): Promise<MyEvents> {
       zone: when.zone,
       startsAt: r.startsAt.toISOString(),
       upcoming: r.endsAt.getTime() > now.getTime(),
-      place: r.online ? 'Online' : `${r.city ?? 'A city'}, ${r.countryCode ?? ''}`.replace(/, $/, ''),
+      place: r.online ? 'Online' : [r.city ?? 'A city', countryName(r.countryCode)].filter(Boolean).join(', '),
       organizationName: r.organizationId ? (orgName.get(r.organizationId) ?? 'An organization') : null,
       poster: posterDto(r.id, r.posterSha256, r.posterWidth, r.posterHeight),
       canChange: r.status === 'published',

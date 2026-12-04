@@ -10,17 +10,16 @@ import { Fragment, type ReactNode } from 'react';
 import { NameText } from '@/components/account/person-names';
 import { LockIcon } from '@/components/icons';
 import { cx } from '@/lib/cx';
+import { countryName } from '@/lib/regions';
 import type { LineageRefDto, PersonProfileDto } from '@/server/dto/public';
 import { PersonAvatar } from './person-avatar';
 import { aliases, LineageName, originalNames, readingLabel, readingLang, readings } from './person-name';
 import { Sep } from './relation-list';
 import { claimText, lifeText } from './status';
 
-const regionNames = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' });
-
 /** "Demo Harbour City, Hong Kong", "Bulgaria" or null: never more precise than the city (plan §6.4). */
 export function placeText(profile: Pick<PersonProfileDto, 'cityName' | 'countryCode'>): string | null {
-  const country = profile.countryCode ? (regionNames.of(profile.countryCode) ?? profile.countryCode) : null;
+  const country = countryName(profile.countryCode);
   return [profile.cityName, country].filter(Boolean).join(', ') || null;
 }
 

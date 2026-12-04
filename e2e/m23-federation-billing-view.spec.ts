@@ -132,3 +132,10 @@ test('@M23 Plan and billing lists the organizations an account manages, with the
   await expect(shown(page.getByTestId('offer-federation-year'))).toContainText('$288 less than paying monthly for a year.');
   await axeBothThemes(page, '/dashboard/organization/[id]/billing (from Plan and billing)');
 });
+
+test('@M23 the dashboard card of an approved organization links to its plan and billing', async ({ page }) => {
+  // Walkthrough 2026-12-04: the organization's payments were two pages away from the dashboard.
+  await signInAs(page, 'demo-federation-owner');
+  await page.goto('/dashboard');
+  await expect(shown(page.getByTestId('glance-billing')).first()).toHaveAttribute('href', /^\/dashboard\/organization\/[0-9a-f-]+\/billing$/);
+});

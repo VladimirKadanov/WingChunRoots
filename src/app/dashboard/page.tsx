@@ -39,6 +39,7 @@ import { serverClient } from '@/server/rpc/server';
 import type { DashboardOverview, PersonRef } from '@/server/services/dashboard';
 import type { NextStep } from '@/server/services/next-steps';
 import type { FormState } from '@/lib/form-state';
+import { countryName } from '@/lib/regions';
 import { requestPilotAccessAction } from './actions';
 import { startAnsweringAsSifuAction } from './students/requests/actions';
 import { listingForm } from './schools/form-ids';
@@ -169,7 +170,7 @@ function StudentLists({ overview }: { overview: DashboardOverview }) {
                 <span className="font-display text-lg [overflow-wrap:anywhere]">{item.name}</span>
                 <span className="flex items-center gap-1.5 text-sm text-fg-muted">
                   <PinIcon size={16} />
-                  {item.city}, {item.countryCode} · {item.roleLabel} · {item.statusLabel}
+                  {[item.city, countryName(item.countryCode)].filter(Boolean).join(', ')} · {item.roleLabel} · {item.statusLabel}
                 </span>
               </li>
             ))}
@@ -307,7 +308,7 @@ function SifuLists({
                   <span className="font-display text-lg [overflow-wrap:anywhere]">{item.name}</span>
                   <span className="flex items-center gap-1.5 text-sm text-fg-muted">
                     <PinIcon size={16} />
-                    {item.city}, {item.countryCode} · {item.roleLabel}
+                    {[item.city, countryName(item.countryCode)].filter(Boolean).join(', ')} · {item.roleLabel}
                   </span>
                 </span>
                 <span className="text-sm" data-testid="home-school-status">

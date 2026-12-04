@@ -37,6 +37,7 @@ import { Seal } from '@/components/ink/seal';
 import { PersonAvatar } from '@/components/lineage/person-avatar';
 import { cx } from '@/lib/cx';
 import { RECENT_SEARCHES_MAX, readRecentSearches, writeRecentSearches } from '@/lib/recent-searches';
+import { countryName } from '@/lib/regions';
 import { afterPaint } from './use-after-paint';
 import { releaseLayerEntry, useBackToClose } from './use-back-to-close';
 import { useMediaQuery } from './use-media-query';
@@ -164,8 +165,6 @@ function pagesFor(query: string): Item[] {
   );
 }
 
-const regionNames = typeof Intl !== 'undefined' ? new Intl.DisplayNames('en', { type: 'region', fallback: 'code' }) : null;
-const countryName = (code: string | null) => (code ? (regionNames?.of(code) ?? code) : null);
 
 const isChinese = (lang: string) => (lang === 'zh' || lang.startsWith('zh-') || lang.startsWith('yue-Han')) && !lang.includes('Latn');
 

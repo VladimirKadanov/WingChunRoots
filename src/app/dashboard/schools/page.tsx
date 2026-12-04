@@ -146,7 +146,7 @@ export default async function SchoolsDashboardPage({ searchParams }: { searchPar
                   <li key={s.id} className="grid gap-0.5 border-b border-border-subtle py-3">
                     <span className="font-display text-lg [overflow-wrap:anywhere]">{s.name}</span>
                     <span className="text-sm text-fg-muted">
-                      {s.city}, {s.countryCode} · {s.roleLabel} · {s.statusLabel}
+                      {[s.city, countryName(s.countryCode)].filter(Boolean).join(', ')} · {s.roleLabel} · {s.statusLabel}
                     </span>
                   </li>
                 ))}
@@ -165,7 +165,7 @@ export default async function SchoolsDashboardPage({ searchParams }: { searchPar
                     {s.name}
                   </Link>
                   <p className="text-sm text-fg-muted">
-                    {s.city}, {s.countryCode} · {s.statusLabel} · last edited or confirmed {formatDay(s.lastActivityAt)}
+                    {[s.city, countryName(s.countryCode)].filter(Boolean).join(', ')} · {s.statusLabel} · last edited or confirmed {formatDay(s.lastActivityAt)}
                   </p>
                   <LocationTag precision={s.locationPrivacy === 'exact' ? 'exact' : 'city'} />
                   <p className="text-sm" data-testid="own-school-pin">
@@ -222,7 +222,7 @@ export default async function SchoolsDashboardPage({ searchParams }: { searchPar
                     </p>
                     <p className="text-sm text-fg-muted">
                       {l.organization.kindLabel}
-                      {l.organization.countryCode ? `, ${l.organization.countryCode}` : ''} · {l.school.name} · {l.statusLabel}
+                      {l.organization.countryCode ? `, ${countryName(l.organization.countryCode)}` : ''} · {l.school.name} · {l.statusLabel}
                     </p>
                     <LinkAnswer linkId={l.id} pending={l.status === 'pending'} context={`${l.organization.name}, ${l.school.name}`} initial={l.initial} />
                   </li>

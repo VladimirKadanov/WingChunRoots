@@ -87,6 +87,9 @@ export default async function PlanSettingsPage({ searchParams }: { searchParams:
                 type up to five times in 24 hours.
               </p>
               <AccountTypeForm
+                // Walkthrough 2026-12-04: a new answer (or none, after a checkout) mounts the form
+                // afresh, so an earlier "Your account is now …" does not stay on screen.
+                key={typeof query.outcome === 'string' ? query.outcome : ''}
                 current={mine.accountType}
                 // DEFAULT D06: the Free Sifu limit, from the plan matrix (final check, code-3).
                 studentLimit={FREE_SIFU_STUDENT_LIMIT}
