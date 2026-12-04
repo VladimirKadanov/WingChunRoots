@@ -153,7 +153,7 @@ Tailwind CSS is, because the CSS it generates ships. The same list is on the /le
 | [drizzle-orm](https://orm.drizzle.team/) | 1.0.0-rc.4 | Apache-2.0 | none shipped |
 | [earcut](https://github.com/mapbox/earcut#readme) | 3.2.4 | ISC | [text 43](#licence-text-43) |
 | [elkjs](https://github.com/kieler/elkjs#readme) | 0.12.0 | EPL-2.0 OR GPL-3.0-or-later | [text 44](#licence-text-44) |
-| [engine.io](https://github.com/socketio/socket.io/tree/main/packages/engine.io#readme) | 6.6.11 | MIT | [text 45](#licence-text-45) |
+| [engine.io](https://github.com/socketio/socket.io/tree/main/packages/engine.io#readme) | 6.6.13 | MIT | [text 45](#licence-text-45) |
 | [engine.io-parser](https://github.com/socketio/socket.io/tree/main/packages/engine.io-parser#readme) | 5.2.3 | MIT | [text 24](#licence-text-24) |
 | [entities](https://github.com/fb55/entities#readme) | 4.5.0 | BSD-2-Clause | [text 42](#licence-text-42) |
 | [env-paths](https://github.com/sindresorhus/env-paths#readme) | 3.0.0 | MIT | [text 35](#licence-text-35) |
@@ -305,7 +305,7 @@ Tailwind CSS is, because the CSS it generates ships. The same list is on the /le
 | [use-sync-external-store](https://github.com/react/react#readme) | 1.7.0 | MIT | [text 3](#licence-text-3) |
 | [vary](https://github.com/jshttp/vary#readme) | 1.1.2 | MIT | [text 24](#licence-text-24) |
 | [when-exit](https://github.com/fabiospampinato/when-exit#readme) | 2.1.5 | MIT | [text 28](#licence-text-28) |
-| [ws](https://github.com/websockets/ws) | 8.21.3 | MIT | [text 80](#licence-text-80) |
+| [ws](https://github.com/websockets/ws) | 8.23.1 | MIT | [text 80](#licence-text-80) |
 | [xtend](https://github.com/Raynos/xtend) | 4.0.2 | MIT | [text 81](#licence-text-81) |
 | [yoctocolors](https://github.com/sindresorhus/yoctocolors#readme) | 2.2.0 | MIT | [text 35](#licence-text-35) |
 | [zod](https://zod.dev/) | 4.6.7 | MIT | [text 3](#licence-text-3) |
@@ -3848,10 +3848,10 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
 
 ### Licence text 45
 
-Used by: engine.io 6.6.11
+Used by: engine.io 6.6.13
 
 ```text
-Copyright (c) 2014-present Guillermo Rauch and Socket.IO contributors    (engine.io 6.6.11)
+Copyright (c) 2014-present Guillermo Rauch and Socket.IO contributors    (engine.io 6.6.13)
 ```
 
 ```text
@@ -5491,12 +5491,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ### Licence text 80
 
-Used by: ws 8.21.3
+Used by: ws 8.23.1
 
 ```text
-Copyright (c) 2011 Einar Otto Stangvik <einaros@gmail.com>    (ws 8.21.3)
-Copyright (c) 2013 Arnout Kazemier and contributors    (ws 8.21.3)
-Copyright (c) 2016 Luigi Pinca and contributors    (ws 8.21.3)
+Copyright (c) 2011 Einar Otto Stangvik <einaros@gmail.com>    (ws 8.23.1)
+Copyright (c) 2013 Arnout Kazemier and contributors    (ws 8.23.1)
+Copyright (c) 2016 Luigi Pinca and contributors    (ws 8.23.1)
 ```
 
 ```text
