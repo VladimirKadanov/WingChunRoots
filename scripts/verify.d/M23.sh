@@ -172,7 +172,7 @@ check "the writing spec runs alone (PUBLIC_WRITE_SPECS), the view spec in the de
 check "the organization billing page and the trial section are screen states" bash -c "f=e2e/screenshots.spec.ts; grep -qF 'organization-billing-\${who}' \$f && grep -qF \"name: 'admin-organization-trial'\" \$f"
 int_titles=(
   'the owner of an approved federation subscribes monthly ($99) with the test card; the plan follows the applied events'
-  'yearly costs $990 and is billed once a year'
+  'yearly costs $900 and is billed once a year'
   'refuses another admin, a non-admin, an association, an organization not yet approved, an individual purchase and another account’s checkout'
   'monthly to yearly takes effect now with the unused part credited; yearly to monthly waits for the period end and can be taken back'
   'an administrator starts a 12-month trial with no card; the admins are told; one trial per organization'

@@ -61,7 +61,9 @@ export default async function PlanSettingsPage({ searchParams }: { searchParams:
   // A failed read shows the error state in the app shell, with "Try again" (final check, requirements-2).
   const requestHeaders = await headers();
   const client = serverClient(requestHeaders, guard.principal);
-  const [mine, organizations] = await Promise.all([pageRead(client.plans.mine()), pageRead(client.organizations.mine())]);
+  const organizationsRead = pageRead(client.organizations.mine());
+  const mine = await pageRead(client.plans.mine());
+  const organizations = await organizationsRead;
   if (!mine) return <LoadError {...PLAN_LOAD_ERROR} retryHref="/account/plan" />;
   // Tester feedback 2026-12-04 (ADR 0091): an organization's plan is paid on its own billing page;
   // this page lists the organizations the account administers, so the Federation fee is findable here.
