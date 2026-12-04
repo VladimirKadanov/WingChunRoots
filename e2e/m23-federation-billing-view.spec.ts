@@ -111,7 +111,7 @@ test('@M23 /plans points the owner of an approved federation to the billing page
   await page.goto('/plans');
   const section = shown(page.locator('section#organizations'));
   // Tester feedback 2026-12-04 (ADR 0091): through Plan and billing, which lists the account's organizations.
-  await expect(section.getByRole('link', { name: 'Pay for your organization' })).toHaveAttribute('href', '/account/plan?plan=federation#organizations-heading');
+  await expect(section.getByRole('link', { name: 'Your organization’s plan' })).toHaveAttribute('href', '/account/plan?plan=federation#organizations-heading');
   await expect(section).toContainText('$99 a month or $900 a year');
   await expect(section).toContainText('test mode, with no real charge');
   await expect(page.getByTestId('choose-federation')).toHaveCount(0);

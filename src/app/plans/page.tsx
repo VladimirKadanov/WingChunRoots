@@ -365,7 +365,7 @@ export default function PlansPage() {
                   which lists the organizations the account manages. */}
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <Link href="/account/plan?plan=federation#organizations-heading" className="link inline-flex min-h-11 items-center font-semibold" data-testid="organization-billing-link">
-                  Pay for your organization
+                  Your organization’s plan
                 </Link>
                 <span className="text-sm text-fg-muted">{TEST_MODE_LABEL}</span>
               </p>
