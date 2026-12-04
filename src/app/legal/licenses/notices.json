@@ -1162,7 +1162,7 @@
     },
     {
       "name": "engine.io",
-      "version": "6.6.11",
+      "version": "6.6.13",
       "license": "MIT",
       "author": "Guillermo Rauch",
       "homepage": "https://github.com/socketio/socket.io/tree/main/packages/engine.io#readme",
@@ -2378,7 +2378,7 @@
     },
     {
       "name": "ws",
-      "version": "8.21.3",
+      "version": "8.23.1",
       "license": "MIT",
       "author": "Einar Otto Stangvik",
       "homepage": "https://github.com/websockets/ws",
@@ -3505,7 +3505,7 @@
       {
         "line": "Copyright (c) 2014-present Guillermo Rauch and Socket.IO contributors",
         "packages": [
-          "engine.io 6.6.11"
+          "engine.io 6.6.13"
         ]
       }
     ],
@@ -3744,19 +3744,19 @@
       {
         "line": "Copyright (c) 2011 Einar Otto Stangvik <einaros@gmail.com>",
         "packages": [
-          "ws 8.21.3"
+          "ws 8.23.1"
         ]
       },
       {
         "line": "Copyright (c) 2013 Arnout Kazemier and contributors",
         "packages": [
-          "ws 8.21.3"
+          "ws 8.23.1"
         ]
       },
       {
         "line": "Copyright (c) 2016 Luigi Pinca and contributors",
         "packages": [
-          "ws 8.21.3"
+          "ws 8.23.1"
         ]
       }
     ],

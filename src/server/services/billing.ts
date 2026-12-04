@@ -58,7 +58,7 @@ import {
   type PlanCode,
   purchasablePlans,
   TEST_MODE_LABEL,
-  YEARLY_SAVING_NOTE,
+  yearlySavingNote,
 } from '../entitlements/plans';
 import type { Transaction } from '../jobs/outbox';
 import { logger } from '../log';
@@ -299,14 +299,14 @@ export interface BillingOffer {
   price: string;
   priceLabel: typeof PROPOSED_PRICE_LABEL;
   summary: string;
-  /** The yearly offer: what it saves (two months free); null for monthly. */
+  /** The yearly offer: what it saves (two months free; Federation: $288 less); null for monthly. */
   saving: string | null;
 }
 
 /** One offer of a paid plan and billing period. */
 function offerOf(code: PlanCode, interval: BillingInterval): BillingOffer[] {
   if (!billingPrice(code, interval)) return [];
-  return [{ planCode: code, planName: PLANS[code].name, interval, price: priceText(code, interval), priceLabel: PROPOSED_PRICE_LABEL, summary: PLANS[code].summary, saving: interval === 'year' ? YEARLY_SAVING_NOTE : null }];
+  return [{ planCode: code, planName: PLANS[code].name, interval, price: priceText(code, interval), priceLabel: PROPOSED_PRICE_LABEL, summary: PLANS[code].summary, saving: interval === 'year' ? yearlySavingNote(code) : null }];
 }
 
 export interface MyBilling {

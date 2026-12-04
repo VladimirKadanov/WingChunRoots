@@ -2985,6 +2985,8 @@ const ACTIONS: { action: string; row: string; form: FormFrom; roles: Who[]; call
   { action: 'src/app/dashboard/places/missing/actions.ts#reportMissingPlaceAction', row: 'places.reportMissing', form: same, roles: ['anonymous', 'member'] },
   { action: 'src/app/dashboard/lineages/missing/actions.ts#reportMissingLineageAction', row: 'lineage.reportMissing', form: same, roles: ['anonymous', 'member'] },
   { action: 'src/app/account/plan/actions.ts#setAccountTypeAction', row: 'account.setType', form: same, roles: ['anonymous', 'owner'] },
+  // Tester feedback 2026-12-04 (ADR 0091): the same account.setType beside a plan of the other type (a Server Component form: one argument).
+  { action: 'src/app/account/plan/actions.ts#switchTypeForPlanAction', row: 'account.setType', form: same, roles: ['anonymous', 'owner'], call: (fn, form) => fn(form) },
   { action: 'src/app/admin/grants/actions.ts#createGrantAction', row: 'grants.create', form: same, roles: ['anonymous', 'member', 'adminNo2fa', 'admin'] },
   { action: 'src/app/admin/grants/actions.ts#revokeGrantAction', row: 'grants.revoke', form: same, roles: ['anonymous', 'member', 'party', 'adminNo2fa', 'admin'] },
   { action: 'src/app/admin/grants/actions.ts#closeRequestAction', row: 'grants.closeRequest', form: same, roles: ['anonymous', 'member', 'party', 'adminNo2fa', 'admin'] },

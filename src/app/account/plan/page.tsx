@@ -24,10 +24,11 @@ import { SettingsNav } from '@/components/account/settings-nav';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { formatDay, untilPlanEnd } from '@/lib/dates';
 import { guardRoute } from '@/server/auth/web';
-import { FREE_SIFU_STUDENT_LIMIT } from '@/server/entitlements/plans';
+import { formatPrice, FREE_SIFU_STUDENT_LIMIT, PLANS } from '@/server/entitlements/plans';
 import { readFormResult } from '@/server/forms/flash';
 import { pageRead } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
+import { PROPOSED_PRICE_LABEL } from '@/server/services/plans';
 import { BillingSections } from './_billing/sections';
 import { AccountTypeForm } from './forms';
 
@@ -60,8 +61,14 @@ export default async function PlanSettingsPage({ searchParams }: { searchParams:
   // A failed read shows the error state in the app shell, with "Try again" (final check, requirements-2).
   const requestHeaders = await headers();
   const client = serverClient(requestHeaders, guard.principal);
+  const organizationsRead = pageRead(client.organizations.mine());
   const mine = await pageRead(client.plans.mine());
+  const organizations = await organizationsRead;
   if (!mine) return <LoadError {...PLAN_LOAD_ERROR} retryHref="/account/plan" />;
+  // Tester feedback 2026-12-04 (ADR 0091): an organization's plan is paid on its own billing page;
+  // this page lists the organizations the account administers, so the Federation fee is findable here.
+  const orgs = organizations?.organizations ?? [];
+  const wantsFederation = query.plan === 'federation';
   const badge = mine.instructor.status === 'verified' ? 'verified' : mine.instructor.status === 'unverified' ? 'unconfirmed' : null;
 
   return (
@@ -150,6 +157,43 @@ export default async function PlanSettingsPage({ searchParams }: { searchParams:
           {/* Role replay 2026-11-25, P2-13 (ADR 0068): the subscription, the paid plans and the
               invoices are part of this page; /dashboard/billing redirects here. */}
           <BillingSections principal={principal} requestHeaders={requestHeaders} query={query} />
+
+          {orgs.length > 0 || wantsFederation ? (
+            <Section id="organizations-heading" title="Your organizations">
+              <div className="grid gap-4" data-testid="organization-plans">
+                <p className="max-w-[60ch] text-ui text-fg-muted">
+                  An organization pays for its own plan, apart from yours. Federation costs {formatPrice(PLANS.federation.price)}{' '}
+                  <span className="text-sm">({PROPOSED_PRICE_LABEL.toLowerCase()})</span>; an owner of an approved federation chooses it on the
+                  organization&apos;s billing page.
+                </p>
+                {orgs.length === 0 ? (
+                  <p className="text-ui">
+                    You don&apos;t manage an organization yet.{' '}
+                    <Link href="/dashboard/organization/apply" className="link inline-flex min-h-11 items-center">
+                      Register your organization
+                    </Link>
+                  </p>
+                ) : (
+                  <ul className="grid">
+                    {orgs.map((org) => (
+                      <li key={org.id} className="grid gap-1 border-b border-border-subtle py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-4" data-testid="organization-plan">
+                        <div>
+                          <p className="text-ui font-semibold">{org.name}</p>
+                          <p className="text-sm text-fg-muted">
+                            {org.kindLabel} · You: {org.roleLabel} · Plan: {org.plan.label}
+                            {org.plan.until ? ` ${untilPlanEnd(org.plan.until)}` : ''}
+                          </p>
+                        </div>
+                        <Link href={`/dashboard/organization/${org.id}/billing`} className="link inline-flex min-h-11 items-center">
+                          {org.role === 'owner' && org.status === 'active' ? 'Organization plan and billing' : 'See the organization’s plan'}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </Section>
+          ) : null}
 
           {/* The e-mail settings of the notices were a section here until the usability review of
               2026-11: an old /dashboard/settings#notifications-heading link (an e-mail, a bookmark)

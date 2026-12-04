@@ -285,7 +285,7 @@ The proposed integration is Stripe Checkout, with a separate PayPal subscription
 - Preserve records when a trial expires without payment; restrict paid administrative features.
 - Source dates such as 25 September 2026 are examples, not actual trial deadlines.
 
-The later annual price example is $990, while an earlier proposal was $799. Neither is approved.
+The later annual price example is $990, while an earlier proposal was $799. Neither is approved. Tester feedback of 2026-12-04 (ADR 0091) set the working proposal in the app to $900 a year.
 
 ### 10.3 Independent downstream subscriptions
 

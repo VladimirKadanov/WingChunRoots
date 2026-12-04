@@ -137,7 +137,7 @@ describe('Federation checkout', () => {
     expect(before).toMatchObject({ you: { role: 'owner', canManage: true }, plan: { code: null }, subscription: null, offersNote: null, testModeLabel: 'Test mode, no real charge' });
     expect(before.offers.map((o) => `${o.planCode}/${o.interval}/${o.price}/${o.priceLabel}`)).toEqual([
       'federation/month/$99.00 a month/Proposed price (not final)',
-      'federation/year/$990.00 a year/Proposed price (not final)',
+      'federation/year/$900.00 a year/Proposed price (not final)',
     ]);
     // Only what exists now (CLAUDE.md §11).
     expect(before.benefits.length).toBeGreaterThan(0);
@@ -166,11 +166,11 @@ describe('Federation checkout', () => {
     await expect(startCheckout(owner.principal, { planCode: 'federation', interval: 'year', organizationId }, meta)).rejects.toMatchObject({ code: 'CONFLICT' });
   });
 
-  it('yearly costs $990 and is billed once a year', async () => {
+  it('yearly costs $900 and is billed once a year', async () => {
     const { owner, organizationId } = await approvedOrganization('m23-yearly');
     const { subscription } = await federationSubscription(owner.principal, organizationId, 'year');
     expect(subscription.interval).toBe('year');
-    expect((await invoicesOf(subscription.id)).map((i) => i.amountCents)).toEqual([99000]);
+    expect((await invoicesOf(subscription.id)).map((i) => i.amountCents)).toEqual([90000]);
     const days = (subscription.currentPeriodEnd.getTime() - subscription.currentPeriodStart.getTime()) / DAY;
     expect(days).toBeGreaterThanOrEqual(365);
   });
@@ -254,11 +254,11 @@ describe('switching plans and billing periods (DEFAULT M23, question 2)', () => 
     const row = await subscriptionRow(subscription.id);
     expect(row).toMatchObject({ interval: 'year', planCode: 'federation', scheduledPlanCode: null });
     expect((row.currentPeriodEnd.getTime() - Date.now()) / DAY).toBeGreaterThan(360);
-    // The first month was barely used: the yearly invoice is $990 less (almost) all of $99.
+    // The first month was barely used: the yearly invoice is $900 less (almost) all of $99.
     const amounts = (await invoicesOf(subscription.id)).map((i) => i.amountCents);
     expect(amounts).toHaveLength(2);
-    expect(amounts[1]).toBeLessThan(99000);
-    expect(amounts[1]).toBeGreaterThanOrEqual(99000 - 9900);
+    expect(amounts[1]).toBeLessThan(90000);
+    expect(amounts[1]).toBeGreaterThanOrEqual(90000 - 9900);
     // The grant follows the new period; the plan never paused.
     const [grant] = await getDb().select().from(entitlementGrant).where(eq(entitlementGrant.id, row.grantId!));
     expect(grant!.endsAt!.getTime()).toBe(row.currentPeriodEnd.getTime());
@@ -457,7 +457,7 @@ describe('the federation trial', () => {
 
     await moveTestClock((await anAdmin()).principal, { subscriptionId: sub!.id, step: 'period_end' }, meta);
     await applyPendingBillingEvents();
-    expect((await invoicesOf(sub!.id)).map((i) => i.amountCents)).toEqual([0, 99000]);
+    expect((await invoicesOf(sub!.id)).map((i) => i.amountCents)).toEqual([0, 90000]);
     expect(await subscriptionRow(sub!.id)).toMatchObject({ status: 'active' });
   });
 });

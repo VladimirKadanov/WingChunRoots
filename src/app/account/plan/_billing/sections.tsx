@@ -15,12 +15,15 @@ import { LoadError } from '@/components/account/load-error';
 import { BILLING_LOAD_ERROR } from '@/components/account/load-errors/billing';
 import { SubscriptionStatusTag, TestModeBanner } from '@/components/billing/status';
 import { CheckIcon, DashIcon } from '@/components/icons';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { formatDay } from '@/lib/dates';
 import type { Principal } from '@/server/auth/principal';
-import { PLANS, type PlanCode } from '@/server/entitlements/plans';
+import { formatPrice, PLANS, type PlanCode } from '@/server/entitlements/plans';
 import { readFormResult } from '@/server/forms/flash';
 import { pageRead } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
+import { PROPOSED_PRICE_LABEL } from '@/server/services/plans';
+import { switchTypeForPlanAction } from '../actions';
 import { CancelForm, CheckoutForm, ConfirmingRefresh, ResumeForm } from './forms';
 import { SubscriptionChanges } from './changes';
 import { CANCEL_CHANGE_FORM, CANCEL_FORM, changePlanFormId, CHECKOUT_FORM, checkoutFormId, RESUME_FORM } from './form-ids';
@@ -61,6 +64,9 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
   const wanted = one(query.plan) as PlanCode;
   const wantedPlan = Object.hasOwn(PLANS, wanted) ? PLANS[wanted] : null;
   const otherType = wantedPlan && !live && !mine.offers.some((o) => o.planCode === wanted) && wantedPlan.audience !== mine.accountType && wantedPlan.audience !== 'organization';
+  // Tester feedback 2026-12-04 (ADR 0091): Federation from /plans is bought on an organization's
+  // billing page, listed further down this page.
+  const organizationPlan = wantedPlan?.audience === 'organization';
   const confirming = mine.checkout !== null && mine.checkout.status === 'open' && query.cancelled !== '1' && !live;
 
   return (
@@ -143,6 +149,43 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
               {mine.grantNote}
             </p>
           ) : null}
+          {/* Tester feedback 2026-12-04 (ADR 0091): a paid plan of the other account type, chosen on
+              /plans, comes first with its price and a one-step switch, so a Student who chose
+              Professional Sifu does not land on the student plans alone. */}
+          {otherType && wantedPlan ? (
+            <section aria-labelledby="other-type-heading" className="grid gap-3 rounded-sm border-2 border-fg p-4" data-testid="other-type">
+              <h2 id="other-type-heading" className="font-display text-2xl">
+                {wantedPlan.name}
+              </h2>
+              <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                <span className="font-display text-xl tabular">{formatPrice(wantedPlan.price)}</span>
+                <span className="text-sm text-fg-muted">{PROPOSED_PRICE_LABEL}</span>
+              </p>
+              <p className="max-w-[52ch] text-ui text-fg-muted">{wantedPlan.summary}</p>
+              <p className="max-w-[60ch] text-ui">
+                {wantedPlan.name} is for {wantedPlan.audience === 'sifu' ? 'Sifu' : 'Student'} accounts, and yours is a{' '}
+                {mine.accountType === 'sifu' ? 'Sifu' : 'Student'} account. Switch the account type to choose it, monthly or yearly.
+              </p>
+              <form action={switchTypeForPlanAction} className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <input type="hidden" name="accountType" value={wantedPlan.audience === 'sifu' ? 'sifu' : 'student'} />
+                <input type="hidden" name="plan" value={wantedPlan.code} />
+                <button type="submit" className={buttonVariants({ variant: 'primary' })} data-testid="switch-type-for-plan">
+                  Switch to a {wantedPlan.audience === 'sifu' ? 'Sifu' : 'Student'} account
+                </button>
+                <Link href="/account/plan#account-type-heading" className="link inline-flex min-h-11 items-center">
+                  Read about account types first
+                </Link>
+              </form>
+            </section>
+          ) : null}
+          {organizationPlan ? (
+            <p className="max-w-[60ch] text-ui" data-testid="organization-plan-note">
+              Federation is paid by an organization, not by a person.{' '}
+              <Link href="#organizations-heading" className="link inline-flex min-h-11 items-center">
+                Your organizations and their plans
+              </Link>
+            </p>
+          ) : null}
           {mine.offers.length > 0 ? (
             <section aria-labelledby="offers-heading" className="grid gap-4">
               <h2 id="offers-heading" className="font-display text-2xl">
@@ -152,14 +195,6 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
                 <CheckoutForm key={`${offer.planCode}-${offer.interval}`} offer={offer} testModeLabel={mine.testModeLabel} chosen={offer.planCode === wanted} initial={offer.interval === 'year' ? yearlyCheckoutState : checkoutState} />
               ))}
             </section>
-          ) : null}
-          {otherType && wantedPlan ? (
-            <p className="max-w-[60ch] text-ui text-fg-muted" data-testid="other-type">
-              {wantedPlan.name} is for {wantedPlan.audience === 'sifu' ? 'Sifu' : 'Student'} accounts.{' '}
-              <Link href="/account/plan#account-type-heading" className="link inline-flex min-h-11 items-center">
-                Change your account type
-              </Link>
-            </p>
           ) : null}
 
           <section aria-labelledby="history-heading" className="grid gap-4">
