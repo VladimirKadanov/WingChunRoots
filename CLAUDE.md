@@ -29,10 +29,10 @@ The full table, with reasons and deviations, is in `docs/adr/0001-stack.md`. Pin
 |---|---|
 | Node.js | 26.12.1 in `.nvmrc` (CI, Docker, cloud sessions); `engines.node` `>=26.12.1` (a security release; `scripts/cloud-setup.sh` installs it from nodejs.org) |
 | pnpm | 12.14.0 (`packageManager`; install with `npm install --global pnpm@<version>`, never Corepack) |
-| Next.js | 16.4.1 — App Router, Turbopack, Cache Components, Partial Prefetching, React Compiler |
+| Next.js | 16.4.5 — App Router, Turbopack, Cache Components, Partial Prefetching, React Compiler |
 | React | 19.3.1 |
 | TypeScript | 6.0.3 (typescript-eslint 8.71 supports < 6.1) |
-| Lint | ESLint 9.39.5, eslint-config-next 16.4.1, typescript-eslint 8.71.2, eslint-plugin-react-hooks 7.1.1 |
+| Lint | ESLint 9.39.5, eslint-config-next 16.4.5, typescript-eslint 8.71.2, eslint-plugin-react-hooks 7.1.1 |
 | Tests | Vitest 5.0.5; Playwright 1.64.1 with `@axe-core/playwright` 4.14.0 |
 | Database | PostgreSQL 18.6 + PostGIS 3.6 in Docker Compose and CI; PostgreSQL 16 + PostGIS 3.4 in cloud sessions |
 
