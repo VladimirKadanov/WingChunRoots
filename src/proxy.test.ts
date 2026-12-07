@@ -6,7 +6,7 @@
 // there; a check that fails or runs past its short deadline (recheck-7) never hides a page.
 
 import { NextRequest, type NextResponse } from 'next/server';
-// The docs name it unstable_doesProxyMatch; Next.js 16.4.1 still exports the middleware name.
+// The docs name it unstable_doesProxyMatch; Next.js 16.4.5 still exports the middleware name.
 import { getRewrittenUrl, isRewrite, unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

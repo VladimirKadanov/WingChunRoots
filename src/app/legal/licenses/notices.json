@@ -362,7 +362,7 @@
     },
     {
       "name": "@next/env",
-      "version": "16.4.1",
+      "version": "16.4.5",
       "license": "MIT",
       "author": "Next.js Team",
       "homepage": "https://github.com/vercel/next.js#readme",
@@ -1578,7 +1578,7 @@
     },
     {
       "name": "next",
-      "version": "16.4.1",
+      "version": "16.4.5",
       "license": "MIT",
       "author": null,
       "homepage": "https://nextjs.org/",
@@ -3128,7 +3128,7 @@
       {
         "line": "Copyright (c) 2025 Vercel, Inc.",
         "packages": [
-          "next 16.4.1"
+          "next 16.4.5"
         ]
       },
       {

@@ -53,7 +53,7 @@ Tailwind CSS is, because the CSS it generates ships. The same list is on the /le
 | [@maplibre/maplibre-gl-style-spec](https://maplibre.org/maplibre-style-spec/) | 26.5.0 | ISC | [text 14](#licence-text-14) |
 | [@maplibre/mlt](https://github.com/maplibre/maplibre-tile-spec/#readme) | 1.3.0 | (MIT OR Apache-2.0) | [text 15](#licence-text-15) |
 | [@maplibre/vt-pbf](https://github.com/maplibre/vt-pbf#readme) | 4.3.3 | MIT | [text 16](#licence-text-16) |
-| [@next/env](https://github.com/vercel/next.js#readme) | 16.4.1 | MIT | none shipped |
+| [@next/env](https://github.com/vercel/next.js#readme) | 16.4.5 | MIT | none shipped |
 | [@noble/ciphers](https://paulmillr.com/noble/) | 2.4.0 | MIT | [text 17](#licence-text-17) |
 | [@noble/hashes](https://paulmillr.com/noble/) | 2.4.0 | MIT | [text 17](#licence-text-17) |
 | [@opentelemetry/api](https://github.com/open-telemetry/opentelemetry-js/tree/main/api) | 1.9.1 | Apache-2.0 | [text 18](#licence-text-18) |
@@ -205,7 +205,7 @@ Tailwind CSS is, because the CSS it generates ships. The same list is on the /le
 | [nanoid](https://github.com/ai/nanoid#readme) | 3.3.20 | MIT | [text 58](#licence-text-58) |
 | [nanostores](https://github.com/nanostores/nanostores#readme) | 1.5.5 | MIT | [text 58](#licence-text-58) |
 | [negotiator](https://github.com/jshttp/negotiator#readme) | 0.6.3 | MIT | [text 24](#licence-text-24) |
-| [next](https://nextjs.org/) | 16.4.1 | MIT | [text 25](#licence-text-25) |
+| [next](https://nextjs.org/) | 16.4.5 | MIT | [text 25](#licence-text-25) |
 | [nodemailer](https://nodemailer.com/) | 10.1.7 | MIT-0 | [text 59](#licence-text-59) |
 | [non-error](https://github.com/sindresorhus/non-error#readme) | 0.1.0 | MIT | [text 35](#licence-text-35) |
 | [normalize-path](https://github.com/jonschlinkert/normalize-path) | 3.0.0 | MIT | [text 26](#licence-text-26) |
@@ -2329,7 +2329,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### Licence text 25
 
-Used by: ajv 8.20.0, bytewise-core 1.2.3, cron-parser 5.10.2, html5parser 3.0.0, jose 6.2.12, kysely 0.29.6, ms 2.1.3, next 16.4.1, pg-boss 12.38.0, pg-connection-string 2.14.1, pino 10.4.0, quick-format-unescaped 4.0.4, real-require 1.0.0, reselect 5.3.0, safe-stable-stringify 2.5.0, tsconfig-paths 4.2.0, typewise-core 1.2.0
+Used by: ajv 8.20.0, bytewise-core 1.2.3, cron-parser 5.10.2, html5parser 3.0.0, jose 6.2.12, kysely 0.29.6, ms 2.1.3, next 16.4.5, pg-boss 12.38.0, pg-connection-string 2.14.1, pino 10.4.0, quick-format-unescaped 4.0.4, real-require 1.0.0, reselect 5.3.0, safe-stable-stringify 2.5.0, tsconfig-paths 4.2.0, typewise-core 1.2.0
 
 ```text
 Copyright (c) 2015-2021 Evgeny Poberezkin    (ajv 8.20.0)
@@ -2339,7 +2339,7 @@ Copyright (c) 2020 acrazing    (html5parser 3.0.0)
 Copyright (c) 2018 Filip Skokan    (jose 6.2.12)
 Copyright (c) 2022 Sami Koskimäki    (kysely 0.29.6)
 Copyright (c) 2020 Vercel, Inc.    (ms 2.1.3)
-Copyright (c) 2025 Vercel, Inc.    (next 16.4.1)
+Copyright (c) 2025 Vercel, Inc.    (next 16.4.5)
 Copyright (c) 2016 Tim Jones    (pg-boss 12.38.0)
 Copyright (c) 2014 Iced Development    (pg-connection-string 2.14.1)
 Copyright (c) 2016-present Matteo Collina, David Mark Clements and the Pino contributors listed at <https://github.com/pinojs/pino#the-team> and in the README file.    (pino 10.4.0)
