@@ -6,6 +6,10 @@
 #   deploy/staging/staging.sh deploy [<commit>]    run a version (default: the newest main)
 #   deploy/staging/staging.sh seed-demo            stage 1: demo data and every kind of account
 #   deploy/staging/staging.sh clean-start          stage 2: delete everything, start an empty database
+#   deploy/staging/staging.sh clean-start --keep-accounts [<demo e-mail>...]
+#                                                  the same, but the accounts with a real address
+#                                                  (not @example.test) and the demo ones named keep
+#                                                  their sign-in, 2FA and role
 #   deploy/staging/staging.sh make-admin <e-mail>  an account that signed up and turned on TOTP becomes admin
 #   deploy/staging/staging.sh password             change the site password
 #   deploy/staging/staging.sh backup               archive now (database + files), then the off-site copy
@@ -175,13 +179,80 @@ cmd_totp_key() {
     "import { base32Encode } from './src/server/auth/otp.ts'; console.log(base32Encode(new TextEncoder().encode(process.env.E2E_TOTP_SECRET)))"
 }
 
+# The tables an account needs to sign in as before: the account (role, account type, time zone),
+# its password, its 2FA key, its sign-up consents and its notification settings. Everything else
+# (profile, teachers, schools, plans, sessions, notifications) starts empty.
+KEEP_ACCOUNT_TABLES=(auth_user auth_account auth_two_factor consent_record notification_preference)
+# Demo accounts are left out unless named: a named one keeps demo sign-in on (only it remains).
+KEEP_ACCOUNT_FILTER="email NOT LIKE '%@example.test'"
+
+# psql as the database owner inside the postgres container, on the application database.
+db_psql() {
+  dc exec -T postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$POSTGRES_USER" -d wingchunroots "$@"' psql "$@"
+}
+
+# Columns of a table, in order, without generated ones (a COPY cannot write those).
+table_columns() {
+  db_psql -At -c "SELECT string_agg(quote_ident(column_name), ',' ORDER BY ordinal_position) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '$1' AND is_generated = 'NEVER' AND generation_expression IS NULL"
+}
+
+# Writes the kept accounts into directory $1: <table>.columns and <table>.copy for each table.
+export_accounts() {
+  local out="$1" table columns where
+  for table in "${KEEP_ACCOUNT_TABLES[@]}"; do
+    columns="$(table_columns "$table")"
+    [ -n "$columns" ] || die "table $table not found: nothing changed"
+    if [ "$table" = auth_user ]; then where="$KEEP_ACCOUNT_FILTER"; else where="user_id IN (SELECT id FROM auth_user WHERE $KEEP_ACCOUNT_FILTER)"; fi
+    printf '%s\n' "$columns" > "${out}/${table}.columns"
+    db_psql -c "COPY (SELECT $columns FROM $table WHERE $where) TO STDOUT" > "${out}/${table}.copy"
+  done
+}
+
+# Loads what export_accounts wrote, in one transaction.
+import_accounts() {
+  local in="$1" table
+  {
+    printf 'BEGIN;\n'
+    for table in "${KEEP_ACCOUNT_TABLES[@]}"; do
+      printf 'COPY %s (%s) FROM STDIN;\n' "$table" "$(cat "${in}/${table}.columns")"
+      cat "${in}/${table}.copy"
+      printf '\\.\n'
+    done
+    printf 'COMMIT;\n'
+  } | db_psql
+}
+
 cmd_clean_start() {
   need_env
-  local confirm stamp dir aside
-  cat <<EOF
+  local confirm stamp dir aside keep="" kept="" count named="" address
+  case "${1:-}" in
+    "") ;;
+    --keep-accounts)
+      keep=1
+      shift
+      for address in "$@"; do
+        [[ "$address" =~ ^demo-[a-z0-9._-]+@example\.test$ ]] || die "not a demo address: $address (real addresses are kept anyway)"
+        named="${named:+${named},}'${address}'"
+      done
+      [ -z "$named" ] || KEEP_ACCOUNT_FILTER="(${KEEP_ACCOUNT_FILTER} OR email IN (${named}))"
+      ;;
+    *) die "usage: staging.sh clean-start [--keep-accounts [<demo e-mail>...]]" ;;
+  esac
+  if [ -n "$keep" ]; then
+    count="$(db_psql -At -c "SELECT count(*) FROM auth_user WHERE $KEEP_ACCOUNT_FILTER")"
+    cat <<EOF
+staging: this DELETES every person, school, photo, plan and e-mail on this server, and every demo account
+staging: not named, and starts an empty database. These $count account(s) stay: same e-mail, password,
+staging: 2FA and role. They sign in again and fill in their profile from the start.
+staging: A last archive is taken first and kept aside in $(backup_dir)/before-clean-<time>/.
+EOF
+    db_psql -At -c "SELECT '  ' || email || '  (' || role || ', ' || account_type || CASE WHEN two_factor_enabled THEN ', 2FA' ELSE '' END || ')' FROM auth_user WHERE $KEEP_ACCOUNT_FILTER ORDER BY email"
+  else
+    cat <<EOF
 staging: this DELETES every account, person, school, photo and e-mail on this server and starts an
 staging: empty database. A last archive is taken first and kept aside in $(backup_dir)/before-clean-<time>/.
 EOF
+  fi
   read -rp "Type DELETE EVERYTHING to continue: " confirm
   [ "$confirm" = "DELETE EVERYTHING" ] || die "nothing changed"
 
@@ -191,11 +262,23 @@ EOF
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   aside="${dir}/before-clean-${stamp}"
   mkdir -p "$aside"
+  if [ -n "$keep" ]; then
+    # Password hashes and 2FA keys: readable by deploy only, removed once they are back in.
+    kept="${aside}/kept-accounts"
+    (umask 077 && mkdir -p "$kept")
+    export_accounts "$kept"
+    log "kept accounts saved aside: $(($(wc -l < "${kept}/auth_user.copy"))) account(s)"
+  fi
   # Old archives would restore the demo data; the erasure ledger belongs to the old accounts.
   find "$dir" -mindepth 1 -maxdepth 1 ! -name 'before-clean-*' ! -name 'backup.log' -exec mv -t "$aside" {} +
   install -d "${dir}/erasures"
 
-  set_env WCR_DEMO_SIGN_IN ""
+  if [ -n "$named" ]; then
+    # A kept demo account signs in only with the switch on; the other demo accounts are gone.
+    set_env WCR_DEMO_SIGN_IN 1
+  else
+    set_env WCR_DEMO_SIGN_IN ""
+  fi
   dc down --remove-orphans
   local project volume
   project="$(sed -n 's/^name: *//p' docker-compose.yml)"
@@ -206,6 +289,19 @@ EOF
   wait_healthy
   log "loading the city list (the only reference data an empty database needs)"
   pnpm -s geo:load
+  if [ -n "$kept" ]; then
+    import_accounts "$kept"
+    rm -rf "$kept"
+    log "done: the database is empty except for these accounts:"
+    db_psql -At -c "SELECT '  ' || email || '  (' || role || CASE WHEN two_factor_enabled THEN ', 2FA' ELSE '' END || ')' FROM auth_user ORDER BY email"
+    cat <<EOF
+staging: they sign in with their old password (and 2FA code) and fill in their profile again.
+staging: A new administrator: sign up, confirm in https://mail.$(get_env STAGING_HOST), turn on 2FA, then
+staging: deploy/staging/staging.sh make-admin <their e-mail>
+staging: then run deploy/staging/staging.sh backup once and check that the nightly archive is set up.
+EOF
+    return 0
+  fi
   cat <<EOF
 staging: done: the database is empty. For each of the two administrators:
 staging:   1. sign up on https://$(get_env STAGING_HOST)/sign-up with their real e-mail address;
@@ -275,12 +371,12 @@ case "$command" in
   seed-demo) cmd_seed_demo ;;
   demo-logins) cmd_demo_logins ;;
   totp-key) cmd_totp_key ;;
-  clean-start) cmd_clean_start ;;
+  clean-start) cmd_clean_start "$@" ;;
   make-admin) cmd_make_admin "$@" ;;
   password) cmd_password ;;
   backup) cmd_backup ;;
   install-cron) cmd_install_cron ;;
   status) cmd_status ;;
   logs) need_env; dc logs --no-color --tail 200 "$@" ;;
-  *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
