@@ -472,4 +472,9 @@ export const BG_ARCHIVE: AdminDict = {
   "Add the photo": "Добави снимката",
   "That did not work. Try again.": "Не се получи. Опитайте отново.",
   "The connection failed. Try again.": "Връзката прекъсна. Опитайте отново.",
+  "Type the name in any spelling. Every record of the archive is found, shown on the public pages or not.": "Напишете името в произволно изписване. Намират се всички записи в архива, независимо дали са на публичните страници.",
+  "Searching…": "Търсене…",
+  "No record matches. Close this and type the name in the field: the form can create the record with the link.": "Няма такъв запис. Затворете това и напишете името в полето: формата може да създаде записа заедно с връзката.",
+  "The search did not answer. Type the name or the address in the field instead.": "Търсенето не отговори. Вместо това напишете името или адреса в полето.",
+  "Member’s own record: its links are not entered here.": "Собствен запис на член: връзките му не се въвеждат тук.",
 };

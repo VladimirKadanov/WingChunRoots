@@ -20,6 +20,7 @@ import { NameText } from '@/components/account/person-names';
 import { LoadError } from '@/components/account/load-error';
 import { PageRedirect } from '@/components/account/page-redirect';
 import { getAdminT } from '@/components/admin/i18n/server';
+import { archivePickWords } from '@/components/admin/pick-words';
 import type { AdminT } from '@/components/admin/i18n/translate';
 import { OutcomeNote } from '@/components/relationships/parts';
 import { buttonVariants } from '@/components/ui/button-variants';
@@ -562,6 +563,7 @@ export default async function ArchiveLineagePage({ params, searchParams }: { par
               idempotencyKey={randomUUID()}
               initial={addResult}
               person={person || undefined}
+              pick={{ teacher: archivePickWords(t, t('Choose the teacher')), student: archivePickWords(t, t('Choose the student')) }}
             />
           </div>
         </Section>

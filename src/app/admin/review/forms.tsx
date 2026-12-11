@@ -508,7 +508,7 @@ export function ArchiveForm({ record, initial }: { record: ArchiveRecordView; in
         rows={2}
         maxLength={800}
         defaultValue={record.aliases.join('\n') || undefined}
-        hint={t('Other ways the name is written in Latin letters, one on each line. Shown as “Also known as”; the search finds the record by each.')}
+        hint={t('Other Latin spellings, one on each line. The search finds the record by each.')}
         state={state}
         className="max-w-[34rem]"
       />
@@ -525,7 +525,7 @@ export function ArchiveForm({ record, initial }: { record: ArchiveRecordView; in
         autoComplete="off"
         hint={
           selects.lifeStatus === 'unknown'
-            ? t('While it is not known whether the person is alive, the record and its links stay hidden. Choose “Deceased” once a death is recorded: give a year of birth or death that shows it, or attach a file.')
+            ? t('Stays hidden while it is not known. For “Deceased”, give a year that shows the death or attach a file.')
             : undefined
         }
         state={state}
@@ -540,11 +540,11 @@ export function ArchiveForm({ record, initial }: { record: ArchiveRecordView; in
       </SelectField>
       {record.lifeStatus === 'unknown' && record.yearsShowDeath ? (
         <p className="max-w-[60ch] rounded-sm bg-surface-2 px-4 py-3 text-ui" data-testid="years-show-death">
-          {t('The years of this record show that the person has died. Choose “Deceased” and write the reason; no file is needed.')}
+          {t('The years show that the person has died: choose “Deceased” and write the reason; no file is needed.')}
         </p>
       ) : null}
       {historical ? (
-        <TextField form={formId} name="era" label={labels.era} optional autoComplete="off" maxLength={60} defaultValue={record.era ?? undefined} hint={t('In English, shown on the public pages after the years, for example "active 1850s to 1880s".')} state={state} className="max-w-[34rem]" />
+        <TextField form={formId} name="era" label={labels.era} optional autoComplete="off" maxLength={60} defaultValue={record.era ?? undefined} hint={t('In English, shown after the years: "active 1850s to 1880s".')} state={state} className="max-w-[34rem]" />
       ) : null}
       <TextAreaField form={formId} name="bio" label={t('Biography (English)')} optional maxLength={20000} rows={10} lang="en" defaultValue={record.bio ?? undefined} state={state} className="max-w-[40rem]" />
       <EvidenceUploader

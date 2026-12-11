@@ -15,7 +15,7 @@ import type { AdminT } from '@/components/admin/i18n/translate';
 import { CheckboxField, FormMessage, SelectField, SubmitButton, TextField, useFocusOnError, useFormId } from '@/components/account/fields';
 import { TextAreaField } from '@/components/account/textarea-field';
 import { EvidenceUploader } from '@/components/evidence/uploader';
-import { ArchivePick } from '@/components/admin/archive-pick';
+import { ArchivePick, type ArchivePickWords } from '@/components/admin/archive-pick';
 import { fieldId, type FormState, IDLE } from '@/lib/form-state';
 import { discardEvidenceAction } from '../../dashboard/teachers/historical/actions';
 import { addLinkAction, createLineageAction, createRecordAction, endLinkAction, updateLineageAction } from './actions';
@@ -179,7 +179,7 @@ export function CreateRecordForm({
       <TextField form={formId} name="primaryName" label={labels.primaryName} autoComplete="off" maxLength={120} defaultValue={name} hint={t("The everyday spelling, shown as the person's name.")} state={state} className="max-w-[34rem]" />
       {/* Walkthrough 2026-12-11 (ADR 0093): offered once the service found a record with this name. */}
       {state.status === 'error' && (state.fields?.allowDuplicate || state.values?.allowDuplicate === 'on') ? (
-        <CheckboxField form={formId} name="allowDuplicate" label={labels.allowDuplicate} hint={t('Tick only when you are sure: two records of one person have to be merged later.')} state={state} />
+        <CheckboxField form={formId} name="allowDuplicate" label={labels.allowDuplicate} hint={t('Two records of one person have to be merged later.')} state={state} />
       ) : null}
       <div className="grid gap-3 sm:max-w-[34rem]">
         <TextField form={formId} name="originalName" label={labels.originalName} optional autoComplete="off" maxLength={120} state={state} />
@@ -204,7 +204,7 @@ export function CreateRecordForm({
         optional
         rows={2}
         maxLength={800}
-        hint={t('Other ways the name is written in Latin letters, one on each line. Shown as “Also known as”; the search finds the record by each.')}
+        hint={t('Other Latin spellings, one on each line. The search finds the record by each.')}
         state={state}
         className="max-w-[34rem]"
       />
@@ -217,7 +217,7 @@ export function CreateRecordForm({
         name="lifeStatus"
         label={labels.lifeStatus}
         autoComplete="off"
-        hint={t('Choose “Deceased” for a person who has died: only such a record can be shown. With “Not known whether alive” the record and its links stay hidden until a death is recorded.')}
+        hint={t('Only a “Deceased” record can be shown. “Not known whether alive” stays hidden until a death is recorded.')}
         state={state}
         defaultValue="deceased"
         className="max-w-[34rem]"
@@ -226,7 +226,7 @@ export function CreateRecordForm({
         <option value="unknown">{t('Not known whether alive (stays hidden)')}</option>
       </SelectField>
       {/* Journey review 2026-11-26 (P1-3, ADR 0077): the era the public pages show. */}
-      <TextField form={formId} name="era" label={labels.era} optional autoComplete="off" maxLength={60} hint={t('In English, shown on the public pages after the years, for example "active 1850s to 1880s".')} state={state} className="max-w-[34rem]" />
+      <TextField form={formId} name="era" label={labels.era} optional autoComplete="off" maxLength={60} hint={t('In English, shown after the years: "active 1850s to 1880s".')} state={state} className="max-w-[34rem]" />
       <TextAreaField form={formId} name="bio" label={labels.bio} optional maxLength={20000} rows={8} lang="en" state={state} className="max-w-[40rem]" />
       {/* Owner feedback 2026-12-11 (ADR 0092): public at once, before its links. */}
       <CheckboxField
@@ -244,7 +244,7 @@ export function CreateRecordForm({
         inputId={fieldId(formId, 'evidenceIds')}
         error={state.status === 'error' ? state.fields?.evidenceIds : undefined}
       />
-      <TextAreaField form={formId} name="reason" label={labels.reason} optional maxLength={2000} rows={3} hint={t('A note on where the record comes from; kept in the audit log with your name and role.')} state={state} className="max-w-[40rem]" />
+      <TextAreaField form={formId} name="reason" label={labels.reason} optional maxLength={2000} rows={3} hint={t('Where the record comes from; kept in the audit log.')} state={state} className="max-w-[40rem]" />
       <div>
         <SubmitButton pending={pending} pendingLabel={t('Creating…')}>
           {t('Create the record')}
@@ -262,7 +262,10 @@ export function AddLinkForm({
   idempotencyKey,
   initial,
   person,
+  pick,
 }: {
+  /** The words of "Find by name" for each field, from the server page (archivePickWords). */
+  pick: { teacher: ArchivePickWords; student: ArchivePickWords };
   lineage: { id: string; slug: string };
   teacherSlug?: string;
   studentSlug?: string;
@@ -288,11 +291,11 @@ export function AddLinkForm({
       <div className="grid gap-3 sm:max-w-[40rem] sm:grid-cols-2">
         <div className="grid content-start gap-2">
           <TextField form={formId} name="teacherSlug" label={labels.teacherSlug} {...slugField} defaultValue={teacherSlug} hint={t("The teacher's name in any spelling, or the record's address.")} state={state} />
-          <ArchivePick inputId={fieldId(formId, 'teacherSlug')} label={t('Choose the teacher')} />
+          <ArchivePick inputId={fieldId(formId, 'teacherSlug')} words={pick.teacher} />
         </div>
         <div className="grid content-start gap-2">
           <TextField form={formId} name="studentSlug" label={labels.studentSlug} {...slugField} defaultValue={studentSlug} hint={t("The student's name in any spelling, or the record's address.")} state={state} />
-          <ArchivePick inputId={fieldId(formId, 'studentSlug')} label={t('Choose the student')} />
+          <ArchivePick inputId={fieldId(formId, 'studentSlug')} words={pick.student} />
         </div>
       </div>
       <div className="grid gap-3 sm:max-w-[34rem] sm:grid-cols-2">
@@ -316,7 +319,7 @@ export function AddLinkForm({
         form={formId}
         name="createMissing"
         label={labels.createMissing}
-        hint={t('For a name in Latin letters that no record has. The new record is of a person who has died; add the name in its own script, the years and the rest on its record page afterwards.')}
+        hint={t('For a new name in Latin letters. The record is of a person who has died; add the rest on its page.')}
         state={state}
       />
       <EvidenceUploader
