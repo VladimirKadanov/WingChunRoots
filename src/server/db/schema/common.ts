@@ -82,6 +82,9 @@ export const DATE_PRECISIONS = ['year', 'month', 'day', 'unknown'] as const;
 export const LINK_CERTAINTIES = ['documented', 'traditional', 'disputed'] as const;
 export const PUBLIC_SOURCE_MAX = 300;
 export const PERSON_ERA_MAX = 60;
+/** Walkthrough 2026-12-11 (ADR 0093): the years of birth and death of a historical record. */
+export const PERSON_YEAR_MIN = 1000;
+export const PERSON_YEAR_MAX = 2100;
 
 // --- Evidence and moderation (plan §6.2) -------------------------------------------------------
 export const SCAN_STATUSES = ['pending', 'clean', 'rejected'] as const;

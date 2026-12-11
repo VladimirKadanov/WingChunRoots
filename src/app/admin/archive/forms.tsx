@@ -29,7 +29,10 @@ const recordLabels = (t: AdminT) => ({
   originalLang: t('Script of that name'),
   jyutping: 'Jyutping',
   pinyin: t('Pinyin'),
+  aliases: t('Other spellings'),
   lifeStatus: t('Life status'),
+  birthYear: t('Year of birth'),
+  deathYear: t('Year of death'),
   era: t('Era'),
   bio: t('Biography (English)'),
   reason: t('Reason'),
@@ -62,7 +65,6 @@ function LineageFields({ formId, state, start }: { formId: string; state: FormSt
         label={labels.rootSlug}
         optional
         autoComplete="off"
-        spellCheck={false}
         autoCapitalize="none"
         translate="no"
         maxLength={200}
@@ -172,21 +174,37 @@ export function CreateRecordForm({ scripts, back, name, initial }: { scripts: { 
         <TextField form={formId} name="jyutping" label={labels.jyutping} optional autoComplete="off" spellCheck={false} autoCapitalize="none" maxLength={120} hint={t('For example: sou1 zuk1 cing4')} state={state} />
         <TextField form={formId} name="pinyin" label={labels.pinyin} optional autoComplete="off" spellCheck={false} autoCapitalize="none" maxLength={120} state={state} />
       </div>
+      {/* Walkthrough 2026-12-11 (ADR 0093): other Latin spellings; the search finds the record by each. */}
+      <TextAreaField
+        form={formId}
+        name="aliases"
+        label={labels.aliases}
+        optional
+        rows={2}
+        maxLength={800}
+        hint={t('Other ways the name is written in Latin letters, one on each line. Shown as “Also known as”; the search finds the record by each.')}
+        state={state}
+        className="max-w-[34rem]"
+      />
+      <div className="grid gap-3 sm:max-w-[34rem] sm:grid-cols-2">
+        <TextField form={formId} name="birthYear" label={labels.birthYear} optional autoComplete="off" inputMode="numeric" maxLength={4} state={state} />
+        <TextField form={formId} name="deathYear" label={labels.deathYear} optional autoComplete="off" inputMode="numeric" maxLength={4} state={state} />
+      </div>
       <SelectField
         form={formId}
         name="lifeStatus"
         label={labels.lifeStatus}
         autoComplete="off"
-        hint={t('A person whose life status is not known is treated as living: the record and its links stay off the public pages until the evidence shows a death.')}
+        hint={t('Choose “Deceased” for a person who has died: only such a record can be shown. With “Not known whether alive” the record and its links stay hidden until a death is recorded.')}
         state={state}
         defaultValue="deceased"
         className="max-w-[34rem]"
       >
         <option value="deceased">{t('Deceased')}</option>
-        <option value="unknown">{t('Not known')}</option>
+        <option value="unknown">{t('Not known whether alive (stays hidden)')}</option>
       </SelectField>
       {/* Journey review 2026-11-26 (P1-3, ADR 0077): the era the public pages show. */}
-      <TextField form={formId} name="era" label={labels.era} optional autoComplete="off" maxLength={60} hint={t('Shown on the public pages, for example "d. 1901" or "active 1850s to 1880s".')} state={state} className="max-w-[34rem]" />
+      <TextField form={formId} name="era" label={labels.era} optional autoComplete="off" maxLength={60} hint={t('In English, shown on the public pages after the years, for example "active 1850s to 1880s".')} state={state} className="max-w-[34rem]" />
       <TextAreaField form={formId} name="bio" label={labels.bio} optional maxLength={20000} rows={8} lang="en" hint={t('Up to 20,000 characters.')} state={state} className="max-w-[40rem]" />
       {/* Owner feedback 2026-12-11 (ADR 0092): public at once, before its links. */}
       <CheckboxField
@@ -204,7 +222,7 @@ export function CreateRecordForm({ scripts, back, name, initial }: { scripts: { 
         inputId={fieldId(formId, 'evidenceIds')}
         error={state.status === 'error' ? state.fields?.evidenceIds : undefined}
       />
-      <TextAreaField form={formId} name="reason" label={labels.reason} maxLength={2000} rows={3} hint={reasonHint(t)} state={state} className="max-w-[40rem]" />
+      <TextAreaField form={formId} name="reason" label={labels.reason} optional maxLength={2000} rows={3} hint={t('A note on where the record comes from; kept in the audit log with your name and role.')} state={state} className="max-w-[40rem]" />
       <div>
         <SubmitButton pending={pending} pendingLabel={t('Creating…')}>
           {t('Create the record')}

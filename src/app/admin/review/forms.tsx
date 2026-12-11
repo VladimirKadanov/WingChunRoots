@@ -457,11 +457,18 @@ export function ArchiveForm({ record, initial }: { record: ArchiveRecordView; in
     primaryName: t('Name in Latin letters'),
     originalName: t('Name in its own script'),
     originalLang: t('Script'),
+    jyutping: 'Jyutping',
+    pinyin: t('Pinyin'),
+    aliases: t('Other spellings'),
+    birthYear: t('Year of birth'),
+    deathYear: t('Year of death'),
+    era: t('Era'),
     lifeStatus: t('Life status'),
     bio: t('Biography'),
     reason: t('Reason'),
     evidenceIds: t('Evidence'),
   };
+  const historical = record.kind === 'historical';
   return (
     <form id={formId} action={action} noValidate aria-busy={pending || undefined} className="grid gap-6" data-testid="archive-form">
       <FormMessage form={formId} state={state} labels={labels} />
@@ -488,20 +495,57 @@ export function ArchiveForm({ record, initial }: { record: ArchiveRecordView; in
           ))}
         </SelectField>
       </div>
+      {/* Walkthrough 2026-12-11 (ADR 0093): everything the create form takes is corrected here too. */}
+      <div className="grid gap-3 sm:max-w-[34rem] sm:grid-cols-2">
+        <TextField form={formId} name="jyutping" label={labels.jyutping} optional autoComplete="off" spellCheck={false} autoCapitalize="none" maxLength={120} defaultValue={record.jyutping ?? undefined} hint={t('For example: sou1 zuk1 cing4')} state={state} />
+        <TextField form={formId} name="pinyin" label={labels.pinyin} optional autoComplete="off" spellCheck={false} autoCapitalize="none" maxLength={120} defaultValue={record.pinyin ?? undefined} state={state} />
+      </div>
+      <TextAreaField
+        form={formId}
+        name="aliases"
+        label={labels.aliases}
+        optional
+        rows={2}
+        maxLength={800}
+        defaultValue={record.aliases.join('\n') || undefined}
+        hint={t('Other ways the name is written in Latin letters, one on each line. Shown as “Also known as”; the search finds the record by each.')}
+        state={state}
+        className="max-w-[34rem]"
+      />
+      {historical ? (
+        <div className="grid gap-3 sm:max-w-[34rem] sm:grid-cols-2">
+          <TextField form={formId} name="birthYear" label={labels.birthYear} optional autoComplete="off" inputMode="numeric" maxLength={4} defaultValue={record.birthYear?.toString()} state={state} />
+          <TextField form={formId} name="deathYear" label={labels.deathYear} optional autoComplete="off" inputMode="numeric" maxLength={4} defaultValue={record.deathYear?.toString()} state={state} />
+        </div>
+      ) : null}
       <SelectField
         form={formId}
         name="lifeStatus"
         label={labels.lifeStatus}
         autoComplete="off"
+        hint={
+          selects.lifeStatus === 'unknown'
+            ? t('While it is not known whether the person is alive, the record and its links stay hidden. Choose “Deceased” once a death is recorded: give a year of birth or death that shows it, or attach a file.')
+            : undefined
+        }
         state={state}
         className="max-w-[34rem]"
         value={selects.lifeStatus}
         onValue={(value) => setSelects((current) => ({ ...current, lifeStatus: value as typeof current.lifeStatus }))}
       >
-        <option value="unknown">{t('Not known')}</option>
+        <option value="unknown">{t('Not known whether alive (stays hidden)')}</option>
         <option value="deceased">{t('Deceased')}</option>
-        <option value="living">{t('Living')}</option>
+        {/* A historical record is of a person who has died or may have; "Living" stays only where it is set. */}
+        {!historical || record.lifeStatus === 'living' ? <option value="living">{t('Living')}</option> : null}
       </SelectField>
+      {record.lifeStatus === 'unknown' && record.yearsShowDeath ? (
+        <p className="max-w-[60ch] rounded-sm bg-surface-2 px-4 py-3 text-ui" data-testid="years-show-death">
+          {t('The years of this record show that the person has died. Choose “Deceased” and write the reason; no file is needed.')}
+        </p>
+      ) : null}
+      {historical ? (
+        <TextField form={formId} name="era" label={labels.era} optional autoComplete="off" maxLength={60} defaultValue={record.era ?? undefined} hint={t('In English, shown on the public pages after the years, for example "active 1850s to 1880s".')} state={state} className="max-w-[34rem]" />
+      ) : null}
       <TextAreaField form={formId} name="bio" label={t('Biography (English)')} optional maxLength={20000} rows={10} lang="en" defaultValue={record.bio ?? undefined} state={state} className="max-w-[40rem]" />
       <EvidenceUploader
         label={t('Link evidence')}

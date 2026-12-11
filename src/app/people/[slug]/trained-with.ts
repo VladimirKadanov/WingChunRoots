@@ -13,11 +13,17 @@ import type { PersonProfileDto } from '@/server/dto/public';
  * goes to sign-in first, with the form as `next`, so the chosen teacher survives the sign-in (the
  * dashboard guard alone would drop the query).
  */
+/** ADR 0093: the link is offered for this many years after a recorded year of death. */
+export const TRAINED_WITH_YEARS = 90;
+
 export function trainedWithHref(
-  profile: Pick<PersonProfileDto, 'slug' | 'visibility' | 'limited' | 'isOwn' | 'kind' | 'lifeStatus' | 'claimState'>,
+  profile: Pick<PersonProfileDto, 'slug' | 'visibility' | 'limited' | 'isOwn' | 'kind' | 'lifeStatus' | 'claimState' | 'deathYear'>,
   signedIn: boolean,
+  thisYear: number = new Date().getFullYear(),
 ): string | null {
   if (profile.visibility !== 'public' || profile.limited || profile.isOwn) return null;
+  // ADR 0093: nobody alive trained with a person who died that long ago.
+  if (typeof profile.deathYear === 'number' && thisYear - profile.deathYear > TRAINED_WITH_YEARS) return null;
   const teacher = `?teacher=${encodeURIComponent(profile.slug)}`;
   let path: string;
   if (profile.kind === 'historical' || profile.lifeStatus === 'deceased') path = `/dashboard/teachers/historical${teacher}`;

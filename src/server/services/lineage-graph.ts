@@ -980,12 +980,22 @@ export interface ProfileRow {
   era_text: string | null;
   /** ADR 0089: an impersonation report holds the profile while the administrators decide. */
   identity_hold: boolean;
+  /** ADR 0093: the years of a historical record; null for anyone else. */
+  birth_year: number | null;
+  death_year: number | null;
+}
+
+/** ADR 0093: "1820–1890", "b. 1820" or "d. 1890" first, then the era as the archive words it. */
+export function eraLine(birthYear: number | null, deathYear: number | null, era: string | null): string | null {
+  const years = birthYear !== null && deathYear !== null ? `${birthYear}–${deathYear}` : birthYear !== null ? `b. ${birthYear}` : deathYear !== null ? `d. ${deathYear}` : null;
+  const parts = [years, era].filter((part): part is string => !!part);
+  return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 export async function publicProfileRow(ex: Executor, personId: string): Promise<ProfileRow | null> {
   const list = await rows<ProfileRow>(
     ex,
-    sql`SELECT id::text AS id, slug, kind, life_status, stewardship, country_code, city_name, display_name, alt_names, bio, instructor_status, era_text, identity_hold
+    sql`SELECT id::text AS id, slug, kind, life_status, stewardship, country_code, city_name, display_name, alt_names, bio, instructor_status, era_text, identity_hold, birth_year, death_year
           FROM v_public_person WHERE id = ${personId}::uuid`,
   );
   return list[0] ?? null;

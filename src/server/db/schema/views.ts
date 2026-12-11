@@ -48,6 +48,9 @@ export const vPublicPerson = pgView('v_public_person', {
   eraText: text('era_text'),
   // ADR 0089 (decision 1): a moderator found an impersonation report about this profile plausible.
   identityHold: boolean('identity_hold').notNull(),
+  // ADR 0093: the years of a historical record, null for anyone else.
+  birthYear: integer('birth_year'),
+  deathYear: integer('death_year'),
 }).existing();
 
 /**

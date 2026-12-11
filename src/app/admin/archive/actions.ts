@@ -42,6 +42,14 @@ const files = (form: FormData) =>
     .filter((v): v is string => typeof v === 'string' && UUID.test(v))
     .slice(0, 20);
 
+/** A textarea with one value on each line (the other spellings of a name). */
+const lines = (value: string) =>
+  value
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .slice(0, 24);
+
 async function client() {
   return serverClient(await headers(), await getRequestPrincipal());
 }
@@ -100,7 +108,7 @@ export async function updateLineageAction(_previous: FormState, form: FormData):
 
 /** "Create the record" (archiveEditor.createRecord). Success names the new record on the editor's page. */
 export async function createRecordAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const values = keepValues(form, ['primaryName', 'originalName', 'originalLang', 'jyutping', 'pinyin', 'lifeStatus', 'era', 'bio', 'reason', 'back'], ['showPublicly']);
+  const values = keepValues(form, ['primaryName', 'originalName', 'originalLang', 'jyutping', 'pinyin', 'aliases', 'birthYear', 'deathYear', 'lifeStatus', 'era', 'bio', 'reason', 'back'], ['showPublicly']);
   // The lineage page the form was opened from, to go back to with the new record chosen.
   const back = textValue(form, 'back', 200);
   let slug: string;
@@ -114,8 +122,11 @@ export async function createRecordAction(_previous: FormState, form: FormData): 
       pinyin: textValue(form, 'pinyin', 300) || null,
       lifeStatus: (textValue(form, 'lifeStatus', 20) || '') as 'deceased',
       era: textValue(form, 'era', 200) || null,
+      aliases: lines(textValue(form, 'aliases', 2000)),
+      birthYear: textValue(form, 'birthYear', 8) || null,
+      deathYear: textValue(form, 'deathYear', 8) || null,
       bio: textValue(form, 'bio', 40000) || null,
-      reason: textValue(form, 'reason', 4000),
+      reason: textValue(form, 'reason', 4000) || null,
       evidenceIds: files(form),
       showPublicly: ticked(form, 'showPublicly'),
     });

@@ -70,6 +70,8 @@ export const SOURCE_MAX = 2000;
 export const ARCHIVE_REASON_MAX = 2000;
 /** The earliest year of a training period entered here (Wing Chun's recorded history is older than 1900). */
 export const ARCHIVE_EARLIEST_YEAR = 1600;
+/** ADR 0093: the audit reason of a record created without one. */
+export const CREATED_REASON = 'New archive record.';
 const SEARCH_LIMIT = 20;
 const LINKS_LIMIT = 500;
 
@@ -119,6 +121,43 @@ const year = z
   .union([z.number(), z.string()])
   .nullish()
   .transform((v) => (v === null || v === undefined || v === '' ? null : Number(v)));
+
+/** Walkthrough 2026-12-11 (ADR 0093): other Latin spellings of a record's name ("Also known as"). */
+export const ARCHIVE_ALIASES_MAX = 6;
+export const aliasesField = z
+  .array(z.string().max(NAME_MAX_LENGTH * 2))
+  .max(ARCHIVE_ALIASES_MAX * 4)
+  .default([])
+  .transform((list) => [...new Set(list.map((s) => cleanName(s)).filter((s) => s.length > 0))]);
+export const recordYearField = year;
+
+/** The fields a record's create and edit forms share (ADR 0093): other spellings and the years. */
+export function checkRecordExtras(
+  input: { primaryName: string | null; aliases: string[]; birthYear: number | null; deathYear: number | null; lifeStatus: string },
+  issue: (path: string, message: string) => void,
+) {
+  if (input.aliases.length > ARCHIVE_ALIASES_MAX) issue('aliases', `Write at most ${ARCHIVE_ALIASES_MAX} other spellings.`);
+  else if (input.aliases.some((a) => a.length > NAME_MAX_LENGTH || !isLatinName(a))) issue('aliases', 'Write the other spellings in Latin letters, one on each line.');
+  else if (input.primaryName && input.aliases.some((a) => a.toLowerCase() === input.primaryName!.toLowerCase())) issue('aliases', 'One of the other spellings is the same as the name above.');
+  const thisYear = new Date().getUTCFullYear();
+  for (const field of ['birthYear', 'deathYear'] as const) {
+    const value = input[field];
+    if (value !== null && (!Number.isInteger(value) || value < ARCHIVE_EARLIEST_YEAR || value > thisYear)) issue(field, `Write a year from ${ARCHIVE_EARLIEST_YEAR} to ${thisYear}, or leave it empty.`);
+  }
+  if (input.birthYear !== null && input.deathYear !== null && input.deathYear < input.birthYear) issue('deathYear', 'The year of death can’t be before the year of birth.');
+  if (input.deathYear !== null && input.lifeStatus !== 'deceased') issue('lifeStatus', 'A year of death means the person has died: choose “Deceased”.');
+}
+
+/**
+ * Walkthrough 2026-12-11 (ADR 0093): the years alone show that the person has died, so a record
+ * whose status is not known becomes "Deceased" on the editor's reason, without a file: born at
+ * least OLD_BIRTH_YEARS ago, or died at least OLD_DEATH_YEARS ago.
+ */
+export const OLD_BIRTH_YEARS = 110;
+export const OLD_DEATH_YEARS = 30;
+export function yearsShowDeath(birthYear: number | null, deathYear: number | null, thisYear = new Date().getUTCFullYear()): boolean {
+  return (birthYear !== null && thisYear - birthYear >= OLD_BIRTH_YEARS) || (deathYear !== null && thisYear - deathYear >= OLD_DEATH_YEARS);
+}
 
 function issues(ctx: z.RefinementCtx) {
   return (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
@@ -191,6 +230,11 @@ export const createRecordInput = z
     bio: text(ARCHIVE_BIO_MAX_LENGTH),
     /** Journey review 2026-11-26 (P1-3, ADR 0077): the era as the public pages say it ("d. 1901"). Optional. */
     era: text(PERSON_ERA_MAX),
+    /** ADR 0093: other Latin spellings, and the years of birth and death, each optional. */
+    aliases: aliasesField,
+    birthYear: recordYearField,
+    deathYear: recordYearField,
+    /** ADR 0093: optional when a record is created (every later change needs its reason). */
     reason: text(ARCHIVE_REASON_MAX),
     /** Optional: files this staff member uploaded for the record, linked to it. */
     evidenceIds: z.array(z.uuid({ error: ARCHIVAL_EVIDENCE_MESSAGE })).max(EVIDENCE_MAX_FILES_PER_CASE).default([]),
@@ -216,7 +260,8 @@ export const createRecordInput = z
     if (input.pinyin && (input.pinyin.length > NAME_MAX_LENGTH || !isPinyin(input.pinyin))) issue('pinyin', 'Write pinyin in Latin letters, with tone marks or tone numbers.');
     if (input.bio && input.bio.length > ARCHIVE_BIO_MAX_LENGTH) issue('bio', `Use at most ${ARCHIVE_BIO_MAX_LENGTH} characters.`);
     if (input.era && input.era.length > PERSON_ERA_MAX) issue('era', `Use at most ${PERSON_ERA_MAX} characters.`);
-    checkReason(input.reason, issue);
+    checkRecordExtras(input, issue);
+    if (input.reason && input.reason.length > ARCHIVE_REASON_MAX) issue('reason', `Use at most ${ARCHIVE_REASON_MAX} characters.`);
   });
 export type CreateRecordInput = z.input<typeof createRecordInput>;
 
@@ -774,12 +819,13 @@ export async function createArchiveRecord(principal: Principal | null, raw: Crea
     const id = uuidv7();
     const slug = slugFromName(input.primaryName!, randomBytes(4).toString('hex'));
     // DEFAULT D03: involved_only until a link is verified, or (ADR 0092) until staff show it; publication.ts decides.
-    await tx.insert(person).values({ id, slug, kind: 'historical', lifeStatus: input.lifeStatus, stewardship: 'platform', visibility: 'involved_only', createdByUserId: p.user.id, eraText: input.era });
+    await tx.insert(person).values({ id, slug, kind: 'historical', lifeStatus: input.lifeStatus, stewardship: 'platform', visibility: 'involved_only', createdByUserId: p.user.id, eraText: input.era, birthYear: input.birthYear, deathYear: input.deathYear });
     const script = input.originalName && input.originalLang ? originalScript(input.originalLang)! : null;
     const names: (typeof personName.$inferInsert)[] = [{ personId: id, kind: 'name', value: input.primaryName!, script: 'Latn', lang: 'und-Latn', isPrimary: true, sortOrder: 0 }];
     if (script && input.originalName) names.push({ personId: id, kind: 'name', value: input.originalName, script: script.script, lang: script.lang, sortOrder: 1 });
     if (input.jyutping) names.push({ personId: id, kind: 'romanization', value: input.jyutping.toLowerCase(), script: 'Latn', lang: 'yue-Latn', romanization: 'jyutping', sortOrder: 2 });
     if (input.pinyin) names.push({ personId: id, kind: 'romanization', value: input.pinyin, script: 'Latn', lang: 'zh-Latn-pinyin', romanization: 'pinyin', sortOrder: 3 });
+    input.aliases.forEach((value, i) => names.push({ personId: id, kind: 'alias', value, script: 'Latn', lang: 'und-Latn', sortOrder: 4 + i }));
     await tx.insert(personName).values(names);
     if (input.bio) await tx.insert(personBio).values({ personId: id, lang: 'en', body: input.bio });
     const keys = await writePersonKeys(tx, id);
@@ -800,10 +846,11 @@ export async function createArchiveRecord(principal: Principal | null, raw: Crea
         visibility: shown ? 'public' : 'involved_only',
         names: names.map((n) => ({ kind: n.kind, script: n.script, lang: n.lang })),
         bio: input.bio ? { lang: 'en', length: input.bio.length } : null,
+        years: { birth: input.birthYear !== null, death: input.deathYear !== null },
         searchKeys: keys,
         evidence_ids: [...new Set(input.evidenceIds)],
       },
-      reason: input.reason,
+      reason: input.reason ?? CREATED_REASON,
       evidenceIds: input.evidenceIds,
       requestId: meta.requestId,
       ipHmac: meta.ipHmac,
