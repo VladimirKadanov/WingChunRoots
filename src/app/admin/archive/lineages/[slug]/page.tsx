@@ -20,6 +20,7 @@ import { NameText } from '@/components/account/person-names';
 import { LoadError } from '@/components/account/load-error';
 import { PageRedirect } from '@/components/account/page-redirect';
 import { getAdminT } from '@/components/admin/i18n/server';
+import { archivePickWords } from '@/components/admin/pick-words';
 import type { AdminT } from '@/components/admin/i18n/translate';
 import { OutcomeNote } from '@/components/relationships/parts';
 import { buttonVariants } from '@/components/ui/button-variants';
@@ -105,8 +106,18 @@ function Frame({ t, children }: { t: AdminT; children: ReactNode }) {
 }
 
 /** The mark of a node's link from its teacher: verified, in arbitration, or without a source. */
-function NodeMark({ t, node }: { t: AdminT; node: ArchiveTreeNode }) {
-  if (!node.link) return <span className="w-14 shrink-0 text-sm text-fg-muted">{t('Root')}</span>;
+function NodeMark({ t, node, root }: { t: AdminT; node: ArchiveTreeNode; root: boolean }) {
+  // Walkthrough 2026-12-11 (ADR 0093): only the lineage's root is called the root.
+  if (!node.link) {
+    return root ? (
+      <span className="w-14 shrink-0 text-sm text-fg-muted">{t('Root')}</span>
+    ) : (
+      <span className="w-14 shrink-0 text-sm text-fg-muted">
+        <span aria-hidden="true">–</span>
+        <span className="sr-only">{t('No teacher in this lineage')}</span>
+      </span>
+    );
+  }
   if (!node.link.sourced) {
     return (
       <span className="inline-flex w-14 shrink-0 items-center gap-1 text-sm text-review">
@@ -204,6 +215,7 @@ export default async function ArchiveLineagePage({ params, searchParams }: { par
   const chosen = panel === 'missing' ? null : panel;
   const [editResult, addResult] = await Promise.all([readFormResult(LINEAGE_EDIT_FORM, query.outcome), readFormResult(LINK_ADD_FORM, query.outcome)]);
   const done = typeof query.done === 'string' ? doneText(t, query.done) : null;
+  const made = done ? one(query.made).split(',').filter((s) => SLUG.test(s)).slice(0, 2) : [];
 
   /** The address of the workspace with these choices, keeping the rest. */
   const at = (change: { open?: string[]; person?: string | null; teacher?: string; student?: string; q?: string }, anchor = '') => {
@@ -226,13 +238,15 @@ export default async function ArchiveLineagePage({ params, searchParams }: { par
   const toggle = (nodeSlug: string) => (open.includes(nodeSlug) ? open.filter((s) => s !== nodeSlug) : [...open, nodeSlug].slice(-TREE_OPEN_LIMIT));
   const linkPanel = (id: string) => `${path}/links?show=all&link=${id}#link-panel`;
 
+  const newRecord = `/admin/archive/people?new=record&back=${view.slug}${teacher ? `&teacher=${teacher}` : ''}${student ? `&student=${student}` : ''}`;
   const renderNode = (node: ArchiveTreeNode): ReactNode => {
     const isOpen = node.children !== null;
+    const loose = node.link === null && node.record.id !== view.root?.id;
     const selected = node.record.slug === person;
     return (
       <li key={`${node.record.id}-${node.link?.id ?? 'top'}`} data-node={node.record.slug} className="grid">
         <div className={`flex min-h-11 items-center gap-2 rounded-sm px-1 ${selected ? 'bg-surface-3 shadow-[inset_2px_0_0_var(--fg)]' : 'hover:bg-surface-2'}`}>
-          <span className="w-12 shrink-0 text-xs text-fg-muted tabular-nums">{t('Gen {n}', { n: node.generation })}</span>
+          <span className="w-12 shrink-0 text-xs text-fg-muted tabular-nums max-sm:hidden">{loose && view.root ? '' : t('Gen {n}', { n: node.generation })}</span>
           {node.students > 0 ? (
             <Link
               href={at({ open: toggle(node.record.slug) }, `#node-${node.record.slug}`)}
@@ -247,7 +261,7 @@ export default async function ArchiveLineagePage({ params, searchParams }: { par
           ) : (
             <span className="size-11 shrink-0" aria-hidden="true" />
           )}
-          <NodeMark t={t} node={node} />
+          <NodeMark t={t} node={node} root={node.record.id === view.root?.id} />
           <Link
             id={`node-${node.record.slug}`}
             href={at({ person: node.record.slug }, '#person-panel')}
@@ -256,7 +270,11 @@ export default async function ArchiveLineagePage({ params, searchParams }: { par
           >
             <NameText name={node.record.name} />
           </Link>
+          {node.record.original ? <NameText name={node.record.original} className="shrink-0 text-ui max-sm:hidden" /> : null}
+          {/* Walkthrough 2026-12-11 (ADR 0093): a record the public pages do not show says so here. */}
+          {node.record.shown ? null : <Missing>{t('Hidden')}</Missing>}
           <span className="truncate text-sm text-fg-muted">
+            {node.record.dates ? `${node.record.dates} · ` : ''}
             {node.students === 0 ? t('no students') : t.n(node.students, '{n} student', '{n} students')}
             {node.link && node.link.fromYear !== null ? ` · ${years(t, node.link.fromYear, node.link.toYear)}` : ''}
           </span>
@@ -292,7 +310,22 @@ export default async function ArchiveLineagePage({ params, searchParams }: { par
       {view.description ? <p className="mt-3 max-w-[60ch] whitespace-pre-line text-ui">{view.description}</p> : null}
       {done ? (
         <div key={`${String(query.done)}-${String(query.n)}`} className="mt-5 max-w-[46rem]">
-          <OutcomeNote testId="archive-outcome">{done}</OutcomeNote>
+          <OutcomeNote testId="archive-outcome">
+            {done}
+            {made.length > 0 ? (
+              <span className="mt-1 block" data-testid="outcome-made">
+                {t.n(made.length, 'A new record was created with the link. Add its details:', 'New records were created with the link. Add their details:')}{' '}
+                {made.map((s, i) => (
+                  <span key={s}>
+                    {i > 0 ? ', ' : ''}
+                    <Link href={`/admin/review/records/${s}`} className="link" translate="no">
+                      {s}
+                    </Link>
+                  </span>
+                ))}
+              </span>
+            ) : null}
+          </OutcomeNote>
         </div>
       ) : null}
 
@@ -306,7 +339,7 @@ export default async function ArchiveLineagePage({ params, searchParams }: { par
               <label htmlFor="tree-find" className="sr-only">
                 {t('Find in this lineage')}
               </label>
-              <input id="tree-find" name="q" type="search" placeholder={t('Find in this lineage')} maxLength={200} autoComplete="off" className={`${fieldClass} w-64`} />
+              <input id="tree-find" name="q" type="search" placeholder={t('Find in this lineage')} maxLength={200} autoComplete="off" className={`${fieldClass} w-64 max-w-full min-w-0 max-sm:flex-1`} />
               <input type="hidden" name="show" value="all" />
               <button type="submit" className={buttonVariants({ variant: 'secondary' })}>
                 {t('Find')}
@@ -339,6 +372,15 @@ export default async function ArchiveLineagePage({ params, searchParams }: { par
               <ul className="grid" data-testid="lineage-tree">
                 {tree.top.map(renderNode)}
               </ul>
+              {tree.unconnected.length > 0 ? (
+                <div className="grid gap-2 rounded-sm border border-border-subtle p-3" data-testid="lineage-unconnected">
+                  <h3 className="text-ui font-semibold">{t('Not connected to the root · {n}', { n: t.num(tree.unconnectedTotal) })}</h3>
+                  <p className="max-w-[60ch] text-sm text-fg-muted">
+                    {t('These teachers have links in this lineage but no teacher in it, so no line leads from the root to them and the public tree leaves them out. Add the link to their teacher, or change the root in the lineage details.')}
+                  </p>
+                  <ul className="grid">{tree.unconnected.map(renderNode)}</ul>
+                </div>
+              ) : null}
               <p className="text-sm text-fg-muted">
                 {t('Only the open branches load, so a lineage of any size stays fast. A branch lists its first {n} students; the links table has every link.', { n: TREE_CHILDREN_LIMIT })}
               </p>
@@ -381,6 +423,15 @@ export default async function ArchiveLineagePage({ params, searchParams }: { par
                 </>
               ) : null}
             </dl>
+            {/* Walkthrough 2026-12-11 (ADR 0093): why a record is hidden, and the way out. */}
+            {!chosen.record.shown && chosen.record.lifeStatus === 'unknown' && chosen.record.stewardship !== 'self' ? (
+              <p className="rounded-sm bg-surface-2 px-3 py-2 text-sm" data-testid="panel-hidden">
+                {t('Hidden: it is not known whether this person is alive, so the record and its links stay off the public pages.')}{' '}
+                <Link href={`/admin/review/records/${chosen.record.slug}`} className="link">
+                  {t('Mark as deceased on the record page')}
+                </Link>
+              </p>
+            ) : null}
             <p className="flex flex-wrap gap-x-4 text-ui">
               <Link href={`/admin/review/records/${chosen.record.slug}`} className="link inline-flex min-h-11 items-center">
                 {t('Edit the record')}
@@ -452,9 +503,9 @@ export default async function ArchiveLineagePage({ params, searchParams }: { par
         <Section id="add-link" title={t('Add a link')}>
           <p className="max-w-[60ch] text-ui text-fg-muted">
             {t(
-              "Find the teacher and the student, choose each, and give the source. Both must be records kept by the platform; a member's own links are confirmed by their teacher or by a claim. A record that is not in the archive yet:",
+              "Write the teacher and the student, and give the source. Both must be records kept by the platform; a member's own links are confirmed by their teacher or by a claim. A name that is not in the archive yet: tick the box under the form and the record is created with the link, or",
             )}{' '}
-            <Link href={`/admin/archive/people?new=record&back=${view.slug}#new-record`} className="link">
+            <Link href={`${newRecord}#new-record`} className="link">
               {t('create it first')}
             </Link>
             .
@@ -495,7 +546,7 @@ export default async function ArchiveLineagePage({ params, searchParams }: { par
             ) : (
               <p className="text-ui" data-testid="archive-search-empty">
                 {t('No record matches.')}{' '}
-                <Link href={`/admin/archive/people?new=record&back=${view.slug}&name=${encodeURIComponent(q)}#new-record`} className="link">
+                <Link href={`${newRecord}&name=${encodeURIComponent(q)}#new-record`} className="link">
                   {t('Create it')}
                 </Link>
                 .
@@ -512,6 +563,7 @@ export default async function ArchiveLineagePage({ params, searchParams }: { par
               idempotencyKey={randomUUID()}
               initial={addResult}
               person={person || undefined}
+              pick={{ teacher: archivePickWords(t, t('Choose the teacher')), student: archivePickWords(t, t('Choose the student')) }}
             />
           </div>
         </Section>

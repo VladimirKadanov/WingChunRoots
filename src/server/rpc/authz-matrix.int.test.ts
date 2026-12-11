@@ -250,8 +250,8 @@ async function historicalClaim(lifeStatus: 'deceased' | 'unknown' = 'deceased') 
 /** M26: a lineage and two historical records of the archive editor, made by the world's archivist. */
 async function archivePair() {
   const by = world.archivist.principal;
-  const teacher = await createArchiveRecord(by, { primaryName: 'Demo Matrix Archive Teacher', lifeStatus: 'deceased', reason: 'M26 matrix (fictional)' }, meta);
-  const student = await createArchiveRecord(by, { primaryName: 'Demo Matrix Archive Student', lifeStatus: 'deceased', reason: 'M26 matrix (fictional)' }, meta);
+  const teacher = await createArchiveRecord(by, { primaryName: 'Demo Matrix Archive Teacher', lifeStatus: 'deceased', allowDuplicate: true, reason: 'M26 matrix (fictional)' }, meta);
+  const student = await createArchiveRecord(by, { primaryName: 'Demo Matrix Archive Student', lifeStatus: 'deceased', allowDuplicate: true, reason: 'M26 matrix (fictional)' }, meta);
   const l = await createArchiveLineage(by, { name: `Demo Matrix Archive Lineage ${letterTag()}`, reason: 'M26 matrix (fictional)' }, meta);
   return { teacher, student, lineage: l };
 }
@@ -1587,7 +1587,7 @@ const ROWS: Row[] = [
   },
   {
     path: 'archiveEditor.createRecord',
-    make: () => ({ input: { primaryName: 'Demo Matrix Created Record', lifeStatus: 'deceased', reason: 'M26 matrix (fictional)', evidenceIds: [] } }),
+    make: () => ({ input: { primaryName: 'Demo Matrix Created Record', lifeStatus: 'deceased', allowDuplicate: true, reason: 'M26 matrix (fictional)', evidenceIds: [] } }),
     expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
   },
   {
@@ -1629,7 +1629,7 @@ const ROWS: Row[] = [
   {
     path: 'archiveEditor.publishRecord',
     make: async () => {
-      const r = await createArchiveRecord(world.archivist.principal, { primaryName: 'Demo Matrix Shown Record', lifeStatus: 'deceased', reason: 'Matrix (fictional)' }, meta);
+      const r = await createArchiveRecord(world.archivist.principal, { primaryName: 'Demo Matrix Shown Record', lifeStatus: 'deceased', allowDuplicate: true, reason: 'Matrix (fictional)' }, meta);
       return { input: { personId: r.id, reason: 'Matrix (fictional)' } };
     },
     expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
@@ -1645,7 +1645,7 @@ const ROWS: Row[] = [
   {
     path: 'archiveEditor.addPhoto',
     make: async () => {
-      const r = await createArchiveRecord(world.archivist.principal, { primaryName: 'Demo Matrix Photo Record', lifeStatus: 'deceased', reason: 'Matrix (fictional)' }, meta);
+      const r = await createArchiveRecord(world.archivist.principal, { primaryName: 'Demo Matrix Photo Record', lifeStatus: 'deceased', allowDuplicate: true, reason: 'Matrix (fictional)' }, meta);
       return { input: { personId: r.id } };
     },
     expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
@@ -1653,7 +1653,7 @@ const ROWS: Row[] = [
   {
     path: 'archiveEditor.setProfilePhoto',
     make: async () => {
-      const r = await createArchiveRecord(world.archivist.principal, { primaryName: 'Demo Matrix Profile Record', lifeStatus: 'deceased', reason: 'Matrix (fictional)' }, meta);
+      const r = await createArchiveRecord(world.archivist.principal, { primaryName: 'Demo Matrix Profile Record', lifeStatus: 'deceased', allowDuplicate: true, reason: 'Matrix (fictional)' }, meta);
       await addArchivePhoto(world.archivist.principal, { personId: r.id, file: await photoFile() }, meta);
       const second = await addArchivePhoto(world.archivist.principal, { personId: r.id, file: await photoFile() }, meta);
       return { input: { personId: r.id, photoId: second.photo.id } };
@@ -1663,7 +1663,7 @@ const ROWS: Row[] = [
   {
     path: 'archiveEditor.setVideos',
     make: async () => {
-      const r = await createArchiveRecord(world.archivist.principal, { primaryName: 'Demo Matrix Video Record', lifeStatus: 'deceased', reason: 'Matrix (fictional)' }, meta);
+      const r = await createArchiveRecord(world.archivist.principal, { primaryName: 'Demo Matrix Video Record', lifeStatus: 'deceased', allowDuplicate: true, reason: 'Matrix (fictional)' }, meta);
       return { input: { personId: r.id, videos: [{ title: 'Demo form', url: 'https://vimeo.com/123456789' }] } };
     },
     expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
@@ -3097,7 +3097,7 @@ const ACTIONS: { action: string; row: string; form: FormFrom; roles: Who[]; call
   // M26: the archive editor's forms post the procedures' fields (the files of a record or a link are uploaded first).
   { action: 'src/app/admin/archive/actions.ts#createLineageAction', row: 'archiveEditor.createLineage', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
   { action: 'src/app/admin/archive/actions.ts#updateLineageAction', row: 'archiveEditor.updateLineage', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
-  { action: 'src/app/admin/archive/actions.ts#createRecordAction', row: 'archiveEditor.createRecord', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
+  { action: 'src/app/admin/archive/actions.ts#createRecordAction', row: 'archiveEditor.createRecord', form: (i) => ({ ...same(i), allowDuplicate: 'on' }), roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
   { action: 'src/app/admin/archive/actions.ts#addLinkAction', row: 'archiveEditor.addLink', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
   { action: 'src/app/admin/archive/actions.ts#endLinkAction', row: 'archiveEditor.endLink', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
   { action: 'src/app/admin/archive/actions.ts#editLinkAction', row: 'archiveEditor.editLink', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },

@@ -155,10 +155,91 @@ describe('records', () => {
     expect(JSON.stringify(audit!.after)).not.toMatch(/Founder|演示|jin2|fictional founder/);
   });
 
-  it('refuses a name not in Latin letters, a mismatched script, bad Jyutping, a missing reason and a living status', async () => {
-    const refused = await fields(createArchiveRecord(archivist.principal, { primaryName: '演示', originalName: 'Demo', originalLang: 'zh-Hant', jyutping: 'Not Jyutping!', lifeStatus: 'deceased', reason: ' ' }, meta));
+  it('refuses a name not in Latin letters, a mismatched script, bad Jyutping, an overlong reason and a living status', async () => {
+    const refused = await fields(createArchiveRecord(archivist.principal, { primaryName: '演示', originalName: 'Demo', originalLang: 'zh-Hant', jyutping: 'Not Jyutping!', lifeStatus: 'deceased', reason: 'x'.repeat(2001) }, meta));
     expect(Object.keys(refused).sort()).toEqual(['jyutping', 'originalName', 'primaryName', 'reason']);
     expect(await code(createArchiveRecord(archivist.principal, { primaryName: 'Demo Living', lifeStatus: 'living' as 'deceased', reason: 'A fictional register.' }, meta))).toBe('BAD_REQUEST');
+  });
+
+  // Walkthrough 2026-12-11 (owner decisions, ADR 0093).
+  it('is created without a reason (the audit row says so), with other spellings and the years; the years are checked', async () => {
+    const created = await createArchiveRecord(
+      archivist.principal,
+      { primaryName: 'Demo Years Elder', lifeStatus: 'deceased', aliases: ['Demo Yeers Elder', ' Demo  Years  Senior ', 'Demo Yeers Elder'], birthYear: '1801', deathYear: 1870, era: 'active 1830s' },
+      meta,
+    );
+    const [row] = await getDb().select().from(person).where(eq(person.id, created.id));
+    expect(row).toMatchObject({ birthYear: 1801, deathYear: 1870, eraText: 'active 1830s' });
+    const names = await getDb().select({ kind: personName.kind, value: personName.value }).from(personName).where(eq(personName.personId, created.id)).orderBy(asc(personName.sortOrder));
+    expect(names).toEqual([
+      { kind: 'name', value: 'Demo Years Elder' },
+      { kind: 'alias', value: 'Demo Yeers Elder' },
+      { kind: 'alias', value: 'Demo Years Senior' },
+    ]);
+    expect((await searchArchiveRecords(archivist.principal, { q: 'yeers elder' })).records.map((r) => r.id)).toContain(created.id);
+    const [audit] = await auditsOf(created.id);
+    expect(audit).toMatchObject({ action: 'person.create', reason: 'New archive record.', after: { years: { birth: true, death: true } } });
+    expect(JSON.stringify(audit!.after)).not.toMatch(/Yeers|1801|1870/);
+
+    const base = { primaryName: 'Demo Years Refused', lifeStatus: 'deceased' as const };
+    expect(await fields(createArchiveRecord(archivist.principal, { ...base, birthYear: 1900, deathYear: 1850 }, meta))).toEqual({ deathYear: expect.stringContaining('before the year of birth') });
+    expect(Object.keys(await fields(createArchiveRecord(archivist.principal, { ...base, birthYear: 1200, deathYear: new Date().getUTCFullYear() + 1 }, meta))).sort()).toEqual(['birthYear', 'deathYear']);
+    expect(await fields(createArchiveRecord(archivist.principal, { ...base, lifeStatus: 'unknown', deathYear: 1900 }, meta))).toEqual({ lifeStatus: expect.stringContaining('Deceased') });
+    expect(await fields(createArchiveRecord(archivist.principal, { ...base, aliases: ['演示'] }, meta))).toEqual({ aliases: expect.stringContaining('Latin letters') });
+    expect(await fields(createArchiveRecord(archivist.principal, { ...base, aliases: ['demo years refused'] }, meta))).toEqual({ aliases: expect.stringContaining('same as the name') });
+  });
+
+  it('every field of the create form is corrected on the record afterwards; an edit still needs its reason', async () => {
+    const r = await record('Demo Corrected Elder');
+    const edit = { personId: r.id, primaryName: 'Demo Corrected Elder', lifeStatus: 'deceased' as const, evidenceIds: [] };
+    expect(await fields(updateArchiveRecord(archivist.principal, { ...edit, birthYear: 1820, reason: ' ' }, meta))).toEqual({ reason: expect.any(String) });
+    const saved = await updateArchiveRecord(
+      archivist.principal,
+      { ...edit, jyutping: 'Jin2 si6', pinyin: 'Yǎnshì', aliases: ['Demo Korrected Elder'], birthYear: 1820, deathYear: 1890, era: 'active 1850s', reason: 'A fictional register, page 2.' },
+      meta,
+    );
+    expect(saved.changed).toBe(true);
+    expect(saved.record).toMatchObject({ jyutping: 'jin2 si6', pinyin: 'Yǎnshì', aliases: ['Demo Korrected Elder'], birthYear: 1820, deathYear: 1890, era: 'active 1850s' });
+    expect((await searchArchiveRecords(archivist.principal, { q: 'korrected' })).records.map((x) => x.id)).toContain(r.id);
+    expect((await searchArchiveRecords(archivist.principal, { q: 'jin2 si6' })).records.map((x) => x.id)).toContain(r.id);
+    const audit = (await auditsOf(r.id)).at(-1)!;
+    expect(audit.after).toMatchObject({ changed: { jyutping: true, pinyin: true, aliases: true, era: true, years: true, primaryName: false } });
+    expect(JSON.stringify(audit.after)).not.toMatch(/Korrected|jin2|1820/);
+    // The same values again write nothing; emptied fields are removed.
+    const again = await updateArchiveRecord(archivist.principal, { ...edit, jyutping: 'jin2 si6', pinyin: 'Yǎnshì', aliases: ['Demo Korrected Elder'], birthYear: 1820, deathYear: 1890, era: 'active 1850s', reason: 'Nothing.' }, meta);
+    expect(again.changed).toBe(false);
+    // A caller that leaves the newer fields out (the edit as it was before ADR 0093) keeps them.
+    const kept = await updateArchiveRecord(archivist.principal, { ...edit, primaryName: 'Demo Corrected Elder Two', reason: 'A fictional correction.' }, meta);
+    expect(kept.record).toMatchObject({ jyutping: 'jin2 si6', pinyin: 'Yǎnshì', aliases: ['Demo Korrected Elder'], birthYear: 1820, deathYear: 1890, era: 'active 1850s' });
+    const cleared = await updateArchiveRecord(
+      archivist.principal,
+      { ...edit, primaryName: 'Demo Corrected Elder Two', jyutping: null, pinyin: '', aliases: [], birthYear: null, deathYear: '', era: null, reason: 'A fictional correction.' },
+      meta,
+    );
+    expect(cleared.record).toMatchObject({ jyutping: null, pinyin: null, aliases: [], birthYear: null, deathYear: null, era: null });
+  });
+
+  it('a record that a merge left with more other spellings than the form allows is still edited; the list only can’t grow', async () => {
+    const r = await record('Demo Manynames Elder');
+    const many = Array.from({ length: 8 }, (_, i) => `Demo Manynames Variant ${'abcdefgh'[i]}`);
+    await getDb().insert(personName).values(many.map((value, i) => ({ personId: r.id, kind: 'alias' as const, value, script: 'Latn', lang: 'und-Latn', sortOrder: 10 + i })));
+    const edit = { personId: r.id, primaryName: 'Demo Manynames Elder', lifeStatus: 'deceased' as const, evidenceIds: [], reason: 'A fictional correction.' };
+    const saved = await updateArchiveRecord(archivist.principal, { ...edit, aliases: many, birthYear: 1830 }, meta);
+    expect(saved.record).toMatchObject({ birthYear: 1830, aliases: many });
+    expect(await fields(updateArchiveRecord(archivist.principal, { ...edit, aliases: [...many, 'Demo Manynames Variant i'] }, meta))).toEqual({ aliases: expect.stringContaining('at most') });
+    const fewer = await updateArchiveRecord(archivist.principal, { ...edit, aliases: many.slice(0, 7) }, meta);
+    expect(fewer.record.aliases).toHaveLength(7);
+  });
+
+  it('a record whose status is not known becomes deceased on the reason alone when its years show the death, and with a file otherwise', async () => {
+    const r = await record('Demo Unknown Elder', 'unknown');
+    const edit = { personId: r.id, primaryName: 'Demo Unknown Elder', lifeStatus: 'deceased' as const, evidenceIds: [], reason: 'A fictional register, page 3.' };
+    const thisYear = new Date().getUTCFullYear();
+    expect(await fields(updateArchiveRecord(archivist.principal, edit, meta))).toEqual({ evidenceIds: expect.stringContaining('old enough') });
+    expect(await fields(updateArchiveRecord(archivist.principal, { ...edit, birthYear: thisYear - 80, deathYear: thisYear - 2 }, meta))).toEqual({ evidenceIds: expect.any(String) });
+    const saved = await updateArchiveRecord(archivist.principal, { ...edit, birthYear: thisYear - 130 }, meta);
+    expect(saved.record.lifeStatus).toBe('deceased');
+    expect((await auditsOf(r.id)).at(-1)!.after).toMatchObject({ deathEstablished: true, byYears: true });
   });
 });
 
@@ -277,6 +358,41 @@ describe('links', () => {
     expect(periods).toEqual([{ precision: 'unknown', startsOn: null }]);
   });
 
+  // Walkthrough 2026-12-11 (ADR 0093).
+  it('a name with no record yet gets one with the link when the editor asks; never for an address, a second namesake or another script', async () => {
+    const teacher = await record('Demo Oneshot Teacher');
+    const l = await lineageOf('Demo Archive Lineage Oneshot');
+    const base = { lineageId: l.id, teacherSlug: teacher.slug, source: 'A fictional note.' };
+    expect(await fields(addArchiveLink(archivist.principal, { ...base, studentSlug: 'Demo Oneshot Pupil', idempotencyKey: key() }, meta))).toEqual({ studentSlug: expect.stringContaining('tick “Create the record') });
+    expect(await fields(addArchiveLink(archivist.principal, { ...base, studentSlug: '演示', createMissing: true, idempotencyKey: key() }, meta))).toEqual({ studentSlug: expect.stringContaining('Latin letters') });
+    const added = await addArchiveLink(archivist.principal, { ...base, studentSlug: ' Demo  Oneshot Pupil ', createMissing: true, idempotencyKey: key() }, meta);
+    expect(added.created).toHaveLength(1);
+    expect(added.created[0]).toMatch(/^demo-oneshot-pupil-[0-9a-f]{8}$/);
+    const [made] = await getDb().select().from(person).where(eq(person.slug, added.created[0]!));
+    expect(made).toMatchObject({ kind: 'historical', lifeStatus: 'deceased', stewardship: 'platform' });
+    expect((await auditsOf(made!.id))[0]).toMatchObject({ action: 'person.create', reason: 'New archive record, created with its first link.', after: { withLink: true } });
+    // The name is on record now: the same form finds it and creates nothing.
+    const other = await record('Demo Oneshot Other');
+    const again = await addArchiveLink(archivist.principal, { ...base, teacherSlug: 'demo oneshot pupil', studentSlug: other.slug, createMissing: true, idempotencyKey: key() }, meta);
+    expect(again.created).toEqual([]);
+    // A refused link creates nothing.
+    const before = (await getDb().select({ id: person.id }).from(person)).length;
+    expect(await fields(addArchiveLink(archivist.principal, { ...base, studentSlug: 'Demo Oneshot Never', fromYear: 1200, createMissing: true, idempotencyKey: key() }, meta))).toEqual({ fromYear: expect.any(String) });
+    // What reads as an address is a mistyped address, never a new name.
+    for (const typed of ['demo-oneshot-typo', 'https://example.test/people/demo-oneshot-typo']) {
+      expect(await fields(addArchiveLink(archivist.principal, { ...base, studentSlug: typed, createMissing: true, idempotencyKey: key() }, meta))).toEqual({ studentSlug: expect.stringContaining('record address') });
+    }
+    expect((await getDb().select({ id: person.id }).from(person)).length).toBe(before);
+  });
+
+  it('a second record with a name on record is refused with the first one’s address, until the editor says it is another person', async () => {
+    const first = await record('Demo Namesake Elder');
+    const refused = await fields(createArchiveRecord(archivist.principal, { primaryName: 'demo namesake elder', lifeStatus: 'deceased' }, meta));
+    expect(refused).toEqual({ allowDuplicate: expect.stringContaining(first.slug) });
+    const second = await createArchiveRecord(archivist.principal, { primaryName: 'Demo Namesake Elder', lifeStatus: 'deceased', allowDuplicate: true }, meta);
+    expect(second.slug).not.toBe(first.slug);
+  });
+
   it('refuses a member’s own record, a cycle, the same person twice, a missing source and years out of range', async () => {
     const a = await record('Demo Cycle Alpha');
     const b = await record('Demo Cycle Beta');
@@ -331,13 +447,15 @@ describe('names, roots, showing a record, its photos and videos (ADR 0092)', () 
     const link = await addArchiveLink(archivist.principal, { lineageId: line.id, teacherSlug: '葉測試', studentSlug: `https://example.test/people/${student.slug}`, source: 'A fictional chronicle.', idempotencyKey: key() }, meta);
     expect(link.shown).toBe(true);
     await record(`${tag} Twin`);
-    await record(`${tag} Twin`);
+    // ADR 0093: a second record with a name on record is made on the editor's word.
+    await createArchiveRecord(archivist.principal, { primaryName: `${tag} Twin`, lifeStatus: 'deceased', allowDuplicate: true }, meta);
     const third = await record(`${tag} Third`);
     expect(await fields(addArchiveLink(archivist.principal, { lineageId: line.id, teacherSlug: `${tag} Twin`, studentSlug: third.slug, source: 'A fictional chronicle.', idempotencyKey: key() }, meta))).toEqual({
       teacherSlug: 'More than one record has this name. Enter the address of the one you mean: People & records shows it under the name.',
     });
     expect(await fields(addArchiveLink(archivist.principal, { lineageId: line.id, teacherSlug: `${tag} Nobody`, studentSlug: third.slug, source: 'A fictional chronicle.', idempotencyKey: key() }, meta))).toEqual({
-      teacherSlug: 'No record has this name or address. Check the spelling, or create the record first.',
+      // ADR 0093: the link form can create the record itself, and says how.
+      teacherSlug: 'No record has this name or address. Check the spelling; for a new name, tick “Create the record when a name is not in the archive yet” below.',
     });
   });
 

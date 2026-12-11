@@ -980,12 +980,15 @@ export interface ProfileRow {
   era_text: string | null;
   /** ADR 0089: an impersonation report holds the profile while the administrators decide. */
   identity_hold: boolean;
+  /** ADR 0093: the years of a historical record; null for anyone else. */
+  birth_year: number | null;
+  death_year: number | null;
 }
 
 export async function publicProfileRow(ex: Executor, personId: string): Promise<ProfileRow | null> {
   const list = await rows<ProfileRow>(
     ex,
-    sql`SELECT id::text AS id, slug, kind, life_status, stewardship, country_code, city_name, display_name, alt_names, bio, instructor_status, era_text, identity_hold
+    sql`SELECT id::text AS id, slug, kind, life_status, stewardship, country_code, city_name, display_name, alt_names, bio, instructor_status, era_text, identity_hold, birth_year, death_year
           FROM v_public_person WHERE id = ${personId}::uuid`,
   );
   return list[0] ?? null;

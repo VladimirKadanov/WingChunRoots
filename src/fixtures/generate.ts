@@ -355,6 +355,8 @@ class Builder {
       birthDate: null,
       // Journey review 2026-11-26 (P1-3, ADR 0077): a fictional era for the oldest historical records.
       eraText: historical ? (opts.gen === 0 ? 'active 1850s to 1880s' : opts.gen === 1 ? 'active 1890s to 1920s' : null) : null,
+      birthYear: null,
+      deathYear: null,
       newToWingChun: false,
       // M14: the demo photos are added by db:seed (src/server/db/seed-photos.ts), not here.
       photoId: null,

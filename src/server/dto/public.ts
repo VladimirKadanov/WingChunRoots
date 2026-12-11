@@ -189,6 +189,9 @@ export const personProfileSchema = z.object({
   bio: z.string().nullable(),
   /** Journey review 2026-11-26 (P1-3, ADR 0077): the era of a historical record ("d. 1901"); null otherwise. */
   era: z.string().nullable().optional(),
+  /** ADR 0093: the year of death of a historical record; null otherwise. */
+  deathYear: z.number().int().nullable().optional(),
+  birthYear: z.number().int().nullable().optional(),
   /**
    * M10b (DEFAULT D04/D13): a Sifu account's record is an instructor, "verified" once an archivist
    * approved their evidence and "unverified" until then; null for anyone else.

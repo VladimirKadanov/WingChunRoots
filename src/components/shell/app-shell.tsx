@@ -9,7 +9,6 @@ import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
 import { BrandMark } from '@/components/brand/brand-mark';
 import { AccountEntry, AccountSlot } from './account-entry';
-import { DEMO_NOTICE } from './demo-notice';
 import { FocusInView } from './focus-in-view';
 import { NavLinks, NavList } from './nav-links';
 import { SearchField, SearchHost } from './search-trigger';
@@ -83,11 +82,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               <AccountEntry variant="rail" />
             </Suspense>
             <ThemeMenu variant="row" />
-            {/* Folded, the notice is the badge "Demo" with the whole sentence as its name. */}
-            <p className="text-xs text-fg-subtle rail-compact:sr-only">{DEMO_NOTICE}</p>
-            <p aria-hidden="true" title={DEMO_NOTICE} className="hidden text-caption text-fg-subtle uppercase rail-compact:block">
-              Demo
-            </p>
           </div>
         </div>
         <TabBarRoom />

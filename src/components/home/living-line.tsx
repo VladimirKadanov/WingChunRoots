@@ -1,8 +1,9 @@
 'use client';
 
 // The living lineage of the home page: an ink spine of one line of a real public lineage (journey
-// review 2026-11-26, P1-4; ADR 0078: lineage.home, each name a link to the profile), or of the
-// fictional demo line when the record has none yet, and the record's search (the search palette). Untraced, the line is a pencil draft: thin strokes in
+// review 2026-11-26, P1-4; ADR 0078: lineage.home, each name a link to the profile) and the
+// record's search (the search palette). With no public lineage yet there is no line, and the
+// example searches are names of the line shown (owner decision 2026-12-11, ADR 0093). Untraced, the line is a pencil draft: thin strokes in
 // the solid dimmed tone that keep each link's pattern, with ghost seals (plan §4.7). Tapping a
 // row (or "Trace this hall's line" further down) traces the line from the
 // founder to that person: the strokes ink in at full weight one generation at a time and each
@@ -32,8 +33,12 @@ import { ROW_TONES, TRACE_LINE_EVENT, type TraceLineDetail } from './trace-line'
 /** Row height at every width (min-h-16), so the spine drawn on the server matches the rows. */
 const ROW = 64;
 const NODE_OFFSET = 12;
-// Names of the demo record (src/server/db/seed), one per way of writing them.
-const TRY = ['Ho Shek Chuk', '何石竹', 'Демов', 'zoeng1 cing4 wing6'];
+/** Example searches: names of the line on screen, in Latin letters and in their own script. */
+export function tryTerms(line: HeroLine): string[] {
+  const latin = line.people.slice(0, 2).map((p) => p.name);
+  const original = line.people.find((p) => p.original)?.original?.text;
+  return [...new Set([...latin, ...(original ? [original] : [])])];
+}
 /** "3 verified, 1 under review": the links of a line by their state, in words. */
 function stateParts(states: readonly HeroLine['states'][number][]): string[] {
   const verified = states.filter((s) => s === 'verified').length;
@@ -81,6 +86,7 @@ const LOADING: HeroLine = { people: [], states: [], words: [], caption: '', demo
 export function LivingLine({ heading, lede, line: given, actions }: { heading: ReactNode; lede: ReactNode; line: HeroLine | null; actions?: ReactNode }) {
   // null: the line is still loading (HeroFallback); the headline and the search are already there.
   const line = given ?? LOADING;
+  const examples = tryTerms(line);
   const people = line.people;
   const [trail, setTrail] = useState<number[]>([]);
   const [run, setRun] = useState(0);
@@ -145,9 +151,10 @@ export function LivingLine({ heading, lede, line: given, actions }: { heading: R
           <p className="mt-2 text-sm text-fg-subtle">
             Searches everyone on the record by name: Latin letters, Chinese characters, Cyrillic, Jyutping or pinyin.
           </p>
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-1 text-sm text-fg-subtle">
+          {examples.length > 0 ? (
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-1 text-sm text-fg-subtle" data-testid="home-try">
             <span className="mr-1">Try</span>
-            {TRY.map((term) => (
+            {examples.map((term) => (
               <button
                 key={term}
                 type="button"
@@ -160,6 +167,7 @@ export function LivingLine({ heading, lede, line: given, actions }: { heading: R
               </button>
             ))}
           </p>
+          ) : null}
         </search>
         {actions}
       </div>
@@ -363,7 +371,7 @@ export function LivingLine({ heading, lede, line: given, actions }: { heading: R
           </p>
         ) : null}
       </figure>
-      ) : (
+      ) : given ? null : (
         <div
           className="grid min-h-64 max-w-[40rem] content-start [grid-area:line] xl:row-span-2 xl:max-w-none xl:border-l xl:border-border-subtle xl:pt-1.5 xl:pl-8"
           data-testid="home-line-loading"

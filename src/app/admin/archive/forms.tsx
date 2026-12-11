@@ -15,8 +15,7 @@ import type { AdminT } from '@/components/admin/i18n/translate';
 import { CheckboxField, FormMessage, SelectField, SubmitButton, TextField, useFocusOnError, useFormId } from '@/components/account/fields';
 import { TextAreaField } from '@/components/account/textarea-field';
 import { EvidenceUploader } from '@/components/evidence/uploader';
-import { pickWords } from '@/components/admin/pick-words';
-import { SearchPick } from '@/components/ui/search-pick';
+import { ArchivePick, type ArchivePickWords } from '@/components/admin/archive-pick';
 import { fieldId, type FormState, IDLE } from '@/lib/form-state';
 import { discardEvidenceAction } from '../../dashboard/teachers/historical/actions';
 import { addLinkAction, createLineageAction, createRecordAction, endLinkAction, updateLineageAction } from './actions';
@@ -29,12 +28,16 @@ const recordLabels = (t: AdminT) => ({
   originalLang: t('Script of that name'),
   jyutping: 'Jyutping',
   pinyin: t('Pinyin'),
+  aliases: t('Other spellings'),
   lifeStatus: t('Life status'),
+  birthYear: t('Year of birth'),
+  deathYear: t('Year of death'),
   era: t('Era'),
   bio: t('Biography (English)'),
   reason: t('Reason'),
   evidenceIds: t('Evidence'),
   showPublicly: t('Show this record on the public pages now'),
+  allowDuplicate: t('This is another person with the same name'),
 });
 const linkLabels = (t: AdminT) => ({
   lineageId: t('Lineage'),
@@ -45,6 +48,7 @@ const linkLabels = (t: AdminT) => ({
   source: t('Source'),
   certainty: t('How sure the record is'),
   publicSource: t('Public source line'),
+  createMissing: t('Create the record when a name is not in the archive yet'),
   evidenceIds: t('Evidence'),
 });
 const reasonHint = (t: AdminT) => t('Required. Why, and on what basis; kept in the audit log with your name and role.');
@@ -62,7 +66,6 @@ function LineageFields({ formId, state, start }: { formId: string; state: FormSt
         label={labels.rootSlug}
         optional
         autoComplete="off"
-        spellCheck={false}
         autoCapitalize="none"
         translate="no"
         maxLength={200}
@@ -145,7 +148,22 @@ export function EditLineageForm({
 }
 
 /** A new historical record kept by the platform: private until one of its links is verified. */
-export function CreateRecordForm({ scripts, back, name, initial }: { scripts: { lang: string; label: string }[]; back?: string; name?: string; initial?: FormState | null }) {
+export function CreateRecordForm({
+  scripts,
+  back,
+  backTeacher,
+  backStudent,
+  name,
+  initial,
+}: {
+  scripts: { lang: string; label: string }[];
+  back?: string;
+  /** The teacher or the student already chosen on the lineage page the form was opened from. */
+  backTeacher?: string;
+  backStudent?: string;
+  name?: string;
+  initial?: FormState | null;
+}) {
   const t = useAdminT();
   const labels = recordLabels(t);
   const [state, action, pending] = useActionState(createRecordAction, initial ?? IDLE);
@@ -156,7 +174,13 @@ export function CreateRecordForm({ scripts, back, name, initial }: { scripts: { 
     <form id={formId} action={action} noValidate aria-busy={pending || undefined} className="grid gap-5" data-testid="record-create-form">
       <FormMessage form={formId} state={state} labels={labels} />
       {back ? <input type="hidden" name="back" value={back} /> : null}
+      {backTeacher ? <input type="hidden" name="backTeacher" value={backTeacher} /> : null}
+      {backStudent ? <input type="hidden" name="backStudent" value={backStudent} /> : null}
       <TextField form={formId} name="primaryName" label={labels.primaryName} autoComplete="off" maxLength={120} defaultValue={name} hint={t("The everyday spelling, shown as the person's name.")} state={state} className="max-w-[34rem]" />
+      {/* Walkthrough 2026-12-11 (ADR 0093): offered once the service found a record with this name. */}
+      {state.status === 'error' && (state.fields?.allowDuplicate || state.values?.allowDuplicate === 'on') ? (
+        <CheckboxField form={formId} name="allowDuplicate" label={labels.allowDuplicate} hint={t('Two records of one person have to be merged later.')} state={state} />
+      ) : null}
       <div className="grid gap-3 sm:max-w-[34rem]">
         <TextField form={formId} name="originalName" label={labels.originalName} optional autoComplete="off" maxLength={120} state={state} />
         <SelectField form={formId} name="originalLang" label={labels.originalLang} optional autoComplete="off" state={state} defaultValue="">
@@ -172,21 +196,37 @@ export function CreateRecordForm({ scripts, back, name, initial }: { scripts: { 
         <TextField form={formId} name="jyutping" label={labels.jyutping} optional autoComplete="off" spellCheck={false} autoCapitalize="none" maxLength={120} hint={t('For example: sou1 zuk1 cing4')} state={state} />
         <TextField form={formId} name="pinyin" label={labels.pinyin} optional autoComplete="off" spellCheck={false} autoCapitalize="none" maxLength={120} state={state} />
       </div>
+      {/* Walkthrough 2026-12-11 (ADR 0093): other Latin spellings; the search finds the record by each. */}
+      <TextAreaField
+        form={formId}
+        name="aliases"
+        label={labels.aliases}
+        optional
+        rows={2}
+        maxLength={800}
+        hint={t('Other Latin spellings, one on each line. The search finds the record by each.')}
+        state={state}
+        className="max-w-[34rem]"
+      />
+      <div className="grid gap-3 sm:max-w-[34rem] sm:grid-cols-2">
+        <TextField form={formId} name="birthYear" label={labels.birthYear} optional autoComplete="off" inputMode="numeric" maxLength={4} state={state} />
+        <TextField form={formId} name="deathYear" label={labels.deathYear} optional autoComplete="off" inputMode="numeric" maxLength={4} state={state} />
+      </div>
       <SelectField
         form={formId}
         name="lifeStatus"
         label={labels.lifeStatus}
         autoComplete="off"
-        hint={t('A person whose life status is not known is treated as living: the record and its links stay off the public pages until the evidence shows a death.')}
+        hint={t('Only a “Deceased” record can be shown. “Not known whether alive” stays hidden until a death is recorded.')}
         state={state}
         defaultValue="deceased"
         className="max-w-[34rem]"
       >
         <option value="deceased">{t('Deceased')}</option>
-        <option value="unknown">{t('Not known')}</option>
+        <option value="unknown">{t('Not known whether alive (stays hidden)')}</option>
       </SelectField>
       {/* Journey review 2026-11-26 (P1-3, ADR 0077): the era the public pages show. */}
-      <TextField form={formId} name="era" label={labels.era} optional autoComplete="off" maxLength={60} hint={t('Shown on the public pages, for example "d. 1901" or "active 1850s to 1880s".')} state={state} className="max-w-[34rem]" />
+      <TextField form={formId} name="era" label={labels.era} optional autoComplete="off" maxLength={60} hint={t('In English, shown after the years: "active 1850s to 1880s".')} state={state} className="max-w-[34rem]" />
       <TextAreaField form={formId} name="bio" label={labels.bio} optional maxLength={20000} rows={8} lang="en" state={state} className="max-w-[40rem]" />
       {/* Owner feedback 2026-12-11 (ADR 0092): public at once, before its links. */}
       <CheckboxField
@@ -204,7 +244,7 @@ export function CreateRecordForm({ scripts, back, name, initial }: { scripts: { 
         inputId={fieldId(formId, 'evidenceIds')}
         error={state.status === 'error' ? state.fields?.evidenceIds : undefined}
       />
-      <TextAreaField form={formId} name="reason" label={labels.reason} maxLength={2000} rows={3} hint={reasonHint(t)} state={state} className="max-w-[40rem]" />
+      <TextAreaField form={formId} name="reason" label={labels.reason} optional maxLength={2000} rows={3} hint={t('Where the record comes from; kept in the audit log.')} state={state} className="max-w-[40rem]" />
       <div>
         <SubmitButton pending={pending} pendingLabel={t('Creating…')}>
           {t('Create the record')}
@@ -222,7 +262,10 @@ export function AddLinkForm({
   idempotencyKey,
   initial,
   person,
+  pick,
 }: {
+  /** The words of "Find by name" for each field, from the server page (archivePickWords). */
+  pick: { teacher: ArchivePickWords; student: ArchivePickWords };
   lineage: { id: string; slug: string };
   teacherSlug?: string;
   studentSlug?: string;
@@ -248,11 +291,11 @@ export function AddLinkForm({
       <div className="grid gap-3 sm:max-w-[40rem] sm:grid-cols-2">
         <div className="grid content-start gap-2">
           <TextField form={formId} name="teacherSlug" label={labels.teacherSlug} {...slugField} defaultValue={teacherSlug} hint={t("The teacher's name in any spelling, or the record's address.")} state={state} />
-          <SearchPick inputId={fieldId(formId, 'teacherSlug')} words={pickWords(t, t('Choose the teacher'))} />
+          <ArchivePick inputId={fieldId(formId, 'teacherSlug')} words={pick.teacher} />
         </div>
         <div className="grid content-start gap-2">
           <TextField form={formId} name="studentSlug" label={labels.studentSlug} {...slugField} defaultValue={studentSlug} hint={t("The student's name in any spelling, or the record's address.")} state={state} />
-          <SearchPick inputId={fieldId(formId, 'studentSlug')} words={pickWords(t, t('Choose the student'))} />
+          <ArchivePick inputId={fieldId(formId, 'studentSlug')} words={pick.student} />
         </div>
       </div>
       <div className="grid gap-3 sm:max-w-[34rem] sm:grid-cols-2">
@@ -271,6 +314,14 @@ export function AddLinkForm({
         className="max-w-[40rem]"
       />
       <CertaintyFields formId={formId} state={state} t={t} labels={labels} />
+      {/* Walkthrough 2026-12-11 (ADR 0093): a name that has no record yet gets one in the same step. */}
+      <CheckboxField
+        form={formId}
+        name="createMissing"
+        label={labels.createMissing}
+        hint={t('For a new name in Latin letters. The record is of a person who has died; add the rest on its page.')}
+        state={state}
+      />
       <EvidenceUploader
         label={t('Evidence')}
         hint={t('Optional. JPEG, PNG, WebP or PDF, up to 20 MB each: a scan of the page, a photo of the certificate. Staff only.')}

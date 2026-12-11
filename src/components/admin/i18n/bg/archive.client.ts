@@ -90,4 +90,20 @@ export const BG_ARCHIVE_CLIENT: AdminDict = {
   // Owner feedback 2026-12-11 (ADR 0092): historical records shown, with photos and videos.
   "Show this record on the public pages now": "Покажи записа на публичните страници веднага",
   "Only for a person who has died. Unticked, it stays hidden until shown from its page or linked.": "Само за починал човек. Без отметка остава скрит, докато не го покажете от страницата му или не се свърже.",
+
+  // Walkthrough 2026-12-11 (docs/adr/0093-archive-walkthrough.md)
+  "Other spellings": "Други изписвания",
+  "Year of birth": "Година на раждане",
+  "Year of death": "Година на смърт",
+  "This is another person with the same name": "Това е друг човек със същото име",
+  "Create the record when a name is not in the archive yet": "Създай записа, когато името още го няма в архива",
+  "Two records of one person have to be merged later.": "Два записа за един човек после трябва да се обединяват.",
+  "Other Latin spellings, one on each line. The search finds the record by each.": "Други изписвания на латиница, по едно на ред. Търсенето намира записа по всяко.",
+  "Only a “Deceased” record can be shown. “Not known whether alive” stays hidden until a death is recorded.": "Показва се само запис „Починал“. „Не е известно дали е жив“ остава скрит, докато не се отбележи смърт.",
+  "Not known whether alive (stays hidden)": "Не е известно дали е жив (остава скрит)",
+  "In English, shown after the years: \"active 1850s to 1880s\".": "На английски, показва се след годините: „active 1850s to 1880s“.",
+  "Where the record comes from; kept in the audit log.": "Откъде идва записът; пази се в одитния журнал.",
+  "For a new name in Latin letters. The record is of a person who has died; add the rest on its page.": "За ново име на латиница. Записът е на починал човек; останалото добавете на страницата му.",
+  "Stays hidden while it is not known. For “Deceased”, give a year that shows the death or attach a file.": "Остава скрит, докато не е известно. За „Починал“ въведете година, която показва смъртта, или прикачете файл.",
+  "The years show that the person has died: choose “Deceased” and write the reason; no file is needed.": "Годините показват, че човекът е починал: изберете „Починал“ и напишете причината; файл не е нужен.",
 };

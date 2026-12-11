@@ -7,6 +7,7 @@
 // `null` means "no public person with this id"; it is tagged person:<id> as well, so the entry
 // goes when that person becomes public.
 
+import { eraLine } from '@/lib/era-line';
 import { cacheLife } from 'next/cache';
 
 import { lineageTag, personTag, tagCacheEntry } from '../cache';
@@ -108,7 +109,9 @@ export async function cachedProfile(personId: string): Promise<PersonProfileDto 
       countryCode: row.country_code,
       cityName: row.city_name,
       bio: row.bio,
-      era: row.era_text,
+      era: eraLine(row.birth_year, row.death_year, row.era_text),
+      deathYear: row.death_year,
+      birthYear: row.birth_year,
       instructor: row.identity_hold ? null : row.instructor_status === 'verified' || row.instructor_status === 'unverified' ? row.instructor_status : null,
       identityHold: row.identity_hold,
       visibility: 'public' as const,

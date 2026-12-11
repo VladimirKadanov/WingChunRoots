@@ -76,10 +76,24 @@ test('@M07 Ctrl+K opens the palette and the query "Тестов" finds demo-lati
 
 test('@M07 a "Try" name on the home page opens the palette with it searched over everyone', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Демов', exact: true }).click();
+  // ADR 0093: the examples are names of the line on screen, read from the database (the fixed
+  // demo names are gone). Each one, in Latin letters or in its own script, finds its person.
+  const examples = page.getByTestId('home-try').getByRole('button');
+  await expect(examples.first()).toBeVisible();
+  const terms = (await examples.allTextContents()).map((term) => term.trim());
+  expect(terms.length).toBeGreaterThan(0);
+  for (const term of terms.slice(0, -1)) {
+    await page.getByTestId('home-try').getByRole('button', { name: term, exact: true }).click();
+    await expect(searchInput(page)).toHaveValue(term);
+    await expect(palette(page).getByRole('option').first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(palette(page)).toBeHidden();
+  }
+  const term = terms.at(-1)!;
+  await page.getByTestId('home-try').getByRole('button', { name: term, exact: true }).click();
   await expect(palette(page)).toBeVisible();
-  await expect(searchInput(page)).toHaveValue('Демов');
-  await expect(option(page, 'Nikolay Demov').first()).toBeVisible();
+  await expect(searchInput(page)).toHaveValue(term);
+  await expect(option(page, term).first()).toBeVisible();
   // The next opening starts empty again.
   await page.keyboard.press('Escape');
   await expect(palette(page)).toBeHidden();

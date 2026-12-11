@@ -62,7 +62,7 @@ import type { Principal, StaffRole } from '../auth/principal';
 import { invalidatePublic } from '../cache';
 import { getDb } from '../db';
 import { authUser, contentReport, evidenceLink, invitation, lineage, person, personBio, personName, reviewCase, reviewNote, teachingRelationship } from '../db/schema';
-import { OPEN_REVIEW_CASE_STATUSES, PUBLIC_RELATIONSHIP_STATUSES, REVIEW_CASE_KINDS, REVIEW_CASE_STATUSES } from '../db/schema/common';
+import { OPEN_REVIEW_CASE_STATUSES, PERSON_ERA_MAX, PUBLIC_RELATIONSHIP_STATUSES, REVIEW_CASE_KINDS, REVIEW_CASE_STATUSES } from '../db/schema/common';
 import type { Executor } from '../entitlements/access';
 import { enqueue, type Transaction } from '../jobs/outbox';
 import { QUEUE } from '../jobs/queues';
@@ -74,7 +74,7 @@ import { ARCHIVAL_EVIDENCE_MESSAGE, type EvidenceFileView, fileView, filesOfCase
 import { pgErrorOf, ServiceError } from './errors';
 import { decideSchoolListing, isDecidableListing, lockListing, type SchoolCaseView, schoolCaseView, schoolRowsOf } from './school-review';
 import { decideOrganizationApplication, isDecidableApplication, lockApplication, type OrganizationCaseView, organizationCaseView, organizationRowsOf } from './organization-review';
-import { cleanName, isLatinName, matchesScript, NAME_MAX_LENGTH, ORIGINAL_SCRIPTS, originalScript } from './names';
+import { cleanName, isJyutping, isLatinName, isPinyin, matchesScript, NAME_MAX_LENGTH, ORIGINAL_SCRIPTS, originalScript } from './names';
 import { ARCHIVE_BIO_MAX_LENGTH, neighbourTags } from './profile';
 import { decideKind } from './review-kinds';
 import { TAKEDOWN_REASON_MAX, TAKEDOWN_ROLES } from './takedown';
@@ -87,7 +87,7 @@ import { decideIdentityReport, identityCaseView, type IdentityCaseView, identity
 import { deletePhotoFiles } from './photos';
 import { assignableRoles, caseById, caseColumns, type CaseRow, caseReplayOf, DECIDERS, isCaseKeyConflict, ownSide, partiesOf, recordCaseEvent } from './review-core';
 import { queueRecomputeForPerson } from './lineage-membership';
-import { ARCHIVE_EDITOR_ONLY, ARCHIVE_EDITOR_ROLES } from './archive-editor';
+import { ARCHIVE_ALIASES_MAX, ARCHIVE_EDITOR_ONLY, ARCHIVE_EDITOR_ROLES, checkRecordExtras, keptAliasesField, recordYearField, yearsShowDeath } from './archive-editor';
 import { notify } from './notify';
 import { bothPublic, publishIfEstablished, UNKNOWN_STATUS_MESSAGE } from './publication';
 import {
@@ -1536,6 +1536,14 @@ const optionalName = z
   .nullish()
   .transform((s) => (s ? s : null));
 
+/** As optionalName, but a field that is left out stays undefined ("leave it as it is"). */
+const keptName = z
+  .string()
+  .max(NAME_MAX_LENGTH * 2)
+  .transform((s) => cleanName(s))
+  .nullish()
+  .transform((s) => (s === undefined ? undefined : s ? s : null));
+
 export const archiveUpdateInput = z
   .object({
     personId: z.uuid({ error: 'No such record.' }),
@@ -1549,6 +1557,21 @@ export const archiveUpdateInput = z
       .max(16)
       .nullish()
       .transform((s) => (s ? s : null)),
+    /** Walkthrough 2026-12-11 (ADR 0093): the fields the create form has, editable afterwards. */
+    // A field that is left out stays as it is (a caller written before these fields existed must
+    // not clear them); null, an empty text or an empty list clears it.
+    jyutping: keptName,
+    pinyin: keptName,
+    aliases: keptAliasesField,
+    /** A historical record only: the era as the public pages say it, and the years. */
+    era: z
+      .string()
+      .max(PERSON_ERA_MAX * 2)
+      .transform((s) => s.normalize('NFC').replace(/\r\n?/g, '\n').trim())
+      .nullish()
+      .transform((s) => (s === undefined ? undefined : s ? s : null)),
+    birthYear: recordYearField.optional(),
+    deathYear: recordYearField.optional(),
     lifeStatus: z.enum(['living', 'deceased', 'unknown'], { error: 'Choose a life status.' }),
     /** The English biography; empty removes it. */
     bio: z
@@ -1576,6 +1599,11 @@ export const archiveUpdateInput = z
       else if (input.originalName.length > NAME_MAX_LENGTH) issue('originalName', `Use at most ${NAME_MAX_LENGTH} characters.`);
       else if (!matchesScript(input.originalName, script.lang)) issue('originalName', `This name is not written in ${script.label}.`);
     }
+    if (input.jyutping && (input.jyutping.length > NAME_MAX_LENGTH || !isJyutping(input.jyutping))) issue('jyutping', 'Write Jyutping in lower case, with optional tone numbers: sou1 zuk1 cing4.');
+    if (input.pinyin && (input.pinyin.length > NAME_MAX_LENGTH || !isPinyin(input.pinyin))) issue('pinyin', 'Write pinyin in Latin letters, with tone marks or tone numbers.');
+    if (input.era && input.era.length > PERSON_ERA_MAX) issue('era', `Use at most ${PERSON_ERA_MAX} characters.`);
+    // The count of other spellings is judged in the service, against what the record already has.
+    checkRecordExtras({ ...input, aliases: input.aliases ?? [], birthYear: input.birthYear ?? null, deathYear: input.deathYear ?? null }, issue, Infinity);
     if (input.bio && input.bio.length > ARCHIVE_BIO_MAX_LENGTH) issue('bio', `Use at most ${ARCHIVE_BIO_MAX_LENGTH} characters.`);
     if (!input.reason) issue('reason', 'Write the reason for this edit.');
     else if (input.reason.length > REVIEW_TEXT_MAX) issue('reason', `Use at most ${REVIEW_TEXT_MAX} characters.`);
@@ -1597,6 +1625,15 @@ export interface ArchiveRecordView {
   takeDown: { held: boolean; since: string | null; reason: string | null; allowed: boolean };
   primaryName: string;
   original: { value: string; lang: string } | null;
+  /** ADR 0093: the romanizations, the other spellings, the era and the years (a historical record's). */
+  jyutping: string | null;
+  pinyin: string | null;
+  aliases: string[];
+  era: string | null;
+  birthYear: number | null;
+  deathYear: number | null;
+  /** ADR 0093: the years alone show the death, so "not known" becomes "Deceased" without a file. */
+  yearsShowDeath: boolean;
   bio: string | null;
   files: EvidenceFileView[];
   /** M10b: the record's established links (verified, in arbitration), for "Set in arbitration". */
@@ -1622,6 +1659,9 @@ async function recordOf(db: Executor, where: SQL, lock = false) {
       stewardship: person.stewardship,
       visibility: person.visibility,
       claimedByUserId: person.claimedByUserId,
+      eraText: person.eraText,
+      birthYear: person.birthYear,
+      deathYear: person.deathYear,
       takenDownAt: person.takenDownAt,
       takenDownReason: person.takenDownReason,
     })
@@ -1633,12 +1673,20 @@ async function recordOf(db: Executor, where: SQL, lock = false) {
 
 async function namesAndBio(db: Executor, personId: string) {
   const names = await db
-    .select({ id: personName.id, kind: personName.kind, value: personName.value, script: personName.script, lang: personName.lang, isPrimary: personName.isPrimary, sortOrder: personName.sortOrder })
+    .select({ id: personName.id, kind: personName.kind, value: personName.value, script: personName.script, lang: personName.lang, romanization: personName.romanization, isPrimary: personName.isPrimary, sortOrder: personName.sortOrder })
     .from(personName)
     .where(eq(personName.personId, personId))
     .orderBy(asc(personName.sortOrder), asc(personName.id));
   const [bio] = await db.select({ id: personBio.id, body: personBio.body }).from(personBio).where(and(eq(personBio.personId, personId), eq(personBio.lang, 'en')));
-  return { names, primary: names.find((n) => n.isPrimary) ?? null, original: names.find((n) => !n.isPrimary && n.kind === 'name') ?? null, bio: bio ?? null };
+  return {
+    names,
+    primary: names.find((n) => n.isPrimary) ?? null,
+    original: names.find((n) => !n.isPrimary && n.kind === 'name') ?? null,
+    jyutping: names.find((n) => n.kind === 'romanization' && n.romanization === 'jyutping') ?? null,
+    pinyin: names.find((n) => n.kind === 'romanization' && n.romanization === 'pinyin') ?? null,
+    aliases: names.filter((n) => !n.isPrimary && n.kind === 'alias' && n.script === 'Latn'),
+    bio: bio ?? null,
+  };
 }
 
 /** archive.get: a record for the archival edit, for any reviewer (only an archivist may save). */
@@ -1649,7 +1697,7 @@ export async function getArchiveRecord(principal: Principal | null, raw: z.input
   const db = getDb();
   const record = await recordOf(db, eq(person.slug, parsed.data.slug));
   if (!record) throw new ServiceError('NOT_FOUND', 'No such record.');
-  const { primary, original, bio } = await namesAndBio(db, record.id);
+  const { primary, original, jyutping, pinyin, aliases, bio } = await namesAndBio(db, record.id);
   const archivist = hasStaff2FA(p, ARCHIVE_ROLES);
   const kept = record.stewardship !== 'self';
   const files = await filesOfPerson(db, record.id);
@@ -1664,9 +1712,16 @@ export async function getArchiveRecord(principal: Principal | null, raw: z.input
     .orderBy(asc(teachingRelationship.createdAt), asc(teachingRelationship.id))
     .limit(200);
   const refs = await peopleRefs([...new Set(links.map((l) => (l.teacher === record.id ? l.student : l.teacher)))]);
-  const { claimedByUserId, takenDownAt, takenDownReason, ...rest } = record;
+  const { claimedByUserId, takenDownAt, takenDownReason, eraText, birthYear, deathYear, ...rest } = record;
   return {
     ...rest,
+    jyutping: jyutping?.value ?? null,
+    pinyin: pinyin?.value ?? null,
+    aliases: aliases.map((a) => a.value),
+    era: eraText,
+    birthYear,
+    deathYear,
+    yearsShowDeath: record.kind === 'historical' && yearsShowDeath(birthYear, deathYear),
     takeDown: {
       held: takenDownAt !== null,
       since: takenDownAt?.toISOString() ?? null,
@@ -1716,23 +1771,50 @@ export async function updateArchiveRecord(principal: Principal | null, raw: Arch
     for (const issue of parsed.error.issues) fields[String(issue.path[0] ?? 'form')] ??= issue.message;
     throw new ServiceError('BAD_REQUEST', 'Check the highlighted fields.', fields);
   }
-  const input = parsed.data;
+  const sent = parsed.data;
   const db = getDb();
   const outcome = await db.transaction(async (tx) => {
-    const record = await recordOf(tx, eq(person.id, input.personId), true);
+    const record = await recordOf(tx, eq(person.id, sent.personId), true);
     if (!record) throw new ServiceError('NOT_FOUND', 'No such record.');
     if (record.stewardship === 'self') throw new ServiceError('FORBIDDEN', SELF_KEPT);
-    const { names, primary, original, bio } = await namesAndBio(tx, record.id);
+    const { names, primary, original, jyutping, pinyin, aliases, bio } = await namesAndBio(tx, record.id);
+    const historical = record.kind === 'historical';
+    // A field the caller left out keeps the record's value (ADR 0093).
+    const input = {
+      ...sent,
+      jyutping: sent.jyutping === undefined ? (jyutping?.value ?? null) : sent.jyutping,
+      pinyin: sent.pinyin === undefined ? (pinyin?.value ?? null) : sent.pinyin,
+      aliases: sent.aliases ?? aliases.map((a) => a.value),
+      era: sent.era === undefined ? (historical ? record.eraText : null) : sent.era,
+      birthYear: sent.birthYear === undefined ? (historical ? record.birthYear : null) : sent.birthYear,
+      deathYear: sent.deathYear === undefined ? (historical ? record.deathYear : null) : sent.deathYear,
+    };
+    // A merge can leave a record with more other spellings than the form's limit: they can stay
+    // (and be removed), the limit only stops the list growing past it.
+    if (input.aliases.length > Math.max(ARCHIVE_ALIASES_MAX, aliases.length)) {
+      throw new ServiceError('BAD_REQUEST', 'Check the highlighted fields.', { aliases: `Write at most ${ARCHIVE_ALIASES_MAX} other spellings.` });
+    }
+    // ADR 0093: the era and the years belong to a historical record; a living person's are never kept.
+    if (!historical && (input.era !== null || input.birthYear !== null || input.deathYear !== null)) {
+      throw new ServiceError('BAD_REQUEST', 'Check the highlighted fields.', { era: 'Only a historical record has an era and years.' });
+    }
     const script = input.originalName && input.originalLang ? originalScript(input.originalLang)! : null;
     const nameChanged = primary?.value !== input.primaryName;
     const originalChanged = (original?.value ?? null) !== input.originalName || (input.originalName !== null && original?.lang !== input.originalLang);
     const lifeChanged = record.lifeStatus !== input.lifeStatus;
     const bioChanged = (bio?.body ?? null) !== input.bio;
+    const nextJyutping = input.jyutping ? input.jyutping.toLowerCase() : null;
+    const jyutpingChanged = (jyutping?.value ?? null) !== nextJyutping;
+    const pinyinChanged = (pinyin?.value ?? null) !== input.pinyin;
+    const aliasesChanged = aliases.length !== input.aliases.length || aliases.some((a, i) => a.value !== input.aliases[i]);
+    const eraChanged = historical && record.eraText !== input.era;
+    const yearsChanged = historical && (record.birthYear !== input.birthYear || record.deathYear !== input.deathYear);
+    const namesChanged = nameChanged || originalChanged || jyutpingChanged || pinyinChanged || aliasesChanged;
     const linked = new Set(
       (await tx.select({ id: evidenceLink.evidenceFileId }).from(evidenceLink).where(eq(evidenceLink.personId, record.id))).map((r) => r.id),
     );
     const freshEvidence = [...new Set(input.evidenceIds)].filter((id) => !linked.has(id));
-    if (!nameChanged && !originalChanged && !lifeChanged && !bioChanged && freshEvidence.length === 0) return { id: record.id, slug: record.slug, changed: false, tags: [] as string[] };
+    if (!namesChanged && !lifeChanged && !bioChanged && !eraChanged && !yearsChanged && freshEvidence.length === 0) return { id: record.id, slug: record.slug, changed: false, tags: [] as string[] };
 
     // Review 2026-11-14 (owner decision): a person whose life status is unknown is treated as living.
     // A record that is shown publicly is never set to "unknown" (hide it first); and establishing that
@@ -1741,9 +1823,13 @@ export async function updateArchiveRecord(principal: Principal | null, raw: Arch
       throw new ServiceError('BAD_REQUEST', 'Check the highlighted fields.', { lifeStatus: UNKNOWN_STATUS_MESSAGE });
     }
     const establishesDeath = lifeChanged && record.lifeStatus === 'unknown' && input.lifeStatus === 'deceased';
-    if (establishesDeath && linked.size + freshEvidence.length === 0) {
+    // ADR 0093: the years of a historical record can show the death by themselves (born 110 or more
+    // years ago, died 30 or more years ago); then the reason is enough.
+    const byYears = historical && yearsShowDeath(input.birthYear, input.deathYear);
+    if (establishesDeath && !byYears && linked.size + freshEvidence.length === 0) {
       throw new ServiceError('BAD_REQUEST', 'Check the highlighted fields.', {
-        evidenceIds: 'A record whose status is unknown becomes “Deceased” only with the evidence that shows it: attach at least one file, and cite it in the reason.',
+        evidenceIds:
+          'A record whose status is not known becomes “Deceased” with the evidence that shows it: attach at least one file and cite it in the reason, or give a year of birth or death old enough to show it.',
       });
     }
     const evidenceError = await linkFilesToPerson(tx, p, record.id, input.evidenceIds);
@@ -1762,8 +1848,23 @@ export async function updateArchiveRecord(principal: Principal | null, raw: Arch
         await tx.insert(personName).values({ personId: record.id, kind: 'name', value: input.originalName, script: script.script, lang: script.lang, sortOrder: Math.max(1, ...names.map((n) => n.sortOrder + 1)) });
       }
     }
-    const keys = nameChanged || originalChanged ? await writePersonKeys(tx, record.id) : null;
+    let nextOrder = Math.max(2, ...names.map((n) => n.sortOrder + 1));
+    for (const [changed, row, value, lang, romanization] of [
+      [jyutpingChanged, jyutping, nextJyutping, 'yue-Latn', 'jyutping'],
+      [pinyinChanged, pinyin, input.pinyin, 'zh-Latn-pinyin', 'pinyin'],
+    ] as const) {
+      if (!changed) continue;
+      if (row && value) await tx.update(personName).set({ value, updatedAt: now }).where(eq(personName.id, row.id));
+      else if (row) await tx.delete(personName).where(eq(personName.id, row.id));
+      else if (value) await tx.insert(personName).values({ personId: record.id, kind: 'romanization', value, script: 'Latn', lang, romanization, sortOrder: nextOrder++ });
+    }
+    if (aliasesChanged) {
+      if (aliases.length > 0) await tx.delete(personName).where(inArray(personName.id, aliases.map((a) => a.id)));
+      if (input.aliases.length > 0) await tx.insert(personName).values(input.aliases.map((value) => ({ personId: record.id, kind: 'alias' as const, value, script: 'Latn', lang: 'und-Latn', sortOrder: nextOrder++ })));
+    }
+    const keys = namesChanged ? await writePersonKeys(tx, record.id) : null;
     if (lifeChanged) await tx.update(person).set({ lifeStatus: input.lifeStatus, updatedAt: now }).where(eq(person.id, record.id));
+    if (eraChanged || yearsChanged) await tx.update(person).set({ eraText: input.era, birthYear: input.birthYear, deathYear: input.deathYear, updatedAt: now }).where(eq(person.id, record.id));
     if (bioChanged) {
       if (bio && input.bio) await tx.update(personBio).set({ body: input.bio, updatedAt: now }).where(eq(personBio.id, bio.id));
       else if (bio) await tx.delete(personBio).where(eq(personBio.id, bio.id));
@@ -1774,8 +1875,19 @@ export async function updateArchiveRecord(principal: Principal | null, raw: Arch
     // establish this" earlier) becomes public now, where the other rules allow (publication.ts).
     const published = establishesDeath && (await publishIfEstablished(tx, record.id));
     if (published) await queueRecomputeForPerson(tx, record.id);
-    // M25: the record's change history (record_revision), for every edit that changed a field.
-    const changedNames = [nameChanged && 'primaryName', originalChanged && 'originalName', lifeChanged && 'lifeStatus', bioChanged && 'bio'].filter((f): f is string => typeof f === 'string');
+    // M25: the record's change history (record_revision), for every edit that changed a field. The
+    // fields of ADR 0093 are named in `changed`; the snapshots keep the fields a proposal can restore.
+    const changedNames = [
+      nameChanged && 'primaryName',
+      originalChanged && 'originalName',
+      jyutpingChanged && 'jyutping',
+      pinyinChanged && 'pinyin',
+      aliasesChanged && 'aliases',
+      lifeChanged && 'lifeStatus',
+      eraChanged && 'era',
+      yearsChanged && 'years',
+      bioChanged && 'bio',
+    ].filter((f): f is string => typeof f === 'string');
     if (changedNames.length > 0) {
       await recordRevisionRow(tx, {
         personId: record.id,
@@ -1798,13 +1910,13 @@ export async function updateArchiveRecord(principal: Principal | null, raw: Arch
       before: { lifeStatus: record.lifeStatus, stewardship: record.stewardship, original: original ? { lang: original.lang } : null, bio: bio ? { lang: 'en' } : null },
       after: {
         archival: true,
-        changed: { primaryName: nameChanged, originalName: originalChanged, lifeStatus: lifeChanged, bio: bioChanged },
+        changed: { primaryName: nameChanged, originalName: originalChanged, jyutping: jyutpingChanged, pinyin: pinyinChanged, aliases: aliasesChanged, lifeStatus: lifeChanged, era: eraChanged, years: yearsChanged, bio: bioChanged },
         lifeStatus: input.lifeStatus,
         original: input.originalName && script ? { lang: script.lang } : null,
         bio: input.bio ? { lang: 'en', length: input.bio.length } : null,
         ...(keys !== null ? { searchKeys: keys } : {}),
         evidence_ids: [...new Set(input.evidenceIds)],
-        ...(establishesDeath ? { deathEstablished: true, published } : {}),
+        ...(establishesDeath ? { deathEstablished: true, byYears: byYears && linked.size + freshEvidence.length === 0, published } : {}),
       },
       reason: input.reason,
       // The column of plan §6.6 (M10a review, requirements-1), not only the copy in `after`.

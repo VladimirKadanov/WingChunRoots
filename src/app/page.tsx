@@ -1,6 +1,7 @@
 // Home page (M00b, completed in M13; plan §5.5): the mission through a living lineage, the ways in
 // (the search palette, the explorer, the school finder, signing up and in), how verification works
-// and a featured lineage. All people and halls here are fictional demo content (DEFAULT D20).
+// and the lineages on the record. Everything named here comes from the database (owner decision
+// 2026-12-11, ADR 0093): no demo people, halls or labels.
 // The page is prerendered and the same for everyone except its account line, which streams in per
 // request (src/components/home/home-account.tsx): a member gets "Open your dashboard" instead of
 // the sign-up buttons (owner request 2026-11-17).
@@ -10,15 +11,12 @@ import { Suspense, type ReactNode } from 'react';
 import { BrandSeal } from '@/components/brand/brand-mark';
 import { HomeAccountLine, VisitorAccountLine } from '@/components/home/home-account';
 import { ArrowRightIcon, LineageIcon, LockIcon, PinIcon } from '@/components/icons';
-import { DEMO_HALL } from '@/components/home/demo-lineage';
-import { HALL_TREE_KINDS, HALL_TREE_STATS, HallTree, HallTreeKey } from '@/components/home/hall-tree';
 import { ComingUpFallback, HomeComingUp } from '@/components/home/home-coming-up';
 import { HeroFallback, HomeHero } from '@/components/home/home-hero';
-import { Legend } from '@/components/ink/legend';
+import { HomeLineages } from '@/components/home/home-lineages';
 import { LegalLinks } from '@/components/legal/legal-links';
 import { LinkStroke, type LinkKind } from '@/components/ink/link-stroke';
 import { Seal } from '@/components/ink/seal';
-import { DEMO_NOTICE } from '@/components/shell/demo-notice';
 import { buttonVariants } from '@/components/ui/button';
 import { linkStyles, type VerificationState } from '@/design/tokens';
 
@@ -77,7 +75,7 @@ function Mark({ art, title, children }: { art: ReactNode; title: ReactNode; chil
 const HERO = {
   heading: (
     <>
-      <p className="eyebrow mb-2 md:mb-3">A Wing Chun lineage record · demo</p>
+      <p className="eyebrow mb-2 md:mb-3">A Wing Chun lineage record</p>
       {/* The brand seal stamps the end of the claim; it names the site for screen readers. */}
       <h1 className="font-display text-hero text-fg">
         Every teacher, every student, on the record
@@ -243,69 +241,13 @@ export default function HomePage() {
         </ul>
       </section>
 
-      {/* Side by side only from 1280 px: narrower, the drawing would shrink its labels below 11 px. */}
-      <section
-        aria-labelledby="hall-heading"
-        className="grid grid-cols-[minmax(0,1fr)] items-start gap-7 border-t border-border-subtle py-section md:py-section-desktop xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] xl:gap-16"
-      >
-        <div className="xl:sticky xl:top-11">
-          <p className="eyebrow">Featured lineage · demo</p>
-          <h2 id="hall-heading" className="mt-2.5 font-display text-feature">
-            <span lang="en" translate="no">
-              {DEMO_HALL.name}
-            </span>
-            <span lang={DEMO_HALL.original.lang} translate="no" className="cjk mt-2.5 block text-[0.56em] tracking-[0.24em] text-fg-muted">
-              {DEMO_HALL.original.text}
-            </span>
-          </h2>
-          <p className="mt-2 text-sm tracking-[0.04em] text-fg-subtle">
-            <span translate="no">{DEMO_HALL.romanization}</span> · founded {DEMO_HALL.founded}, {DEMO_HALL.origin}
-          </p>
-          <p className="mt-3.5 max-w-[52ch] text-base text-fg-muted">
-            A fictional hall drawn for this preview: eight rows from Foshan to Sofia, a student with two teachers, a teacher from{' '}
-            <span translate="no">{DEMO_HALL.otherHall}</span> and links in every state.
-          </p>
-          <dl className="mt-5 mb-6 grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-x-3 gap-y-4 border-t border-border-subtle pt-4">
-            <div className="flex min-w-0 flex-col">
-              <dt className="text-caption text-fg-subtle uppercase [overflow-wrap:anywhere]">People</dt>
-              <dd className="mt-auto pt-1.5 font-display text-3xl tabular">{HALL_TREE_STATS.people}</dd>
-            </div>
-            <div className="flex min-w-0 flex-col">
-              <dt className="text-caption text-fg-subtle uppercase [overflow-wrap:anywhere]">Verified generations</dt>
-              <dd className="mt-auto pt-1.5 font-display text-3xl tabular">{HALL_TREE_STATS.verifiedGenerations}</dd>
-            </div>
-            <div className="flex min-w-0 flex-col">
-              <dt className="text-caption text-fg-subtle uppercase [overflow-wrap:anywhere]">Verified links</dt>
-              <dd className="mt-auto pt-1.5 font-display text-3xl tabular">
-                {HALL_TREE_STATS.verifiedLinks}
-                <small className="ml-1 font-sans text-xs text-fg-subtle">of {HALL_TREE_STATS.links}</small>
-              </dd>
-            </div>
-          </dl>
-          {/* P1-4 (ADR 0078): the line at the top is a real lineage now; this hall is only an example. */}
-          <Link href="/explore" className={buttonVariants({ variant: 'primary' })}>
-            Explore the lineages
-            <ArrowRightIcon />
-          </Link>
-        </div>
-        <figure className="w-full max-w-[26rem] rounded-md border border-border-subtle bg-surface-1 p-2 [--seal-ground:var(--surface-1)] sm:p-3 md:p-4">
-          <HallTree className="block h-auto w-full" />
-          <figcaption className="mt-3 grid gap-3 border-t border-border-subtle pt-3">
-            <Legend kinds={HALL_TREE_KINDS} />
-            <HallTreeKey />
-            {/* DEFAULT D22: a row is a generation only along verified links from the founder. */}
-            <p className="text-sm text-fg-muted">
-              Rows count down from the founder. A row is a generation of the hall only where every link above it is verified;
-              the newest student’s link is still under review.
-            </p>
-          </figcaption>
-        </figure>
-      </section>
+      {/* Owner decision 2026-12-11 (ADR 0093): the lineages the database holds, no demo hall. */}
+      <Suspense fallback={null}>
+        <HomeLineages />
+      </Suspense>
 
       <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border-subtle pt-4 text-sm text-fg-subtle">
-        {/* The desktop rail says it already. */}
-        <span className="md:hidden">{DEMO_NOTICE}</span>
-        <LegalLinks className="md:ml-auto" />
+        <LegalLinks className="ml-auto" />
       </footer>
     </div>
   );

@@ -2,7 +2,8 @@
 // public lineage, from lineage.home (the lineage chosen in the control panel, or today's in the
 // rotation), each name a link to the profile. The home page stays prerendered: this part reads per
 // request and streams in behind <Suspense>, with HeroFallback (the headline and the search, the
-// line still loading) in its place until then. With no public lineage yet, the fictional demo line.
+// line still loading) in its place until then. With no public lineage yet there is no line: the
+// record shows only what the database holds (owner decision 2026-12-11, ADR 0093).
 
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
@@ -12,8 +13,11 @@ import { relationStatus } from '@/components/lineage/status';
 import type { HomeLineDto } from '@/server/dto/home';
 import { getRequestPrincipal } from '@/server/auth/web';
 import { serverClient } from '@/server/rpc/server';
-import { DEMO_HERO, type HeroLine } from './demo-lineage';
+import type { HeroLine } from './demo-lineage';
 import { LivingLine } from './living-line';
+
+/** No public lineage yet: the hero without a line and without example searches. */
+const NO_LINE: HeroLine = { people: [], states: [], words: [], caption: '', demo: false };
 
 /** The line as the hero draws it; null when lineage.home has no line. */
 export function heroOf(dto: HomeLineDto): HeroLine | null {
@@ -45,9 +49,9 @@ export function HeroFallback(props: HeroProps) {
 
 export async function HomeHero(props: HeroProps) {
   await connection();
-  let line: HeroLine = DEMO_HERO;
+  let line: HeroLine = NO_LINE;
   try {
-    line = heroOf(await serverClient(await headers(), await getRequestPrincipal()).lineage.home()) ?? DEMO_HERO;
+    line = heroOf(await serverClient(await headers(), await getRequestPrincipal()).lineage.home()) ?? NO_LINE;
   } catch (error) {
     console.error(`[home] the home line could not be loaded: ${error instanceof Error ? error.name : 'unknown'}`);
   }

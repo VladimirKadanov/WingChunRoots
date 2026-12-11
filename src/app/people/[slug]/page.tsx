@@ -180,7 +180,7 @@ function Relations({
         {pendingTeachers > 0 ? <p className="text-sm text-fg-muted">{pendingText(pendingTeachers)}</p> : null}
         {teachers.length > 0 ? (
           <>
-            <RelationList rows={teachers} lineages={lineages} role="teacher" label={`Teachers of ${profile.displayName}`} />
+            <RelationList rows={teachers} lineages={lineages} role="teacher" past={profile.lifeStatus === 'deceased'} label={`Teachers of ${profile.displayName}`} />
             {teachers.some((t) => t.edges.some((e) => e.kind === 'crossLineage')) ? (
               <p className="text-sm text-fg-muted" data-testid="cross-lineage-hint">
                 Cross-lineage: a teacher from another lineage than the one this person is listed in.
@@ -252,6 +252,7 @@ function Relations({
               rows={students}
               lineages={lineages}
               role="student"
+              past={profile.lifeStatus === 'deceased'}
               groupLineageId={studentLineage}
               nameSize="lg"
               label={`Students of ${profile.displayName}`}
@@ -329,6 +330,9 @@ async function readEvents(profile: PersonProfileDto): Promise<EventListDto | nul
  */
 async function readPassport(profile: PersonProfileDto): Promise<PassportDto | null> {
   if (profile.limited || profile.visibility !== 'public') return null;
+  // Walkthrough 2026-12-11 (ADR 0093): an archive record of someone who has died has no passport
+  // (no "Current rank", no "Training since"); its teachers are in the section above.
+  if (profile.kind === 'historical' && profile.lifeStatus === 'deceased') return null;
   try {
     return await (await lineageClient()).passport.get({ slug: profile.slug });
   } catch (error) {

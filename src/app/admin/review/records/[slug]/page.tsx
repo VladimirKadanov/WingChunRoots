@@ -54,14 +54,21 @@ async function orMissing<T>(read: Promise<T>): Promise<T | 'missing'> {
 
 const SLUG = /^[a-z0-9-]{1,120}$/;
 
-function Frame({ t, children }: { t: AdminT; children: ReactNode }) {
+function Frame({ t, archive, children }: { t: AdminT; archive?: boolean; children: ReactNode }) {
   return (
     <div className="mx-auto max-w-content px-page pt-6 pb-10 md:pt-11 md:pb-14">
       <div className="max-w-[46rem]">
         <p className="eyebrow">
-          <Link href="/admin/review" className="link inline-flex min-h-11 items-center">
-            {t('Review queue')}
-          </Link>
+          {/* Walkthrough 2026-12-11 (ADR 0093): an archive editor came from the archive, and goes back there. */}
+          {archive ? (
+            <Link href="/admin/archive/people" className="link inline-flex min-h-11 items-center" data-testid="record-back">
+              {t('Archive: people and records')}
+            </Link>
+          ) : (
+            <Link href="/admin/review" className="link inline-flex min-h-11 items-center">
+              {t('Review queue')}
+            </Link>
+          )}
         </p>
         {children}
       </div>
@@ -141,7 +148,7 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
   const showPublish = archiveMedia !== null && record.visibility !== 'public' && !record.takeDown.held;
 
   return (
-    <Frame t={t}>
+    <Frame t={t} archive={record.editable}>
       <h1 className="mt-2 font-display text-feature">
         <NameText name={{ value: record.primaryName || record.slug, lang: 'und-Latn' }} />
       </h1>
@@ -158,30 +165,16 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
         </div>
       ) : null}
       <div className="mt-8 grid gap-8">
-        {record.takeDown.allowed || record.takeDown.held ? (
-          <section aria-labelledby="record-public" className="grid gap-2">
-            <h2 id="record-public" className="font-display text-2xl">
-              {t('Public pages')}
-            </h2>
-            <p className="max-w-[60ch] text-ui" data-testid="takedown-state">
-              {record.takeDown.held ? (
-                <>
-                  <span className="font-semibold">{t('Taken down by staff.')}</span>{' '}
-                  {t('The record is off every public page; its owner and the people at the other end of its links still see it.')}
-                  {record.takeDown.reason ? <span className="block whitespace-pre-line text-fg-muted">{t('Reason: {reason}', { reason: record.takeDown.reason })}</span> : null}
-                </>
-              ) : (
-                <>{t('The record is shown as its visibility says. A moderator or an administrator can take it off every public page, with a reason, and put it back.')}</>
-              )}
-            </p>
-            {record.takeDown.allowed ? (
-              <div className="max-w-[40rem]">
-                <TakeDownForm personId={record.id} slug={record.slug} held={record.takeDown.held} initial={record.takeDown.held ? restoreResult : takeDownResult} />
-              </div>
-            ) : null}
-          </section>
-        ) : null}
         {showPublish ? <PublishSection t={t} record={record} state={publishResult} /> : null}
+        {record.editable ? (
+          <ArchiveForm record={{ ...record, scripts: record.scripts.map((script) => ({ ...script, label: t(script.label) })) }} initial={initial} />
+        ) : (
+          <p className="max-w-[60ch] rounded-sm bg-surface-2 px-4 py-4 text-ui" data-testid="archive-refusal">
+            {record.refusal ? t(record.refusal) : null}
+          </p>
+        )}
+        {archiveMedia ? <PhotosSection t={t} media={archiveMedia} results={photoResults} /> : null}
+        {archiveMedia ? <VideosSection t={t} media={archiveMedia} state={videosResult} /> : null}
         {record.files.length > 0 ? (
           <section aria-labelledby="record-evidence" className="grid gap-2">
             <h2 id="record-evidence" className="font-display text-2xl">
@@ -228,15 +221,30 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
             </ul>
           </section>
         ) : null}
-        {archiveMedia ? <PhotosSection t={t} media={archiveMedia} results={photoResults} /> : null}
-        {archiveMedia ? <VideosSection t={t} media={archiveMedia} state={videosResult} /> : null}
-        {record.editable ? (
-          <ArchiveForm record={{ ...record, scripts: record.scripts.map((script) => ({ ...script, label: t(script.label) })) }} initial={initial} />
-        ) : (
-          <p className="max-w-[60ch] rounded-sm bg-surface-2 px-4 py-4 text-ui" data-testid="archive-refusal">
-            {record.refusal ? t(record.refusal) : null}
-          </p>
-        )}
+        {/* Walkthrough 2026-12-11 (ADR 0093): last, and only for a record that is shown or held. */}
+        {record.takeDown.held || (record.takeDown.allowed && record.visibility === 'public') ? (
+          <section aria-labelledby="record-public" className="grid gap-2">
+            <h2 id="record-public" className="font-display text-2xl">
+              {t('Public pages')}
+            </h2>
+            <p className="max-w-[60ch] text-ui" data-testid="takedown-state">
+              {record.takeDown.held ? (
+                <>
+                  <span className="font-semibold">{t('Taken down by staff.')}</span>{' '}
+                  {t('The record is off every public page; its owner and the people at the other end of its links still see it.')}
+                  {record.takeDown.reason ? <span className="block whitespace-pre-line text-fg-muted">{t('Reason: {reason}', { reason: record.takeDown.reason })}</span> : null}
+                </>
+              ) : (
+                <>{t('The record is shown as its visibility says. A moderator or an administrator can take it off every public page, with a reason, and put it back.')}</>
+              )}
+            </p>
+            {record.takeDown.allowed ? (
+              <div className="max-w-[40rem]">
+                <TakeDownForm personId={record.id} slug={record.slug} held={record.takeDown.held} initial={record.takeDown.held ? restoreResult : takeDownResult} />
+              </div>
+            ) : null}
+          </section>
+        ) : null}
       </div>
     </Frame>
   );

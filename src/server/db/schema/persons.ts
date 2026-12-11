@@ -33,6 +33,8 @@ import {
   PROFILE_VIDEO_TITLE_MAX,
   PROFILE_VIDEOS_MAX,
   PERSON_ERA_MAX,
+  PERSON_YEAR_MAX,
+  PERSON_YEAR_MIN,
   VIDEO_PROVIDERS,
 } from './common';
 
@@ -65,6 +67,11 @@ export const person = pgTable(
     // Journey review 2026-11-26 (P1-3, ADR 0077): the era of a historical record as the archive
     // words it ("d. 1901", "active 1850s to 1880s"); public. Living people have none.
     eraText: text('era_text'),
+    // Walkthrough 2026-12-11 (owner decision, ADR 0093): the years of birth and death of a historical
+    // record; public through v_public_person.birth_year and death_year. A living
+    // person has none (birth_date above stays private and unused).
+    birthYear: integer('birth_year'),
+    deathYear: integer('death_year'),
     // Journey review 2026-11-26 (P2-1, ADR 0079): the member said "I'm new to Wing Chun" at
     // onboarding; the dashboard keeps a beginner's steps until a teacher is named. Private.
     newToWingChun: boolean('new_to_wing_chun').notNull().default(false),
@@ -103,6 +110,9 @@ export const person = pgTable(
     check('person_kind_check', inList(t.kind.name, PERSON_KINDS)),
     check('person_life_status_check', inList(t.lifeStatus.name, LIFE_STATUSES)),
     check('person_era_text_length', sql`${t.eraText} IS NULL OR char_length(${t.eraText}) BETWEEN 1 AND ${sql.raw(String(PERSON_ERA_MAX))}`),
+    check('person_birth_year_range', sql`${t.birthYear} IS NULL OR ${t.birthYear} BETWEEN ${sql.raw(String(PERSON_YEAR_MIN))} AND ${sql.raw(String(PERSON_YEAR_MAX))}`),
+    check('person_death_year_range', sql`${t.deathYear} IS NULL OR ${t.deathYear} BETWEEN ${sql.raw(String(PERSON_YEAR_MIN))} AND ${sql.raw(String(PERSON_YEAR_MAX))}`),
+    check('person_years_order', sql`${t.birthYear} IS NULL OR ${t.deathYear} IS NULL OR ${t.birthYear} <= ${t.deathYear}`),
     check('person_stewardship_check', inList(t.stewardship.name, STEWARDSHIPS)),
     check('person_visibility_check', inList(t.visibility.name, VISIBILITIES)),
     // A taken-down record is never public, whichever code path writes it (review 2026-11), and the

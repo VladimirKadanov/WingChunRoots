@@ -60,6 +60,8 @@ export function serviceText(t: AdminT, text: string): string {
   if (m) return t('Write a year from {from} to {to}, or leave it empty.', { from: m[1]!, to: m[2]! });
   m = /^This name is not written in (.+)\.$/.exec(text);
   if (m) return t('This name is not written in {script}.', { script: scriptLabel(t, m[1]!) });
+  m = /^A record with this name exists already, at the address ([a-z0-9-]+)\. Open it from People & records, or tick “This is another person with the same name” to create a second record\.$/.exec(text);
+  if (m) return t('A record with this name exists already, at the address {address}. Open it from People & records, or tick “This is another person with the same name” to create a second record.', { address: m[1]! });
   if (text === UNEXPECTED_FAILURE_MESSAGE) return t('Something went wrong on our side; nothing was changed. Try again.');
   return t(text);
 }

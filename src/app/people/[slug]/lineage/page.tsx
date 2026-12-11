@@ -30,7 +30,7 @@ import {
 import { PersonLayout } from '@/components/lineage/person-layout';
 import { LatinName, LineageName } from '@/components/lineage/person-name';
 import { notOnRecordMetadata, PersonNotFound } from '@/components/lineage/person-not-found';
-import { groupRelations, RelationList, type RelationRow, Sep, sharedLineage, studentRows } from '@/components/lineage/relation-list';
+import { bySeniority, groupRelations, RelationList, type RelationRow, Sep, sharedLineage, studentRows } from '@/components/lineage/relation-list';
 import { routeMarks, RoutesOfDescent } from '@/components/lineage/routes-of-descent';
 import { EmptyState, ProfileError, Section, SectionError } from '@/components/lineage/states';
 import { asStudentEdges, kindsOf, sameNameNotes, startYear, studentTotalsText } from '@/components/lineage/status';
@@ -106,14 +106,20 @@ function Pager({ page, pageCount, href }: { page: number; pageCount: number; hre
   );
 }
 
-function Students({ data, name, href }: { data: StudentsPageDto; name: string; href: (page: number) => string }) {
+function Students({ data, name, href, past }: { data: StudentsPageDto; name: string; href: (page: number) => string; past: boolean }) {
   const lineages = new Map<string, LineageRefDto>(data.lineages.map((l) => [l.id, l]));
   const lineageName = (id: string) => lineages.get(id)?.name;
   const total = data.activeTotal + data.historicalTotal;
   const groups = [
     { key: 'own', title: 'Visible only to you and them', rows: studentRows(data.own), total: data.own.length },
-    { key: 'active', title: 'Active', rows: studentRows(data.active), total: data.activeTotal },
-    { key: 'historical', title: 'Former (training ended)', rows: studentRows(data.historical), total: data.historicalTotal },
+    // Walkthrough 2026-12-11 (ADR 0093): the students of someone who has died are one list; "active"
+    // and "former" would only tell apart the links with a known end year.
+    ...(past
+      ? [{ key: 'all', title: 'Students', rows: studentRows(bySeniority([...data.active, ...data.historical])), total: total }]
+      : [
+          { key: 'active', title: 'Active', rows: studentRows(data.active), total: data.activeTotal },
+          { key: 'historical', title: 'Former (training ended)', rows: studentRows(data.historical), total: data.historicalTotal },
+        ]),
   ]
     .filter((g) => g.rows.length > 0)
     .map((g) => ({ ...g, rows: withNotes(g.rows, lineageName), lineage: sharedLineage(g.rows) }));
@@ -128,7 +134,7 @@ function Students({ data, name, href }: { data: StudentsPageDto; name: string; h
   return (
     <div className="grid gap-6">
       <p className="text-ui text-fg-muted">
-        {studentTotalsText(data.activeTotal, data.historicalTotal)}
+        {past ? `${total.toLocaleString('en')} ${total === 1 ? 'student' : 'students'}` : studentTotalsText(data.activeTotal, data.historicalTotal)}
         {data.pageCount > 1 ? `, ${data.pageSize} to a page, by name` : ''}.
         {data.own.length > 0 ? ` ${pendingText(data.own.length)}.` : ''}
       </p>
@@ -159,6 +165,7 @@ function Students({ data, name, href }: { data: StudentsPageDto; name: string; h
               role="student"
               groupLineageId={group.lineage}
               columns
+              past={past}
               nameSize="lg"
               label={`${group.title}: students of ${name}`}
             />
@@ -302,7 +309,7 @@ export default async function LineageListPage({ params, searchParams, embed }: P
         ) : teachers.length > 0 ? (
           <>
             {pendingTeachers > 0 ? <p className="text-sm text-fg-muted">{pendingText(pendingTeachers)}</p> : null}
-            <RelationList rows={teachers} lineages={teacherLineages} role="teacher" label={`Teachers of ${profile.displayName}`} />
+            <RelationList rows={teachers} lineages={teacherLineages} role="teacher" past={profile.lifeStatus === 'deceased'} label={`Teachers of ${profile.displayName}`} />
           </>
         ) : (
           <EmptyState>
@@ -325,7 +332,7 @@ export default async function LineageListPage({ params, searchParams, embed }: P
 
       <Section id="students-heading" title="Students" count={countText(profile.counts.students)}>
         {studentsRead.status === 'fulfilled' ? (
-          <Students data={studentsRead.value} name={profile.displayName} href={pageHref} />
+          <Students data={studentsRead.value} name={profile.displayName} href={pageHref} past={profile.lifeStatus === 'deceased'} />
         ) : (
           <SectionError what="students" retryHref={here} />
         )}
