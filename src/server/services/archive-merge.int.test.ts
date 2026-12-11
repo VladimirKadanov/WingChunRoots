@@ -61,6 +61,8 @@ describe('archive merge', () => {
     await link(line.id, teacher.slug, kept.slug);
     await link(line.id, teacher.slug, twin.slug);
     await link(line.id, twin.slug, student.slug);
+    // The teacher -> twin link moved the root up to the teacher (ADR 0092); staff set it back by hand.
+    await updateArchiveLineage(archivist.principal, { lineageId: line.id, name: 'Demo Merge Lineage', description: null, rootSlug: twin.slug, reason: 'The fictional root, set by hand.' }, meta);
 
     const result = await mergeArchiveRecord(archivist.principal, { fromSlug: twin.slug, intoSlug: kept.slug, reason: 'The same fictional teacher, entered twice.' }, meta);
     expect(result).toMatchObject({ slug: kept.slug, movedLinks: 1, endedLinks: 1, movedNames: 2 });
