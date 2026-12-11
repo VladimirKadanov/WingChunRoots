@@ -659,7 +659,7 @@ test('@M07 a display name and a biography typed while the profile editor hydrate
   await expect(display).toHaveValue(latin);
   await expect(page.getByLabel('Short biography')).toHaveValue(bio);
   await expect(page.getByRole('figure', { name: 'How your name will appear' })).toContainText(latin);
-  await expect(page.getByText(`${bio.length} of 1000`)).toBeVisible();
+  await expect(page.getByText(`${bio.length} of 5000`)).toBeVisible();
   await page.getByRole('button', { name: 'Save my profile' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Your profile is saved.' })).toBeVisible();
   const saved = await openSavedProfile(page);
@@ -693,7 +693,7 @@ test('@M07 a biography typed over a saved one before the profile editor has its 
   expect(record.inputs.length, 'the edit was seen').toBeGreaterThan(0);
   for (const { window } of record.inputs) expect(window, 'the edit landed before React had a root').toBe('W0');
   await expect(field).toHaveValue(bio);
-  await expect(page.getByText(`${bio.length} of 1000`)).toBeVisible();
+  await expect(page.getByText(`${bio.length} of 5000`)).toBeVisible();
   await page.getByRole('button', { name: 'Save my profile' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Your profile is saved.' })).toBeVisible();
   const saved = await openSavedProfile(page);
