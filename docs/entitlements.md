@@ -300,6 +300,7 @@
 | `2026-11-25.1` | Прегледът на всички роли от 25.11.2026 (P1-5, [ADR 0059](adr/0059-plans-copy-without-pilot.md)): редът `advertising` е `hidden: true` и не се показва на `/plans` (сайтът не показва реклами, затова никой план не пише „Ads shown“); бележката му е „WingChunRoots shows no advertising on any plan.“ Редът от спецификацията §3.1 остава. |
 | `2026-11-27.1` | Решение на собственика от 27.11.2026 ([ADR 0090](adr/0090-stripe-schedules-clocks-yearly.md)): годишната цена на всеки платен план е 10 месечни (`YEARLY_MONTHS_CHARGED`, „two months free“): Premium Student $40, Professional Sifu $190, Federation $990. На `/account/plan` има и годишна оферта. |
 | `2026-12-04.1` | Отзив на тестер от 04.12.2026 ([ADR 0091](adr/0091-plan-pages-organizations.md)): Federation струва **$900 годишно** (не $990); Premium Student $40 и Professional Sifu $190 остават 10 месечни. Годишният ред на Federation е „$99 a month or $900 a year (save $288)“, а офертата пише „$288 less than paying monthly for a year.“ |
+| `2026-12-11.1` | Решение на собственика от 11.12.2026 ([ADR 0092](adr/0092-archive-records-public.md)): биографията е до **5 000 знака** (беше 1 000), а с представения профил на Premium Student и Professional Sifu — до **10 000** (беше 2 000). Клетките на `featured_profile` за Free Student и Free Sifu са „Biography up to 5,000 characters“. Записите на архива (исторически учители) имат до 20 000 знака, без план. Спецификацията §3.1 (EN и BG) е обновена. |
 
 ## 13. Тестове
 

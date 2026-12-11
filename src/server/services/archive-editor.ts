@@ -49,13 +49,15 @@ import { EVIDENCE_MAX_FILES_PER_CASE, LINK_CERTAINTIES, PERSON_ERA_MAX, PUBLIC_R
 import type { Executor } from '../entitlements/access';
 import { enqueue, type Transaction } from '../jobs/outbox';
 import { QUEUE } from '../jobs/queues';
+import { foldLatin } from '../search/keys';
 import { writePersonKeys } from '../search/store';
 import type { RequestMeta } from './context';
 import { ARCHIVAL_EVIDENCE_MESSAGE, CLAIM_EVIDENCE_MESSAGE } from './evidence';
 import { ServiceError } from './errors';
 import { cleanName, isJyutping, isLatinName, isPinyin, matchesScript, NAME_MAX_LENGTH, ORIGINAL_SCRIPTS, originalScript, slugFromName } from './names';
-import { BIO_MAX_LENGTH } from './profile';
-import { bothPublic } from './publication';
+import { ARCHIVE_BIO_MAX_LENGTH } from './profile';
+import { queueRecomputeForPerson } from './lineage-membership';
+import { bothPublic, publishPeople } from './publication';
 import { closesCycle, CYCLE_MESSAGE, idempotencyKey, isKeyConflict, keyReused, markVerified, publicTags, recordEvent, replayOf, rowById, VERIFY_LOCK, writePeriods } from './relationships';
 
 /** M26 (owner decision): the roles that keep the archive: create, link and edit records. */
@@ -78,7 +80,9 @@ export const NOT_VERIFIED_EDIT = 'Only a verified link is edited here. A link in
 
 const MEMBER_LINK = 'This is a member’s own record. Their teachers confirm their links, or they send a claim with evidence; links are not entered for them here.';
 const NO_LINEAGE = 'No such lineage.';
-const NO_RECORD = 'No record has this address. Use the search, or copy the part after /people/ in the profile’s address.';
+const NO_RECORD = 'No record has this name or address. Check the spelling, or create the record first.';
+const NOT_DECEASED_PUBLISH = 'Only the record of a person who has died is shown on the public pages before a link. A record whose life status is not known is treated as living and stays hidden.';
+const SAME_NAME = 'More than one record has this name. Enter the address of the one you mean: People & records shows it under the name.';
 const CHECK = 'Check the highlighted fields.';
 export const COMMON_ROOTS_LINK = 'This link is kept in the common roots already. Every lineage shares it from there; it is not recorded twice.';
 
@@ -100,11 +104,14 @@ const oneLine = (max: number) =>
     .nullish()
     .transform((s) => (s ? s : null));
 
+/**
+ * A record named in a form: its address (slug, or a pasted /people/<slug> link) or its name in any
+ * spelling (owner feedback 2026-12-11: typed names were refused). resolveRecord finds it.
+ */
 const slugRef = z
   .string()
-  .trim()
-  .toLowerCase()
-  .max(200)
+  .max(400)
+  .transform((s) => s.normalize('NFC').replace(/\s+/g, ' ').trim())
   .nullish()
   .transform((s) => (s ? s : null));
 
@@ -181,12 +188,18 @@ export const createRecordInput = z
     pinyin: oneLine(NAME_MAX_LENGTH),
     /** Deceased, or not known (treated as living and kept hidden until a death is established). */
     lifeStatus: z.enum(['deceased', 'unknown'], { error: 'Choose whether the person has died or it is not known.' }),
-    bio: text(BIO_MAX_LENGTH),
+    bio: text(ARCHIVE_BIO_MAX_LENGTH),
     /** Journey review 2026-11-26 (P1-3, ADR 0077): the era as the public pages say it ("d. 1901"). Optional. */
     era: text(PERSON_ERA_MAX),
     reason: text(ARCHIVE_REASON_MAX),
     /** Optional: files this staff member uploaded for the record, linked to it. */
     evidenceIds: z.array(z.uuid({ error: ARCHIVAL_EVIDENCE_MESSAGE })).max(EVIDENCE_MAX_FILES_PER_CASE).default([]),
+    /**
+     * Owner feedback 2026-12-11 (ADR 0092): show the record on the public pages at once, before any
+     * of its links. Only a record whose death is recorded is shown; "not known" stays hidden (D03)
+     * whatever this says, and the outcome tells the editor so.
+     */
+    showPublicly: z.boolean().default(false),
   })
   .superRefine((input, ctx) => {
     const issue = issues(ctx);
@@ -201,7 +214,7 @@ export const createRecordInput = z
     }
     if (input.jyutping && (input.jyutping.length > NAME_MAX_LENGTH || !isJyutping(input.jyutping))) issue('jyutping', 'Write Jyutping in lower case, with optional tone numbers: sou1 zuk1 cing4.');
     if (input.pinyin && (input.pinyin.length > NAME_MAX_LENGTH || !isPinyin(input.pinyin))) issue('pinyin', 'Write pinyin in Latin letters, with tone marks or tone numbers.');
-    if (input.bio && input.bio.length > BIO_MAX_LENGTH) issue('bio', `Use at most ${BIO_MAX_LENGTH} characters.`);
+    if (input.bio && input.bio.length > ARCHIVE_BIO_MAX_LENGTH) issue('bio', `Use at most ${ARCHIVE_BIO_MAX_LENGTH} characters.`);
     if (input.era && input.era.length > PERSON_ERA_MAX) issue('era', `Use at most ${PERSON_ERA_MAX} characters.`);
     checkReason(input.reason, issue);
   });
@@ -416,6 +429,33 @@ export async function refsOf(db: Executor, ids: readonly string[]): Promise<Map<
   return out;
 }
 
+/**
+ * The record a form names: by its address first (a slug, or the part after /people/ of a pasted
+ * link), then by a name in any of its spellings, compared as the search keys compare them (case,
+ * diacritics and tone marks ignored for Latin letters; Chinese and Cyrillic as written). Two or
+ * more records with that name: the field error lists their addresses, so the editor picks one.
+ */
+export async function resolveRecord(db: Executor, ref: string, lock = false): Promise<{ record: Awaited<ReturnType<typeof recordBySlug>>; error: string | null }> {
+  const pasted = /\/people\/([a-z0-9-]+)/i.exec(ref)?.[1];
+  const asSlug = (pasted ?? ref).toLowerCase();
+  if (/^[a-z0-9-]+$/.test(asSlug)) {
+    const bySlug = await recordBySlug(db, asSlug, lock);
+    if (bySlug) return { record: bySlug, error: null };
+  }
+  const folded = foldLatin(ref);
+  const matches = await db.execute<{ slug: string }>(sql`
+    SELECT DISTINCT p.slug FROM person p
+     WHERE p.deleted_at IS NULL
+       AND (EXISTS (SELECT 1 FROM person_name n WHERE n.person_id = p.id AND lower(n.value) = lower(${ref}))
+            OR (${folded} <> '' AND EXISTS (SELECT 1 FROM person_name_key k WHERE k.person_id = p.id AND k.key = ${folded})))
+     ORDER BY p.slug
+     LIMIT 2`);
+  const slugs = matches.rows.map((r) => r.slug);
+  if (slugs.length === 0) return { record: null, error: NO_RECORD };
+  if (slugs.length > 1) return { record: null, error: SAME_NAME };
+  return { record: await recordBySlug(db, slugs[0]!, lock), error: null };
+}
+
 async function recordBySlug(db: Executor, slug: string, lock = false) {
   const query = db
     .select({ id: person.id, slug: person.slug, stewardship: person.stewardship })
@@ -457,11 +497,29 @@ async function nameTaken(db: Executor, name: string, except?: string): Promise<b
   return Boolean(row);
 }
 
+/**
+ * The earliest teacher above `personId` in this lineage, following its established links upwards
+ * (the first teacher by address where there are several), or `personId` itself when it has none.
+ */
+async function topTeacher(db: Executor, lineageId: string, personId: string): Promise<string> {
+  const result = await db.execute<{ id: string }>(sql`
+    WITH RECURSIVE up(id, depth) AS (
+      SELECT ${personId}::uuid, 0
+      UNION ALL
+      SELECT (SELECT r.teacher_person_id FROM teaching_relationship r JOIN person t ON t.id = r.teacher_person_id
+               WHERE r.student_person_id = up.id AND r.lineage_id = ${lineageId}::uuid
+                 AND r.status IN (${sql.join(PUBLIC_RELATIONSHIP_STATUSES.map((status) => sql`${status}`), sql`, `)})
+               ORDER BY t.slug LIMIT 1), up.depth + 1
+        FROM up WHERE up.id IS NOT NULL AND up.depth < 60)
+    SELECT id::text AS id FROM up WHERE id IS NOT NULL ORDER BY depth DESC LIMIT 1`);
+  return result.rows[0]?.id ?? personId;
+}
+
 /** The root of a lineage form: a record that exists and is not a member's own. Field error or id. */
 async function rootOf(db: Executor, slug: string | null): Promise<{ id: string | null; error: string | null }> {
   if (!slug) return { id: null, error: null };
-  const record = await recordBySlug(db, slug);
-  if (!record) return { id: null, error: NO_RECORD };
+  const { record, error } = await resolveRecord(db, slug);
+  if (!record) return { id: null, error: error ?? NO_RECORD };
   if (record.stewardship === 'self') return { id: null, error: 'A member’s own record is not set as a lineage’s root here. Choose a record kept by the platform.' };
   return { id: record.id, error: null };
 }
@@ -707,15 +765,15 @@ export async function updateArchiveLineage(principal: Principal | null, raw: Upd
  * links is verified (DEFAULT D03). Names in Latin letters (required), in their own script, Jyutping
  * and pinyin; the search keys are written for every spelling (M07).
  */
-export async function createArchiveRecord(principal: Principal | null, raw: CreateRecordInput, meta: RequestMeta): Promise<{ id: string; slug: string }> {
+export async function createArchiveRecord(principal: Principal | null, raw: CreateRecordInput, meta: RequestMeta): Promise<{ id: string; slug: string; shown: boolean }> {
   const p = editor(principal);
   const parsed = createRecordInput.safeParse(raw);
   if (!parsed.success) throw fieldErrors(parsed.error);
   const input = parsed.data;
-  return getDb().transaction(async (tx) => {
+  const created = await getDb().transaction(async (tx) => {
     const id = uuidv7();
     const slug = slugFromName(input.primaryName!, randomBytes(4).toString('hex'));
-    // DEFAULT D03: involved_only until a link is verified; publication.ts decides then.
+    // DEFAULT D03: involved_only until a link is verified, or (ADR 0092) until staff show it; publication.ts decides.
     await tx.insert(person).values({ id, slug, kind: 'historical', lifeStatus: input.lifeStatus, stewardship: 'platform', visibility: 'involved_only', createdByUserId: p.user.id, eraText: input.era });
     const script = input.originalName && input.originalLang ? originalScript(input.originalLang)! : null;
     const names: (typeof personName.$inferInsert)[] = [{ personId: id, kind: 'name', value: input.primaryName!, script: 'Latn', lang: 'und-Latn', isPrimary: true, sortOrder: 0 }];
@@ -727,6 +785,7 @@ export async function createArchiveRecord(principal: Principal | null, raw: Crea
     const keys = await writePersonKeys(tx, id);
     const evidenceError = await linkFiles(tx, p, { personId: id }, input.evidenceIds, 'archive editor: record');
     if (evidenceError) throw new ServiceError('BAD_REQUEST', CHECK, { evidenceIds: evidenceError });
+    const shown = input.showPublicly && input.lifeStatus === 'deceased' ? (await publishPeople(tx, [id])).length > 0 : false;
     await writeAudit(tx, {
       action: 'person.create',
       actorUserId: p.user.id,
@@ -738,7 +797,7 @@ export async function createArchiveRecord(principal: Principal | null, raw: Crea
         kind: 'historical',
         lifeStatus: input.lifeStatus,
         stewardship: 'platform',
-        visibility: 'involved_only',
+        visibility: shown ? 'public' : 'involved_only',
         names: names.map((n) => ({ kind: n.kind, script: n.script, lang: n.lang })),
         bio: input.bio ? { lang: 'en', length: input.bio.length } : null,
         searchKeys: keys,
@@ -749,9 +808,63 @@ export async function createArchiveRecord(principal: Principal | null, raw: Crea
       requestId: meta.requestId,
       ipHmac: meta.ipHmac,
     });
-    return { id, slug };
+    return { id, slug, shown };
   });
+  if (created.shown) invalidatePublic([personTag(created.id), EXPLORE_START_TAG], 'procedure');
+  return created;
 }
+
+/**
+ * archiveEditor.publishRecord (owner feedback 2026-12-11, ADR 0092): shows a record kept by the
+ * archive on the public pages before any of its links is entered, so a historical teacher is not
+ * hidden until the lineage under them is recorded. Only a record without an owner whose death is
+ * recorded: "not known" is treated as living (D03) and a living person's record follows its links;
+ * a record staff took down is restored through the take-down, not here. Already public: nothing.
+ */
+export const publishRecordInput = z.object({
+  personId: z.uuid({ error: 'No such record.' }),
+  reason: text(ARCHIVE_REASON_MAX),
+});
+export type PublishRecordInput = z.input<typeof publishRecordInput>;
+
+export async function publishArchiveRecord(principal: Principal | null, raw: PublishRecordInput, meta: RequestMeta): Promise<{ slug: string; shown: boolean; changed: boolean }> {
+  const p = editor(principal);
+  const parsed = publishRecordInput.safeParse(raw);
+  if (!parsed.success) throw fieldErrors(parsed.error);
+  const input = parsed.data;
+  const outcome = await getDb().transaction(async (tx) => {
+    const [row] = await tx
+      .select({ id: person.id, slug: person.slug, stewardship: person.stewardship, claimedBy: person.claimedByUserId, lifeStatus: person.lifeStatus, visibility: person.visibility, takenDownAt: person.takenDownAt })
+      .from(person)
+      .where(and(eq(person.id, input.personId), isNull(person.deletedAt)))
+      .for('update');
+    if (!row) throw new ServiceError('NOT_FOUND', 'No such record.');
+    if (row.stewardship === 'self' || row.claimedBy) throw new ServiceError('FORBIDDEN', 'This is a member’s own record. Only its owner chooses whether it is public.');
+    if (row.takenDownAt) throw new ServiceError('CONFLICT', 'Staff took this record off the public pages. Restore it from its record page instead.');
+    if (row.lifeStatus !== 'deceased') throw new ServiceError('BAD_REQUEST', NOT_DECEASED_PUBLISH);
+    if (row.visibility === 'public') return { slug: row.slug, id: row.id, changed: false };
+    const published = await publishPeople(tx, [row.id]);
+    if (published.length === 0) return { slug: row.slug, id: row.id, changed: false };
+    await writeAudit(tx, {
+      action: 'person.publish',
+      actorUserId: p.user.id,
+      actorRole: p.user.role,
+      subjectType: 'person',
+      subjectId: row.id,
+      before: { visibility: row.visibility },
+      after: { visibility: 'public', archiveEditor: true },
+      reason: input.reason,
+      requestId: meta.requestId,
+      ipHmac: meta.ipHmac,
+    });
+    // Its established links whose other end is public become public edges: the counters follow.
+    await queueRecomputeForPerson(tx, row.id);
+    return { slug: row.slug, id: row.id, changed: true };
+  });
+  if (outcome.changed) invalidatePublic([personTag(outcome.id), EXPLORE_START_TAG], 'procedure');
+  return { slug: outcome.slug, shown: true, changed: outcome.changed };
+}
+
 
 // --- Links -------------------------------------------------------------------------------------
 
@@ -774,14 +887,20 @@ export async function addArchiveLink(principal: Principal | null, raw: AddLinkIn
         if (replay.fromStatus !== null || replay.toStatus !== 'verified' || replay.reason !== 'archive') throw keyReused();
         return { id: replay.relationshipId, shown: false, replayed: true, tags: [] as string[] };
       }
-      const [line] = await tx.select({ id: lineage.id }).from(lineage).where(and(eq(lineage.id, input.lineageId), isNull(lineage.deletedAt)));
-      const teacher = await recordBySlug(tx, input.teacherSlug!, true);
-      const student = await recordBySlug(tx, input.studentSlug!, true);
+      const [line] = await tx
+        .select({ id: lineage.id, rootPersonId: lineage.rootPersonId })
+        .from(lineage)
+        .where(and(eq(lineage.id, input.lineageId), isNull(lineage.deletedAt)))
+        .for('update');
+      const teacherRef = await resolveRecord(tx, input.teacherSlug!, true);
+      const studentRef = await resolveRecord(tx, input.studentSlug!, true);
+      const teacher = teacherRef.record;
+      const student = studentRef.record;
       const fields: Record<string, string> = {};
       if (!line) fields.lineageId = 'Choose the lineage.';
-      if (!teacher) fields.teacherSlug = NO_RECORD;
+      if (!teacher) fields.teacherSlug = teacherRef.error ?? NO_RECORD;
       else if (teacher.stewardship === 'self') fields.teacherSlug = MEMBER_LINK;
-      if (!student) fields.studentSlug = NO_RECORD;
+      if (!student) fields.studentSlug = studentRef.error ?? NO_RECORD;
       else if (student.stewardship === 'self') fields.studentSlug = MEMBER_LINK;
       if (Object.keys(fields).length > 0 || !teacher || !student || !line) throw new ServiceError('BAD_REQUEST', CHECK, fields);
       if (teacher.id === student.id) throw new ServiceError('BAD_REQUEST', CHECK, { studentSlug: 'A person can’t be their own teacher.' });
@@ -867,8 +986,28 @@ export async function addArchiveLink(principal: Principal | null, raw: AddLinkIn
         ipHmac: meta.ipHmac,
       });
       // The derived lineage_membership, from the worker (plan §6.3, §6.4), as for an approval.
+      // Owner feedback 2026-12-11 (ADR 0092): a lineage without a root takes the teacher of its first
+      // link, and a teacher entered above the root becomes the new root, so the explorer offers the
+      // lineage (explore-start.ts lists only lineages with a public root) without a second form.
+      const newRoot = line.rootPersonId === student.id ? teacher.id : line.rootPersonId === null ? await topTeacher(tx, line.id, teacher.id) : null;
+      if (newRoot) {
+        await tx.update(lineage).set({ rootPersonId: newRoot, updatedAt: new Date() }).where(eq(lineage.id, line.id));
+        await writeAudit(tx, {
+          action: 'lineage.update',
+          actorUserId: p.user.id,
+          actorRole: p.user.role,
+          subjectType: 'lineage',
+          subjectId: line.id,
+          before: { rootPersonId: line.rootPersonId },
+          after: { rootPersonId: newRoot, automatic: true, relationshipId: id },
+          reason: line.rootPersonId === null ? 'The lineage had no root: the earliest teacher of its links is its root.' : 'The new teacher is above the root.',
+          requestId: meta.requestId,
+          ipHmac: meta.ipHmac,
+        });
+      }
       await enqueue(tx, QUEUE.lineageRecompute, { lineageIds: [line.id] });
-      return { id, shown, replayed: false, tags: [...(await publicTags(tx, row)), lineageTag(line.id), EXPLORE_START_TAG] };
+      const rootTags = newRoot ? [personTag(newRoot), ...(line.rootPersonId ? [personTag(line.rootPersonId)] : [])] : [];
+      return { id, shown, replayed: false, tags: [...(await publicTags(tx, row)), lineageTag(line.id), EXPLORE_START_TAG, ...rootTags] };
     });
     if (outcome.tags.length > 0) invalidatePublic(outcome.tags, 'procedure');
     return { relationshipId: outcome.id, shown: outcome.shown, replayed: outcome.replayed };

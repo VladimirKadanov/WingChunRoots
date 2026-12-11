@@ -148,7 +148,7 @@ function fieldErrors(error: z.ZodError, fallback: string): ServiceError {
   return new ServiceError('BAD_REQUEST', 'Check the highlighted fields.', fields);
 }
 
-interface GalleryRow {
+export interface GalleryRow {
   id: string;
   sha256: string;
   width: number;
@@ -160,7 +160,7 @@ interface GalleryRow {
 }
 
 /** The gallery of a person, in its order: the photos of statuses active and gallery. */
-async function galleryRows(db: Executor, personId: string): Promise<GalleryRow[]> {
+export async function galleryRows(db: Executor, personId: string): Promise<GalleryRow[]> {
   return db
     .select({
       id: personPhoto.id,

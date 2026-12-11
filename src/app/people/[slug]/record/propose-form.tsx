@@ -77,7 +77,7 @@ export function ProposeForm({ record, idempotencyKey, initial }: { record: Propo
         <option value="deceased">Deceased</option>
         <option value="living">Living</option>
       </SelectField>
-      <TextAreaField form={formId} name="bio" label="Biography (English)" optional maxLength={1000} rows={5} lang="en" defaultValue={record.bio ?? undefined} state={state} className="max-w-[40rem]" />
+      <TextAreaField form={formId} name="bio" label="Biography (English)" optional maxLength={20000} rows={8} lang="en" defaultValue={record.bio ?? undefined} state={state} className="max-w-[40rem]" />
       <TextAreaField
         form={formId}
         name="reason"

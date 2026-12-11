@@ -1,0 +1,132 @@
+'use server';
+
+// The Server Actions of a record's page for the staff who keep the archive (owner feedback
+// 2026-12-11, docs/adr/0092-archive-records-public.md): thin wrappers over archiveEditor.publishRecord,
+// archiveEditor.addPhoto, archiveEditor.setProfilePhoto, gallery.remove and archiveEditor.setVideos
+// (src/server/rpc/parity.ts), called in-process with this request's session, so the forms and
+// /api/v1 run the same checks. The forms are Server Components: every answer goes back through the
+// page (keepFormResult), opened at the form's message or, on success, at the outcome note.
+
+import { randomBytes } from 'node:crypto';
+
+import { headers } from 'next/headers';
+import { redirect, unstable_rethrow } from 'next/navigation';
+
+import { atOutcome } from '@/components/relationships/outcome-id';
+import { textValue } from '@/lib/form-data';
+import { type FormState, outcomeTarget } from '@/lib/form-state';
+import { getRequestPrincipal } from '@/server/auth/web';
+import { keepFormResult } from '@/server/forms/flash';
+import { formStateFromFailure, rpcErrorCode } from '@/server/rpc/form';
+import { serverClient } from '@/server/rpc/server';
+import { RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM } from './form-ids';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SLUG = /^[a-z0-9-]{1,120}$/;
+
+const recordPage = (form: FormData) => {
+  const slug = textValue(form, 'slug', 120);
+  return SLUG.test(slug) ? `/admin/review/records/${slug}` : '/admin/archive/people';
+};
+const doneAt = (page: string, done: string) => atOutcome(`${page}?done=${done}&n=${randomBytes(6).toString('base64url')}`);
+const uuid = (form: FormData, name: string) => {
+  const value = textValue(form, name, 40);
+  return UUID.test(value) ? value : '';
+};
+
+async function client() {
+  return serverClient(await headers(), await getRequestPrincipal());
+}
+
+/** Runs one call; a refusal goes back to its form on the record's page, a success to the outcome. */
+async function run(form: FormData, formName: string, values: Record<string, string>, call: (c: Awaited<ReturnType<typeof client>>) => Promise<string>): Promise<never> {
+  const page = recordPage(form);
+  let done: string;
+  try {
+    done = await call(await client());
+  } catch (error) {
+    unstable_rethrow(error);
+    if (rpcErrorCode(error) === 'UNAUTHORIZED') redirect(`/sign-in?next=${encodeURIComponent(page)}`);
+    if (rpcErrorCode(error) === 'SECOND_FACTOR_REQUIRED') redirect(`/account/security?next=${encodeURIComponent(page)}`);
+    const state = formStateFromFailure(error, values);
+    return keepFormResult({ form: formName, page, anchor: outcomeTarget(formName, state, true) }, state);
+  }
+  redirect(doneAt(page, done));
+}
+
+/** "Show on the public pages" (archiveEditor.publishRecord). */
+export async function publishRecordAction(_previous: FormState, form: FormData): Promise<void> {
+  const reason = textValue(form, 'reason', 4000);
+  await run(form, RECORD_PUBLISH_FORM, { reason }, async (c) => {
+    const result = await c.archiveEditor.publishRecord({ personId: uuid(form, 'personId'), reason: reason || null });
+    return result.changed ? 'published' : 'unchanged';
+  });
+}
+
+/** "Add the photo" (archiveEditor.addPhoto, multipart). */
+export async function addRecordPhotoAction(_previous: FormState, form: FormData): Promise<void> {
+  const caption = textValue(form, 'caption', 400);
+  const file = form.get('file');
+  if (!(file instanceof File) || file.size === 0) {
+    const state: FormState = { status: 'error', message: 'Choose a photo.', fields: { file: 'Choose a photo.' }, values: { caption } };
+    await keepFormResult({ form: RECORD_PHOTO_ADD_FORM, page: recordPage(form), anchor: outcomeTarget(RECORD_PHOTO_ADD_FORM, state, true) }, state);
+    return;
+  }
+  await run(form, RECORD_PHOTO_ADD_FORM, { caption }, async (c) => {
+    await c.archiveEditor.addPhoto({ personId: uuid(form, 'personId'), file, caption: caption || null });
+    return 'photo-added';
+  });
+}
+
+/** "Use as the profile photo" (archiveEditor.setProfilePhoto). */
+export async function setRecordProfilePhotoAction(_previous: FormState, form: FormData): Promise<void> {
+  await run(form, RECORD_PHOTO_PROFILE_FORM, {}, async (c) => {
+    await c.archiveEditor.setProfilePhoto({ personId: uuid(form, 'personId'), photoId: uuid(form, 'photoId') });
+    return 'profile-photo';
+  });
+}
+
+/** "Remove photo" (gallery.remove, as staff with the reason). */
+export async function removeRecordPhotoAction(_previous: FormState, form: FormData): Promise<void> {
+  const reason = textValue(form, 'reason', 4000);
+  const photoId = uuid(form, 'photoId');
+  await run(form, `${RECORD_PHOTO_REMOVE_FORM}-${photoId}`, { reason }, async (c) => {
+    await c.gallery.remove({ photoId, reason });
+    return 'photo-removed';
+  });
+}
+
+/** "Save the videos" (archiveEditor.setVideos): the filled rows, in order. */
+export async function saveRecordVideosAction(_previous: FormState, form: FormData): Promise<void> {
+  const values: Record<string, string> = {};
+  const rows: { title: string; url: string; row: number }[] = [];
+  for (let i = 0; i < RECORD_VIDEO_ROWS; i++) {
+    const title = String(form.get(`videos.${i}.title`) ?? '').slice(0, 400);
+    const url = String(form.get(`videos.${i}.url`) ?? '').slice(0, 1000);
+    values[`videos.${i}.title`] = title;
+    values[`videos.${i}.url`] = url;
+    if (title.trim() || url.trim()) rows.push({ title, url, row: i });
+  }
+  const page = recordPage(form);
+  try {
+    await (await client()).archiveEditor.setVideos({ personId: uuid(form, 'personId'), videos: rows.map(({ title, url }) => ({ title, url })) });
+  } catch (error) {
+    unstable_rethrow(error);
+    if (rpcErrorCode(error) === 'UNAUTHORIZED') redirect(`/sign-in?next=${encodeURIComponent(page)}`);
+    if (rpcErrorCode(error) === 'SECOND_FACTOR_REQUIRED') redirect(`/account/security?next=${encodeURIComponent(page)}`);
+    const state = formStateFromFailure(error, values);
+    // The service names the rows it was sent; the form names the rows on the page.
+    if (state.fields) {
+      state.fields = Object.fromEntries(
+        Object.entries(state.fields).map(([key, message]) => {
+          const match = /^videos\.(\d+)\.(title|url)$/.exec(key);
+          const row = match ? rows[Number(match[1])]?.row : undefined;
+          return [row === undefined ? key : `videos.${row}.${match![2]}`, message];
+        }),
+      );
+    }
+    await keepFormResult({ form: RECORD_VIDEOS_FORM, page, anchor: outcomeTarget(RECORD_VIDEOS_FORM, state, true) }, state);
+    return;
+  }
+  redirect(doneAt(page, 'videos-saved'));
+}

@@ -73,7 +73,7 @@ describe('profileFormErrors (the Zod rules the editor checks before sending)', (
   });
 
   it('bounds the biography and the year training started', () => {
-    expect(profileFormErrors(values({ bio: 'x'.repeat(1001) }), YEAR).bio).toBe('Use at most 1000 characters.');
+    expect(profileFormErrors(values({ bio: 'x'.repeat(5001) }), YEAR).bio).toBe('Use at most 5000 characters.');
     expect(profileFormErrors(values({ trainingStartYear: '09' }), YEAR).trainingStartYear).toBe('Enter the year as four digits, for example 2009.');
     expect(profileFormErrors(values({ trainingStartYear: '1899' }), YEAR).trainingStartYear).toMatch(/before 1900/);
     expect(profileFormErrors(values({ trainingStartYear: '2027' }), YEAR).trainingStartYear).toMatch(/after this year/);

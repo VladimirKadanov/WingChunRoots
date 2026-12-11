@@ -32,8 +32,8 @@ export const BG_ARCHIVE_CLIENT: AdminDict = {
   'Required. Why, and on what basis; kept in the audit log with your name and role.':
     'Задължително. Защо и на какво основание; пази се в одитния журнал с вашето име и роля.',
   'In Latin letters, as the explorer shows it.': 'На латиница, както го показва изследователят на линиите.',
-  'Optional. The address of the record at the root (the part after /people/, or as the search shows it). Leave empty when the root is not known.':
-    'По желание. Адресът на записа в корена (частта след /people/ или както го показва търсенето). Оставете празно, ако коренът не е известен.',
+  'Optional. The name or the address of the record at the root. Left empty, the earliest teacher of the first link you add becomes the root.':
+    'По желание. Името или адресът на записа в корена. Ако остане празно, най-ранният учител от първата добавена връзка става корен.',
   "The everyday spelling, shown as the person's name.": 'Обичайното изписване, показвано като име на лицето.',
   'Choose a script': 'Изберете писменост',
   'For example: sou1 zuk1 cing4': 'Например: sou1 zuk1 cing4',
@@ -43,8 +43,8 @@ export const BG_ARCHIVE_CLIENT: AdminDict = {
   'Not known': "Неизвестно",
   'Optional. JPEG, PNG, WebP or PDF, up to 20 MB each. Linked files stay with the record; staff only.':
     'По желание. JPEG, PNG, WebP или PDF, до 20 MB всеки. Свързаните файлове остават към записа; само за екипа.',
-  "The teacher's record address.": 'Адресът на записа на учителя.',
-  "The student's record address.": 'Адресът на записа на ученика.',
+  "The teacher's name in any spelling, or the record's address.": 'Името на учителя в което и да е изписване или адресът на записа.',
+  "The student's name in any spelling, or the record's address.": 'Името на ученика в което и да е изписване или адресът на записа.',
   'Leave both years empty when the dates of the training are not known.': 'Оставете двете години празни, ако датите на обучението не са известни.',
   'Required. Where this training is recorded: a book and its page, an interview, a certificate. Staff see it; the public pages do not.':
     'Задължително. Къде е записано това обучение: книга и страница, интервю, сертификат. Вижда се от екипа, но не и на публичните страници.',
@@ -87,4 +87,7 @@ export const BG_ARCHIVE_CLIENT: AdminDict = {
   'Reason (optional, kept in the audit log)': 'Причина (по избор, пази се в одитния дневник)',
   Approve: 'Одобри',
   Decline: 'Откажи',
+  // Owner feedback 2026-12-11 (ADR 0092): historical records shown, with photos and videos.
+  "Show this record on the public pages now": "Покажи записа на публичните страници веднага",
+  "Only for a person who has died. Unticked, it stays hidden until shown from its page or linked.": "Само за починал човек. Без отметка остава скрит, докато не го покажете от страницата му или не се свърже.",
 };

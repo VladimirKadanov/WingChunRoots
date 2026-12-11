@@ -69,7 +69,7 @@ Prices are source proposals in USD, not approved launch prices. Quotas are the l
 | Public school map presence | Browse only | Browse only | No school pin | Active school pin | Organization heatmap and school network |
 | School members page | Name only | Name, photo and rank | Name only | Name, photo and rank | Not applicable |
 | Lineage card | Lineage view only | Card, share image, print and PDF | Lineage view only | Card, share image, print and PDF | Not applicable |
-| Featured profile | Biography up to 1,000 characters | Longer biography, links, timeline and search card | Biography up to 1,000 characters | Longer biography, links, timeline and search card | Not applicable |
+| Featured profile | Biography up to 5,000 characters | Longer biography, links, timeline and search card | Biography up to 5,000 characters | Longer biography, links, timeline and search card | Not applicable |
 | Kung fu family | Classmates on the lineage graph | Family page, follows and weekly digest | Classmates on the lineage graph | Family page, follows and weekly digest | Not applicable |
 | Supporter badge | No | Optional badge on your profile | No | Optional badge on your profile | Not applicable |
 | School schedule and business profile | No | No | No | Yes | Yes |

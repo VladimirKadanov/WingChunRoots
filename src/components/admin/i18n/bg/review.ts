@@ -463,6 +463,7 @@ export const BG_REVIEW: AdminDict = {
   'Use at most 500 characters.': 'Използвайте най-много 500 знака.',
   'Use at most 120 characters.': 'Използвайте най-много 120 знака.',
   'Use at most 1000 characters.': 'Използвайте най-много 1000 знака.',
+  'Use at most 20000 characters.': 'Използвайте най-много 20000 знака.',
   'At most 1000 characters.': 'Най-много 1000 знака.',
   'Use at most 500 characters when the profile is taken down.': 'Използвайте най-много 500 знака, когато профилът се сваля.',
   'Choose a reviewer from the list.': 'Изберете проверяващ от списъка.',

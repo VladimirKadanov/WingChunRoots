@@ -124,7 +124,7 @@ export interface ProfileEditorOptions {
   writings: readonly { id: string; label: string; script: string; lang: string; romanization: string | null }[];
   bioLanguages: readonly { lang: string; label: string }[];
   latestStartYear: number;
-  /** 1,000 characters, or 2,000 on a featured profile (ADR 0047). */
+  /** 5,000 characters, or 10,000 on a featured profile (ADR 0047, ADR 0092). */
   bioMaxLength: number;
 }
 

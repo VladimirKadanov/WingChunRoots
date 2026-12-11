@@ -6,9 +6,9 @@
 import { displayNameRefusal, NAME_WRITINGS } from '@/server/services/names';
 
 export const PROFILE_MAX_NAMES = 10;
-export const PROFILE_BIO_MAX_LENGTH = 1000;
+export const PROFILE_BIO_MAX_LENGTH = 5000;
 /** The biography of a featured profile (Premium Student, Professional Sifu; docs/adr/0047-featured-profile.md). */
-export const PROFILE_BIO_FEATURED_MAX_LENGTH = 2000;
+export const PROFILE_BIO_FEATURED_MAX_LENGTH = 10000;
 /** Rows a page without JavaScript offers below the saved names, for new names (left empty, they are ignored). */
 export const SPARE_ROWS = 2;
 

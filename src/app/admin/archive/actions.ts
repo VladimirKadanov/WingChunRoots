@@ -15,7 +15,7 @@ import { redirect, unstable_rethrow } from 'next/navigation';
 
 import { getAdminT } from '@/components/admin/i18n/server';
 import { atOutcome } from '@/components/relationships/outcome-id';
-import { keepValues, textValue } from '@/lib/form-data';
+import { keepValues, textValue, ticked } from '@/lib/form-data';
 import { type FormState, outcomeTarget } from '@/lib/form-state';
 import { getRequestPrincipal } from '@/server/auth/web';
 import { formResult, keepFormResult } from '@/server/forms/flash';
@@ -100,10 +100,11 @@ export async function updateLineageAction(_previous: FormState, form: FormData):
 
 /** "Create the record" (archiveEditor.createRecord). Success names the new record on the editor's page. */
 export async function createRecordAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const values = keepValues(form, ['primaryName', 'originalName', 'originalLang', 'jyutping', 'pinyin', 'lifeStatus', 'era', 'bio', 'reason', 'back']);
+  const values = keepValues(form, ['primaryName', 'originalName', 'originalLang', 'jyutping', 'pinyin', 'lifeStatus', 'era', 'bio', 'reason', 'back'], ['showPublicly']);
   // The lineage page the form was opened from, to go back to with the new record chosen.
   const back = textValue(form, 'back', 200);
   let slug: string;
+  let shown = false;
   try {
     const result = await (await client()).archiveEditor.createRecord({
       primaryName: textValue(form, 'primaryName', 300),
@@ -113,18 +114,20 @@ export async function createRecordAction(_previous: FormState, form: FormData): 
       pinyin: textValue(form, 'pinyin', 300) || null,
       lifeStatus: (textValue(form, 'lifeStatus', 20) || '') as 'deceased',
       era: textValue(form, 'era', 200) || null,
-      bio: textValue(form, 'bio', 4000) || null,
+      bio: textValue(form, 'bio', 40000) || null,
       reason: textValue(form, 'reason', 4000),
       evidenceIds: files(form),
+      showPublicly: ticked(form, 'showPublicly'),
     });
     slug = result.slug;
+    shown = result.shown;
   } catch (error) {
     unstable_rethrow(error);
     sendAway(error, PEOPLE);
     const state = translateFormState(await getAdminT(), formStateFromFailure(error, values));
     return formResult({ form: RECORD_CREATE_FORM, page: `${PEOPLE}?new=record`, anchor: outcomeTarget(RECORD_CREATE_FORM, state, false) }, state);
   }
-  redirect(doneAt(PEOPLE, 'record', `&record=${slug}${SLUG.test(back) ? `&back=${back}` : ''}`));
+  redirect(doneAt(PEOPLE, 'record', `&record=${slug}${shown ? '&shown=1' : ''}${SLUG.test(back) ? `&back=${back}` : ''}`));
 }
 
 /** "Add the link" (archiveEditor.addLink). */

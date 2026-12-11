@@ -210,7 +210,7 @@ export async function checkIdentityCodeAction(_previous: FormState, form: FormDa
 export async function archiveUpdateAction(_previous: FormState, form: FormData): Promise<FormState> {
   const values: Record<string, string> = {};
   for (const name of ['personId', 'slug', 'primaryName', 'originalName', 'originalLang', 'lifeStatus', 'bio', 'reason'] as const) {
-    const value = textValue(form, name, name === 'bio' || name === 'reason' ? 4000 : 300);
+    const value = textValue(form, name, name === 'bio' ? 40000 : name === 'reason' ? 4000 : 300);
     if (value) values[name] = value;
   }
   const evidenceIds = form
