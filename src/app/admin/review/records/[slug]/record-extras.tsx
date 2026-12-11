@@ -10,9 +10,9 @@ import type { AdminT } from '@/components/admin/i18n/translate';
 import { FormMessage, fieldClassName, TextField } from '@/components/account/fields';
 import { TextAreaField } from '@/components/account/textarea-field';
 import { buttonVariants } from '@/components/ui/button-variants';
+import { PHOTO_WRONG_TYPE_MESSAGE, photoTooLargeMessage } from '@/lib/photo-messages';
 import { type FormState, fieldId, IDLE, messageId } from '@/lib/form-state';
 import type { ArchiveMediaView } from '@/server/services/archive-media';
-import { PHOTO_TOO_LARGE_MESSAGE, PHOTO_WRONG_TYPE_MESSAGE } from '@/server/services/photos';
 import { RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_MAX_MB, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM } from '../../../archive/form-ids';
 import { addRecordPhotoAction, publishRecordAction, removeRecordPhotoAction, saveRecordVideosAction, setRecordProfilePhotoAction } from '../../../archive/record-actions';
 import { RecordPhotoUploadSlot } from './record-photo-upload-slot';
@@ -129,7 +129,7 @@ export function PhotosSection({ t, media, results }: { t: AdminT; media: Archive
               busy: t('Uploading…'),
               failed: t('That did not work. Try again.'),
               offline: t('The connection failed. Try again.'),
-              messages: { [PHOTO_WRONG_TYPE_MESSAGE]: t(PHOTO_WRONG_TYPE_MESSAGE), [PHOTO_TOO_LARGE_MESSAGE]: t(PHOTO_TOO_LARGE_MESSAGE) },
+              messages: { [PHOTO_WRONG_TYPE_MESSAGE]: t(PHOTO_WRONG_TYPE_MESSAGE), [photoTooLargeMessage(RECORD_PHOTO_MAX_MB)]: t(photoTooLargeMessage(RECORD_PHOTO_MAX_MB)) },
             }}
           />
         </>
