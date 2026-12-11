@@ -1627,10 +1627,10 @@ pnpm erasures:replay --apply --include-unconfirmed   # и записите бе�
 |---|---|
 | Веднъж | `setup-server.sh` (като root), после `staging.sh init` и `staging.sh deploy` |
 | 1: демо данни | `staging.sh seed-demo`; паролата на демо акаунтите е `E2E_PASSWORD` от `.env`, ключът за TOTP на персонала дава `staging.sh totp-key` |
-| 2: чиста база | `staging.sh clean-start` (последен архив, после изтрива всичко), регистрация и TOTP на двамата администратори, `staging.sh make-admin <имейл>` за всеки; `staging.sh clean-start --keep-accounts` запазва акаунтите с истински адрес (парола, 2FA, роля) и трие всичко останало |
+| 2: чиста база | `staging.sh clean-start` (последен архив, после изтрива всичко), регистрация и TOTP на двамата администратори, `staging.sh make-admin <имейл>` за всеки; `staging.sh clean-start --keep-accounts [demo-admin@example.test]` запазва акаунтите с истински адрес и назованите демо акаунти (парола, 2FA, роля) и трие всичко останало |
 | Архиви | `staging.sh backup`, `staging.sh install-cron`; копие извън сървъра със `STAGING_OFFSITE` (само криптирани с `age`) |
 
-**Демо акаунтите на публичен адрес.** Приложението ги отказва на всеки публичен адрес. Изключение е `WCR_DEMO_SIGN_IN=1` в `.env`, която `seed-demo` включва, а `clean-start` изключва. Не я включвайте там, където има истински данни.
+**Демо акаунтите на публичен адрес.** Приложението ги отказва на всеки публичен адрес. Изключение е `WCR_DEMO_SIGN_IN=1` в `.env`, която `seed-demo` включва, а `clean-start` изключва. Не я включвайте там, където има истински данни. Единственото изключение е `clean-start --keep-accounts demo-admin@example.test`: тогава остава включена, защото единственият останал демо акаунт е назованият; сменете паролата му и, преди пускането на живо, адреса му, после я махнете (`docs/operations/staging.md`).
 
 **Регистърът на изтриванията** на сървъра е в `backups/erasures`, с право на запис за `web` и `worker` (`ERASURE_LEDGER_DIR=/erasures`), и се архивира заедно с архивите.
 

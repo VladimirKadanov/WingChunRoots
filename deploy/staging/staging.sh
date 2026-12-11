@@ -6,9 +6,10 @@
 #   deploy/staging/staging.sh deploy [<commit>]    run a version (default: the newest main)
 #   deploy/staging/staging.sh seed-demo            stage 1: demo data and every kind of account
 #   deploy/staging/staging.sh clean-start          stage 2: delete everything, start an empty database
-#   deploy/staging/staging.sh clean-start --keep-accounts
+#   deploy/staging/staging.sh clean-start --keep-accounts [<demo e-mail>...]
 #                                                  the same, but the accounts with a real address
-#                                                  (not @example.test) keep their sign-in, 2FA and role
+#                                                  (not @example.test) and the demo ones named keep
+#                                                  their sign-in, 2FA and role
 #   deploy/staging/staging.sh make-admin <e-mail>  an account that signed up and turned on TOTP becomes admin
 #   deploy/staging/staging.sh password             change the site password
 #   deploy/staging/staging.sh backup               archive now (database + files), then the off-site copy
@@ -182,7 +183,7 @@ cmd_totp_key() {
 # its password, its 2FA key, its sign-up consents and its notification settings. Everything else
 # (profile, teachers, schools, plans, sessions, notifications) starts empty.
 KEEP_ACCOUNT_TABLES=(auth_user auth_account auth_two_factor consent_record notification_preference)
-# Demo accounts are left out: the app refuses them on a public address once demo sign-in is off.
+# Demo accounts are left out unless named: a named one keeps demo sign-in on (only it remains).
 KEEP_ACCOUNT_FILTER="email NOT LIKE '%@example.test'"
 
 # psql as the database owner inside the postgres container, on the application database.
@@ -223,17 +224,25 @@ import_accounts() {
 
 cmd_clean_start() {
   need_env
-  local confirm stamp dir aside keep="" kept="" count
+  local confirm stamp dir aside keep="" kept="" count named="" address
   case "${1:-}" in
     "") ;;
-    --keep-accounts) keep=1 ;;
-    *) die "usage: staging.sh clean-start [--keep-accounts]" ;;
+    --keep-accounts)
+      keep=1
+      shift
+      for address in "$@"; do
+        [[ "$address" =~ ^demo-[a-z0-9._-]+@example\.test$ ]] || die "not a demo address: $address (real addresses are kept anyway)"
+        named="${named:+${named},}'${address}'"
+      done
+      [ -z "$named" ] || KEEP_ACCOUNT_FILTER="(${KEEP_ACCOUNT_FILTER} OR email IN (${named}))"
+      ;;
+    *) die "usage: staging.sh clean-start [--keep-accounts [<demo e-mail>...]]" ;;
   esac
   if [ -n "$keep" ]; then
     count="$(db_psql -At -c "SELECT count(*) FROM auth_user WHERE $KEEP_ACCOUNT_FILTER")"
     cat <<EOF
-staging: this DELETES every person, school, photo, plan and e-mail on this server, and every demo account,
-staging: and starts an empty database. The $count account(s) with a real address stay: same e-mail, password,
+staging: this DELETES every person, school, photo, plan and e-mail on this server, and every demo account
+staging: not named, and starts an empty database. These $count account(s) stay: same e-mail, password,
 staging: 2FA and role. They sign in again and fill in their profile from the start.
 staging: A last archive is taken first and kept aside in $(backup_dir)/before-clean-<time>/.
 EOF
@@ -264,7 +273,12 @@ EOF
   find "$dir" -mindepth 1 -maxdepth 1 ! -name 'before-clean-*' ! -name 'backup.log' -exec mv -t "$aside" {} +
   install -d "${dir}/erasures"
 
-  set_env WCR_DEMO_SIGN_IN ""
+  if [ -n "$named" ]; then
+    # A kept demo account signs in only with the switch on; the other demo accounts are gone.
+    set_env WCR_DEMO_SIGN_IN 1
+  else
+    set_env WCR_DEMO_SIGN_IN ""
+  fi
   dc down --remove-orphans
   local project volume
   project="$(sed -n 's/^name: *//p' docker-compose.yml)"
@@ -364,5 +378,5 @@ case "$command" in
   install-cron) cmd_install_cron ;;
   status) cmd_status ;;
   logs) need_env; dc logs --no-color --tail 200 "$@" ;;
-  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
