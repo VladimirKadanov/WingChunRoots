@@ -16,3 +16,6 @@ export const RECORD_PHOTO_REMOVE_FORM = 'archive-record-photo-remove';
 export const RECORD_VIDEOS_FORM = 'archive-record-videos';
 /** The rows the record's video form offers (archiveEditor.setVideos takes at most PROFILE_VIDEOS_MAX). */
 export const RECORD_VIDEO_ROWS = 20;
+
+/** The largest photo of a record, in MB (as a member's gallery photo, src/components/gallery/rpc.tsx MAX_MB). */
+export const RECORD_PHOTO_MAX_MB = 5;

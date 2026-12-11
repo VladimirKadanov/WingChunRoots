@@ -428,4 +428,15 @@ export const BG_ARCHIVE: AdminDict = {
   "Only the record of a person who has died is shown on the public pages before a link. A record whose life status is not known is treated as living and stays hidden.": "Преди връзка на публичните страници се показва само записът на починал човек. Запис с неизвестен статус се смята за жив и остава скрит.",
   "This is a member’s own record. Only its owner chooses whether it is public.": "Това е собствен запис на член. Само собственикът му решава дали да е публичен.",
   "Staff took this record off the public pages. Restore it from its record page instead.": "Екипът е свалил този запис от публичните страници. Вместо това го възстановете от страницата му.",
+  // The record page's "Add a photo" (ADR 0092), rendered on the server.
+  "Choose a photo.": "Изберете снимка.",
+  "This file is larger than {mb} MB. Choose a smaller copy.": "Файлът е по-голям от {mb} MB. Изберете по-малко копие.",
+  "Add a photo": "Добавете снимка",
+  "Photo": "Снимка",
+  "JPEG, PNG or WebP, up to {mb} MB. Its metadata and location are removed.": "JPEG, PNG или WebP, до {mb} MB. Метаданните и местоположението се премахват.",
+  "Caption": "Надпис",
+  "Uploading…": "Качване…",
+  "Add the photo": "Добави снимката",
+  "That did not work. Try again.": "Не се получи. Опитайте отново.",
+  "The connection failed. Try again.": "Връзката прекъсна. Опитайте отново.",
 };
