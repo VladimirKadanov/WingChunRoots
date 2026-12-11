@@ -10,7 +10,7 @@ import { startAuthTestDatabase, stopAuthTestDatabase } from '../auth/test-suppor
 import { getDb } from '../db';
 import type { Principal } from '../auth/principal';
 import type { TestDatabase } from '../db/testing';
-import { addArchiveLink, createArchiveLineage, createArchiveRecord } from './archive-editor';
+import { addArchiveLink, createArchiveLineage, createArchiveRecord, endArchiveLink } from './archive-editor';
 import { archiveLinks, archiveOverview, archivePeople, archivePerson, archiveTree } from './archive-grids';
 import { key, member, meta, staff } from './relationships.test-support';
 
@@ -106,7 +106,8 @@ describe('archive grids', () => {
     expect(founder).toMatchObject({ teachers: 0, students: 2, lineages: [{ slug: line.slug }] });
     const noTeacher = await archivePeople(archivist.principal, { show: 'no_teacher', lineage: line.slug });
     expect(noTeacher.rows.map((r) => r.record.id)).toEqual([root.id]);
-    const twin = await record('Demo Grid Alpha');
+    // ADR 0093: a second record with a name on record is made on the editor's word.
+    const twin = await createArchiveRecord(archivist.principal, { primaryName: 'Demo Grid Alpha', lifeStatus: 'deceased', allowDuplicate: true }, meta);
     const duplicates = await archivePeople(archivist.principal, { show: 'duplicates', q: 'grid alpha' });
     expect(duplicates.rows.map((r) => r.record.id).sort()).toEqual([a.id, twin.id].sort());
     expect(duplicates.rows.every((r) => r.duplicate)).toBe(true);
@@ -155,5 +156,22 @@ describe('archive grids', () => {
     const panel = await archivePerson(archivist.principal, { slug: line.slug, person: a.slug });
     expect(panel).toMatchObject({ generation: 2, teachers: [{ other: { id: root.id } }], students: [{ other: { id: c.id } }], studentsTotal: 1 });
     expect(await code(archivePerson(archivist.principal, { slug: line.slug, person: 'demo-no-such-person' }))).toBe('NOT_FOUND');
+  });
+  // Walkthrough 2026-12-11 (ADR 0093).
+  it('a branch with no line to the root is listed apart, and opens like any other; an ended link says when and why', async () => {
+    const loose = await record('Demo Grid Loose Teacher', { birthYear: '1801', deathYear: '1870' });
+    const pupil = await record('Demo Grid Loose Pupil');
+    const added = await link(line.id, loose.slug, pupil.slug);
+    const tree = await archiveTree(archivist.principal, { slug: line.slug, open: [loose.slug] });
+    expect(tree.top.map((n) => n.record.id)).toEqual([root.id]);
+    expect(tree.unconnectedTotal).toBe(1);
+    expect(tree.unconnected.map((n) => [n.record.id, n.record.dates, n.children?.map((c) => c.record.id)])).toEqual([[loose.id, '1801–1870', [pupil.id]]]);
+
+    expect((await archiveLinks(archivist.principal, { slug: line.slug, link: added.relationshipId })).ending).toBeNull();
+    await endArchiveLink(archivist.principal, { relationshipId: added.relationshipId, reason: 'Entered by mistake, a fictional reason.', idempotencyKey: key() }, meta);
+    const ended = await archiveLinks(archivist.principal, { slug: line.slug, show: 'ended', link: added.relationshipId });
+    expect(ended.selected).toMatchObject({ id: added.relationshipId, status: 'revoked' });
+    expect(ended.ending).toMatchObject({ role: 'archivist', reason: 'Entered by mistake, a fictional reason.' });
+    expect((await archiveTree(archivist.principal, { slug: line.slug })).unconnected).toEqual([]);
   });
 });

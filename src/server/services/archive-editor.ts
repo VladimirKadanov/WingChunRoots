@@ -85,6 +85,8 @@ export const NOT_VERIFIED_EDIT = 'Only a verified link is edited here. A link in
 const MEMBER_LINK = 'This is a member’s own record. Their teachers confirm their links, or they send a claim with evidence; links are not entered for them here.';
 const NO_LINEAGE = 'No such lineage.';
 const NO_RECORD = 'No record has this name or address. Check the spelling, or create the record first.';
+/** The same for the link form, which can create the record itself (ADR 0093). */
+const NO_RECORD_LINK = 'No record has this name or address. Check the spelling; for a new name, tick “Create the record when a name is not in the archive yet” below.';
 const NOT_DECEASED_PUBLISH = 'Only the record of a person who has died is shown on the public pages before a link. A record whose life status is not known is treated as living and stays hidden.';
 export const DUPLICATE_NAME = 'A record with this name exists already, at the address {address}. Open it from People & records, or tick “This is another person with the same name” to create a second record.';
 const NEW_NAME_NOT_LATIN = 'A new record is created from a name in Latin letters. Write the name in Latin letters here, or create the record first.';
@@ -965,7 +967,7 @@ export async function publishArchiveRecord(principal: Principal | null, raw: Pub
  * archiveEditor.addLink: teacher → student in a lineage, verified on the staff member's source (see
  * the top of this file). A second call with the same key returns the first link and writes nothing.
  */
-export async function addArchiveLink(principal: Principal | null, raw: AddLinkInput, meta: RequestMeta): Promise<{ relationshipId: string; shown: boolean; replayed: boolean }> {
+export async function addArchiveLink(principal: Principal | null, raw: AddLinkInput, meta: RequestMeta): Promise<{ relationshipId: string; shown: boolean; replayed: boolean; created: string[] }> {
   const p = editor(principal);
   const parsed = addLinkInput.safeParse(raw);
   if (!parsed.success) throw fieldErrors(parsed.error);
@@ -978,7 +980,7 @@ export async function addArchiveLink(principal: Principal | null, raw: AddLinkIn
       const replay = await replayOf(tx, p.user.id, input.idempotencyKey);
       if (replay) {
         if (replay.fromStatus !== null || replay.toStatus !== 'verified' || replay.reason !== 'archive') throw keyReused();
-        return { id: replay.relationshipId, shown: false, replayed: true, tags: [] as string[] };
+        return { id: replay.relationshipId, shown: false, replayed: true, tags: [] as string[], created: [] as string[] };
       }
       const [line] = await tx
         .select({ id: lineage.id, rootPersonId: lineage.rootPersonId })
@@ -1009,9 +1011,9 @@ export async function addArchiveLink(principal: Principal | null, raw: AddLinkIn
         if (fresh.student) student = { ...(await insertRecord(tx, p, { ...blank, primaryName: fresh.student }, meta, 'link')), stewardship: 'platform' };
       }
       if (!line) fields.lineageId = 'Choose the lineage.';
-      if (!teacher) fields.teacherSlug ??= teacherRef.error ?? NO_RECORD;
+      if (!teacher) fields.teacherSlug ??= teacherRef.error === NO_RECORD && !input.createMissing ? NO_RECORD_LINK : (teacherRef.error ?? NO_RECORD);
       else if (teacher.stewardship === 'self') fields.teacherSlug = MEMBER_LINK;
-      if (!student) fields.studentSlug ??= studentRef.error ?? NO_RECORD;
+      if (!student) fields.studentSlug ??= studentRef.error === NO_RECORD && !input.createMissing ? NO_RECORD_LINK : (studentRef.error ?? NO_RECORD);
       else if (student.stewardship === 'self') fields.studentSlug = MEMBER_LINK;
       if (Object.keys(fields).length > 0 || !teacher || !student || !line) throw new ServiceError('BAD_REQUEST', CHECK, fields);
       if (teacher.id === student.id) throw new ServiceError('BAD_REQUEST', CHECK, { studentSlug: 'A person can’t be their own teacher.' });
@@ -1118,10 +1120,12 @@ export async function addArchiveLink(principal: Principal | null, raw: AddLinkIn
       }
       await enqueue(tx, QUEUE.lineageRecompute, { lineageIds: [line.id] });
       const rootTags = newRoot ? [personTag(newRoot), ...(line.rootPersonId ? [personTag(line.rootPersonId)] : [])] : [];
-      return { id, shown, replayed: false, tags: [...(await publicTags(tx, row)), lineageTag(line.id), EXPLORE_START_TAG, ...rootTags] };
+      // ADR 0093: the addresses of the records this step created, for the outcome note.
+      const created = [fresh.teacher ? teacher.slug : null, fresh.student ? student.slug : null].filter((s): s is string => s !== null);
+      return { id, shown, replayed: false, tags: [...(await publicTags(tx, row)), lineageTag(line.id), EXPLORE_START_TAG, ...rootTags], created };
     });
     if (outcome.tags.length > 0) invalidatePublic(outcome.tags, 'procedure');
-    return { relationshipId: outcome.id, shown: outcome.shown, replayed: outcome.replayed };
+    return { relationshipId: outcome.id, shown: outcome.shown, replayed: outcome.replayed, created: outcome.created };
   } catch (error) {
     if (isKeyConflict(error)) throw keyReused();
     throw error;

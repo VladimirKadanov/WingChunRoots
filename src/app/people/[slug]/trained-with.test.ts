@@ -36,4 +36,13 @@ describe('trainedWithHref', () => {
     expect(trainedWithHref({ ...living, claimState: 'unclaimed' }, true)).toBeNull();
     expect(trainedWithHref({ ...living, claimState: 'platform' }, false)).toBeNull();
   });
+  // Walkthrough 2026-12-11 (ADR 0093).
+  it('nothing for a person who died more than 90 years ago, or was born more than 150 years ago with no year of death', () => {
+    const old = { ...living, kind: 'historical', lifeStatus: 'deceased', claimState: 'platform' } as const;
+    expect(trainedWithHref({ ...old, deathYear: 1936 }, true, 2026)).toBe('/dashboard/teachers/historical?teacher=demo-teacher');
+    expect(trainedWithHref({ ...old, deathYear: 1935 }, true, 2026)).toBeNull();
+    expect(trainedWithHref({ ...old, birthYear: 1870 }, true, 2026)).toBeNull();
+    expect(trainedWithHref({ ...old, birthYear: 1870, deathYear: 1960 }, true, 2026)).not.toBeNull();
+    expect(trainedWithHref({ ...old, birthYear: 1900 }, true, 2026)).not.toBeNull();
+  });
 });

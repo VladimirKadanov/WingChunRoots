@@ -15,15 +15,18 @@ import type { PersonProfileDto } from '@/server/dto/public';
  */
 /** ADR 0093: the link is offered for this many years after a recorded year of death. */
 export const TRAINED_WITH_YEARS = 90;
+/** The same without a year of death: this many years after the year of birth. */
+export const TRAINED_WITH_BIRTH_YEARS = 150;
 
 export function trainedWithHref(
-  profile: Pick<PersonProfileDto, 'slug' | 'visibility' | 'limited' | 'isOwn' | 'kind' | 'lifeStatus' | 'claimState' | 'deathYear'>,
+  profile: Pick<PersonProfileDto, 'slug' | 'visibility' | 'limited' | 'isOwn' | 'kind' | 'lifeStatus' | 'claimState' | 'deathYear' | 'birthYear'>,
   signedIn: boolean,
   thisYear: number = new Date().getFullYear(),
 ): string | null {
   if (profile.visibility !== 'public' || profile.limited || profile.isOwn) return null;
   // ADR 0093: nobody alive trained with a person who died that long ago.
   if (typeof profile.deathYear === 'number' && thisYear - profile.deathYear > TRAINED_WITH_YEARS) return null;
+  if (typeof profile.deathYear !== 'number' && typeof profile.birthYear === 'number' && thisYear - profile.birthYear > TRAINED_WITH_BIRTH_YEARS) return null;
   const teacher = `?teacher=${encodeURIComponent(profile.slug)}`;
   let path: string;
   if (profile.kind === 'historical' || profile.lifeStatus === 'deceased') path = `/dashboard/teachers/historical${teacher}`;

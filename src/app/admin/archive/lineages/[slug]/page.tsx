@@ -214,6 +214,7 @@ export default async function ArchiveLineagePage({ params, searchParams }: { par
   const chosen = panel === 'missing' ? null : panel;
   const [editResult, addResult] = await Promise.all([readFormResult(LINEAGE_EDIT_FORM, query.outcome), readFormResult(LINK_ADD_FORM, query.outcome)]);
   const done = typeof query.done === 'string' ? doneText(t, query.done) : null;
+  const made = done ? one(query.made).split(',').filter((s) => SLUG.test(s)).slice(0, 2) : [];
 
   /** The address of the workspace with these choices, keeping the rest. */
   const at = (change: { open?: string[]; person?: string | null; teacher?: string; student?: string; q?: string }, anchor = '') => {
@@ -308,7 +309,22 @@ export default async function ArchiveLineagePage({ params, searchParams }: { par
       {view.description ? <p className="mt-3 max-w-[60ch] whitespace-pre-line text-ui">{view.description}</p> : null}
       {done ? (
         <div key={`${String(query.done)}-${String(query.n)}`} className="mt-5 max-w-[46rem]">
-          <OutcomeNote testId="archive-outcome">{done}</OutcomeNote>
+          <OutcomeNote testId="archive-outcome">
+            {done}
+            {made.length > 0 ? (
+              <span className="mt-1 block" data-testid="outcome-made">
+                {t.n(made.length, 'A new record was created with the link. Add its details:', 'New records were created with the link. Add their details:')}{' '}
+                {made.map((s, i) => (
+                  <span key={s}>
+                    {i > 0 ? ', ' : ''}
+                    <Link href={`/admin/review/records/${s}`} className="link" translate="no">
+                      {s}
+                    </Link>
+                  </span>
+                ))}
+              </span>
+            ) : null}
+          </OutcomeNote>
         </div>
       ) : null}
 

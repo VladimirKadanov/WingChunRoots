@@ -155,6 +155,7 @@ export async function addLinkAction(_previous: FormState, form: FormData): Promi
   const extra = SLUG.test(person) ? `&person=${person}` : '';
   const page = extra ? `${base}?${extra.slice(1)}` : base;
   let shown = false;
+  let made: string[] = [];
   try {
     const result = await (await client()).archiveEditor.addLink({
       lineageId: textValue(form, 'lineageId', 40),
@@ -170,13 +171,15 @@ export async function addLinkAction(_previous: FormState, form: FormData): Promi
       idempotencyKey: key(form),
     });
     shown = result.shown;
+    made = result.created.filter((s) => SLUG.test(s));
   } catch (error) {
     unstable_rethrow(error);
     sendAway(error, page);
     const state = translateFormState(await getAdminT(), formStateFromFailure(error, values));
     return formResult({ form: LINK_ADD_FORM, page, anchor: outcomeTarget(LINK_ADD_FORM, state, false) }, state);
   }
-  redirect(doneAt(base, shown ? 'linked' : 'linked-hidden', extra));
+  // ADR 0093: the records this step created are named in the outcome note, with their pages.
+  redirect(doneAt(base, shown ? 'linked' : 'linked-hidden', `${extra}${made.length > 0 ? `&made=${made.join(',')}` : ''}`));
 }
 
 /** "End this link" (archiveEditor.endLink). */

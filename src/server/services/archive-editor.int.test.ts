@@ -339,6 +339,37 @@ describe('links', () => {
     expect(periods).toEqual([{ precision: 'unknown', startsOn: null }]);
   });
 
+  // Walkthrough 2026-12-11 (ADR 0093).
+  it('a name with no record yet gets one with the link when the editor asks; never for an address, a second namesake or another script', async () => {
+    const teacher = await record('Demo Oneshot Teacher');
+    const l = await lineageOf('Demo Archive Lineage Oneshot');
+    const base = { lineageId: l.id, teacherSlug: teacher.slug, source: 'A fictional note.' };
+    expect(await fields(addArchiveLink(archivist.principal, { ...base, studentSlug: 'Demo Oneshot Pupil', idempotencyKey: key() }, meta))).toEqual({ studentSlug: expect.stringContaining('tick “Create the record') });
+    expect(await fields(addArchiveLink(archivist.principal, { ...base, studentSlug: '演示', createMissing: true, idempotencyKey: key() }, meta))).toEqual({ studentSlug: expect.stringContaining('Latin letters') });
+    const added = await addArchiveLink(archivist.principal, { ...base, studentSlug: ' Demo  Oneshot Pupil ', createMissing: true, idempotencyKey: key() }, meta);
+    expect(added.created).toHaveLength(1);
+    expect(added.created[0]).toMatch(/^demo-oneshot-pupil-[0-9a-f]{8}$/);
+    const [made] = await getDb().select().from(person).where(eq(person.slug, added.created[0]!));
+    expect(made).toMatchObject({ kind: 'historical', lifeStatus: 'deceased', stewardship: 'platform' });
+    expect((await auditsOf(made!.id))[0]).toMatchObject({ action: 'person.create', reason: 'New archive record, created with its first link.', after: { withLink: true } });
+    // The name is on record now: the same form finds it and creates nothing.
+    const other = await record('Demo Oneshot Other');
+    const again = await addArchiveLink(archivist.principal, { ...base, teacherSlug: 'demo oneshot pupil', studentSlug: other.slug, createMissing: true, idempotencyKey: key() }, meta);
+    expect(again.created).toEqual([]);
+    // A refused link creates nothing.
+    const before = (await getDb().select({ id: person.id }).from(person)).length;
+    expect(await fields(addArchiveLink(archivist.principal, { ...base, studentSlug: 'Demo Oneshot Never', fromYear: 1200, createMissing: true, idempotencyKey: key() }, meta))).toHaveProperty('fromYear');
+    expect((await getDb().select({ id: person.id }).from(person)).length).toBe(before);
+  });
+
+  it('a second record with a name on record is refused with the first one’s address, until the editor says it is another person', async () => {
+    const first = await record('Demo Namesake Elder');
+    const refused = await fields(createArchiveRecord(archivist.principal, { primaryName: 'demo namesake elder', lifeStatus: 'deceased' }, meta));
+    expect(refused).toEqual({ allowDuplicate: expect.stringContaining(first.slug) });
+    const second = await createArchiveRecord(archivist.principal, { primaryName: 'Demo Namesake Elder', lifeStatus: 'deceased', allowDuplicate: true }, meta);
+    expect(second.slug).not.toBe(first.slug);
+  });
+
   it('refuses a member’s own record, a cycle, the same person twice, a missing source and years out of range', async () => {
     const a = await record('Demo Cycle Alpha');
     const b = await record('Demo Cycle Beta');
@@ -393,13 +424,15 @@ describe('names, roots, showing a record, its photos and videos (ADR 0092)', () 
     const link = await addArchiveLink(archivist.principal, { lineageId: line.id, teacherSlug: '葉測試', studentSlug: `https://example.test/people/${student.slug}`, source: 'A fictional chronicle.', idempotencyKey: key() }, meta);
     expect(link.shown).toBe(true);
     await record(`${tag} Twin`);
-    await record(`${tag} Twin`);
+    // ADR 0093: a second record with a name on record is made on the editor's word.
+    await createArchiveRecord(archivist.principal, { primaryName: `${tag} Twin`, lifeStatus: 'deceased', allowDuplicate: true }, meta);
     const third = await record(`${tag} Third`);
     expect(await fields(addArchiveLink(archivist.principal, { lineageId: line.id, teacherSlug: `${tag} Twin`, studentSlug: third.slug, source: 'A fictional chronicle.', idempotencyKey: key() }, meta))).toEqual({
       teacherSlug: 'More than one record has this name. Enter the address of the one you mean: People & records shows it under the name.',
     });
     expect(await fields(addArchiveLink(archivist.principal, { lineageId: line.id, teacherSlug: `${tag} Nobody`, studentSlug: third.slug, source: 'A fictional chronicle.', idempotencyKey: key() }, meta))).toEqual({
-      teacherSlug: 'No record has this name or address. Check the spelling, or create the record first.',
+      // ADR 0093: the link form can create the record itself, and says how.
+      teacherSlug: 'No record has this name or address. Check the spelling; for a new name, tick “Create the record when a name is not in the archive yet” below.',
     });
   });
 

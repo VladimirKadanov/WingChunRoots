@@ -111,6 +111,7 @@ export async function cachedProfile(personId: string): Promise<PersonProfileDto 
       bio: row.bio,
       era: eraLine(row.birth_year, row.death_year, row.era_text),
       deathYear: row.death_year,
+      birthYear: row.birth_year,
       instructor: row.identity_hold ? null : row.instructor_status === 'verified' || row.instructor_status === 'unverified' ? row.instructor_status : null,
       identityHold: row.identity_hold,
       visibility: 'public' as const,

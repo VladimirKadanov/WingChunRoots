@@ -458,4 +458,7 @@ export const BG_ARCHIVE: AdminDict = {
   "A record with this name exists already, at the address {address}. Open it from People & records, or tick “This is another person with the same name” to create a second record.": "Вече има запис с това име, на адрес {address}. Отворете го от „Хора и записи“ или отбележете „Това е друг човек със същото име“, за да създадете втори запис.",
   "A new record is created from a name in Latin letters. Write the name in Latin letters here, or create the record first.": "Нов запис се създава от име на латиница. Напишете името на латиница тук или първо създайте записа.",
   "This would create a cycle: the teacher is already recorded below the student in this lineage, as their student or their student’s student. A person can’t be their own teacher’s teacher.": "Така ще се получи цикъл: учителят вече е записан под ученика в тази линия, като негов ученик или ученик на негов ученик. Едно лице не може да бъде учител на собствения си учител.",
+  "A new record was created with the link. Add its details:": "Заедно с връзката е създаден нов запис. Добавете данните му:",
+  "New records were created with the link. Add their details:": "Заедно с връзката са създадени нови записи. Добавете данните им:",
+  "No record has this name or address. Check the spelling; for a new name, tick “Create the record when a name is not in the archive yet” below.": "Няма запис с това име или адрес. Проверете изписването; за ново име отбележете „Създай записа, когато името още го няма в архива“ по-долу.",
 };
