@@ -1,0 +1,212 @@
+// The record page's parts for the staff who keep the archive (owner feedback 2026-12-11,
+// docs/adr/0092-archive-records-public.md): "Show on the public pages" for a historical record that
+// has no link yet, and its photos and videos, which no plan limits (a record without an owner has
+// no plan). Server Components posting to thin Server Actions (src/app/admin/archive/record-actions.ts);
+// every answer comes back through the page (keepFormResult). The photo upload is sent by the
+// uploader's script to archiveEditor.addPhoto (a photo can be larger than a Server Action's body);
+// without JavaScript the form posts to the Server Action.
+
+import type { AdminT } from '@/components/admin/i18n/translate';
+import { FormMessage, fieldClassName } from '@/components/account/fields';
+import { TextAreaField } from '@/components/account/textarea-field';
+import { buttonVariants } from '@/components/ui/button-variants';
+import { type FormState, IDLE, messageId } from '@/lib/form-state';
+import type { ArchiveMediaView } from '@/server/services/archive-media';
+import { RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM } from '../../../archive/form-ids';
+import { publishRecordAction, removeRecordPhotoAction, saveRecordVideosAction, setRecordProfilePhotoAction } from '../../../archive/record-actions';
+import { RecordPhotoUploader } from './record-photo-uploader';
+
+const submit = buttonVariants({ variant: 'secondary', size: 'lg' });
+
+/** "Show on the public pages": a record the archive keeps, not public yet, not taken down. */
+export function PublishSection({
+  t,
+  record,
+  state,
+}: {
+  t: AdminT;
+  record: { id: string; slug: string; lifeStatus: 'living' | 'deceased' | 'unknown' };
+  state: FormState | null;
+}) {
+  const form = RECORD_PUBLISH_FORM;
+  return (
+    <section aria-labelledby={`${form}-heading`} className="grid gap-3 rounded-sm border border-border-subtle p-4" data-testid="record-publish">
+      <h2 id={`${form}-heading`} className="font-display text-2xl">
+        {t('Show on the public pages')}
+      </h2>
+      {record.lifeStatus === 'deceased' ? (
+        <>
+          <p className="max-w-[60ch] text-ui text-fg-muted">
+            {t('This record is not public yet. Show it now, before its links are entered: its profile, photos, videos and biography appear on the public pages and in search.')}
+          </p>
+          <form id={form} action={publishRecordAction.bind(null, IDLE)} noValidate className="grid gap-4">
+            <FormMessage form={form} state={state ?? IDLE} single />
+            <input type="hidden" name="personId" value={record.id} />
+            <input type="hidden" name="slug" value={record.slug} />
+            <TextAreaField form={form} name="reason" label={t('Reason')} optional maxLength={2000} rows={2} hint={t('Optional. Kept in the audit log.')} state={state ?? IDLE} className="max-w-[40rem]" />
+            <div>
+              <button type="submit" className={buttonVariants({ variant: 'primary', size: 'lg' })} data-testid="record-publish-button">
+                {t('Show on the public pages')}
+              </button>
+            </div>
+          </form>
+        </>
+      ) : (
+        <p className="max-w-[60ch] text-ui text-fg-muted">
+          {t('Only the record of a person who has died is shown before its links. Set the life status to “Deceased” below (with the reason), then show it here.')}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** The record's photos: the profile photo first in the order kept, "Use as the profile photo", "Remove photo", and the uploader. */
+export function PhotosSection({ t, media, results }: { t: AdminT; media: ArchiveMediaView; results: { add: FormState | null; profile: FormState | null; remove: FormState | null; removeId: string | null } }) {
+  return (
+    <section aria-labelledby="record-photos-heading" className="grid gap-4" data-testid="record-photos">
+      <h2 id="record-photos-heading" className="font-display text-2xl">
+        {t('Photos')}
+      </h2>
+      <p className="max-w-[60ch] text-ui text-fg-muted">
+        {t('{n} of {max} photos. The first photo becomes the profile photo. They show on the public profile once the record is public.', { n: t.num(media.photos.length), max: t.num(media.photoMax) })}
+      </p>
+      {results.profile?.status === 'error' ? <FormMessage form={RECORD_PHOTO_PROFILE_FORM} state={results.profile} single /> : null}
+      {media.photos.length > 0 ? (
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {media.photos.map((photo) => {
+            const removeForm = `${RECORD_PHOTO_REMOVE_FORM}-${photo.id}`;
+            const removeState = results.removeId === photo.id ? results.remove : null;
+            return (
+              <li key={photo.id} className="grid content-start gap-2 border-b border-border-subtle pb-4" data-photo={photo.id}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- the photo routes serve WebP renditions; next/image is off (next.config.ts). */}
+                <img src={photo.large} alt={photo.caption ?? ''} width={256} height={256} className="h-auto w-full max-w-64 rounded-sm bg-surface-2" loading="lazy" />
+                {photo.caption ? <p className="text-sm">{photo.caption}</p> : null}
+                {photo.isProfile ? (
+                  <p className="text-sm font-semibold" data-testid="record-profile-photo">
+                    {t('Profile photo')}
+                  </p>
+                ) : (
+                  <form action={setRecordProfilePhotoAction.bind(null, IDLE)}>
+                    <input type="hidden" name="personId" value={media.personId} />
+                    <input type="hidden" name="slug" value={media.slug} />
+                    <input type="hidden" name="photoId" value={photo.id} />
+                    <button type="submit" className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+                      {t('Use as the profile photo')}
+                    </button>
+                  </form>
+                )}
+                <details open={removeState?.status === 'error' || undefined}>
+                  <summary className="link inline-flex min-h-11 cursor-pointer items-center">{t('Remove photo')}</summary>
+                  <form id={removeForm} action={removeRecordPhotoAction.bind(null, IDLE)} noValidate className="mt-2 grid gap-3">
+                    <FormMessage form={removeForm} state={removeState ?? IDLE} single />
+                    <input type="hidden" name="slug" value={media.slug} />
+                    <input type="hidden" name="photoId" value={photo.id} />
+                    <TextAreaField form={removeForm} name="reason" label={t('Reason for removing this photo')} maxLength={1000} rows={2} hint={t("Required. Kept in the audit log. The photo's files are deleted.")} state={removeState ?? IDLE} />
+                    <div>
+                      <button type="submit" className={buttonVariants({ variant: 'danger', size: 'sm' })}>
+                        {t('Remove photo')}
+                      </button>
+                    </div>
+                  </form>
+                </details>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {media.photos.length < media.photoMax ? <RecordPhotoUploader personId={media.personId} slug={media.slug} initial={results.add} /> : null}
+    </section>
+  );
+}
+
+/** The record's videos: YouTube or Vimeo addresses with a title each, in order; an empty row is left out. */
+export function VideosSection({ t, media, state }: { t: AdminT; media: ArchiveMediaView; state: FormState | null }) {
+  const form = RECORD_VIDEOS_FORM;
+  const current = state ?? IDLE;
+  const count = Math.min(RECORD_VIDEO_ROWS, Math.max(3, media.videos.length + 2));
+  const rows = Array.from({ length: count }, (_, i) => ({
+    title: current.values?.[`videos.${i}.title`] ?? media.videos[i]?.title ?? '',
+    url: current.values?.[`videos.${i}.url`] ?? media.videos[i]?.url ?? '',
+  }));
+  const fields = current.status === 'error' ? (current.fields ?? {}) : {};
+  const formError = current.status === 'error' ? (fields.videos ?? (Object.keys(fields).length === 0 ? current.message : null)) : null;
+  return (
+    <section aria-labelledby={`${form}-heading`} className="grid gap-3" data-testid="record-videos">
+      <h2 id={`${form}-heading`} className="font-display text-2xl">
+        {t('Videos')}
+      </h2>
+      <p className="max-w-[60ch] text-ui text-fg-muted">
+        {t('Up to {max} videos from YouTube or Vimeo, shown on the public profile in this order. Paste the video’s address; nothing is uploaded. Leave a row empty to remove it.', { max: t.num(media.videoMax) })}
+      </p>
+      <form id={form} action={saveRecordVideosAction.bind(null, IDLE)} noValidate className="grid gap-4" data-testid="record-videos-form">
+        {current.status === 'error' ? (
+          <p id={messageId(form)} role="alert" tabIndex={-1} className="text-ui text-danger">
+            <span className="font-semibold">{t('Not saved:')}</span> {formError ? t(formError) : t('Check the highlighted fields.')}
+          </p>
+        ) : null}
+        <input type="hidden" name="personId" value={media.personId} />
+        <input type="hidden" name="slug" value={media.slug} />
+        <ol className="grid gap-4">
+          {rows.map((row, i) => {
+            const titleError = fields[`videos.${i}.title`];
+            const urlError = fields[`videos.${i}.url`];
+            return (
+              <li key={i} className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-3" data-testid="record-video-row">
+                <div className="grid gap-1.5">
+                  <label htmlFor={`${form}-${i}-title`} className="text-sm font-semibold">
+                    {t('Video {n} title', { n: i + 1 })}
+                  </label>
+                  <input
+                    id={`${form}-${i}-title`}
+                    name={`videos.${i}.title`}
+                    type="text"
+                    defaultValue={row.title}
+                    maxLength={100}
+                    autoComplete="off"
+                    aria-invalid={titleError ? true : undefined}
+                    aria-describedby={titleError ? `${form}-${i}-title-error` : undefined}
+                    className={fieldClassName}
+                  />
+                  {titleError ? (
+                    <p id={`${form}-${i}-title-error`} className="text-sm text-danger">
+                      {t(titleError)}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="grid gap-1.5">
+                  <label htmlFor={`${form}-${i}-url`} className="text-sm font-semibold">
+                    {t('Video {n} address', { n: i + 1 })}
+                  </label>
+                  <input
+                    id={`${form}-${i}-url`}
+                    name={`videos.${i}.url`}
+                    type="url"
+                    inputMode="url"
+                    defaultValue={row.url}
+                    maxLength={1000}
+                    autoComplete="off"
+                    placeholder="https://www.youtube.com/watch?v=…"
+                    aria-invalid={urlError ? true : undefined}
+                    aria-describedby={urlError ? `${form}-${i}-url-error` : undefined}
+                    className={fieldClassName}
+                  />
+                  {urlError ? (
+                    <p id={`${form}-${i}-url-error`} className="text-sm text-danger">
+                      {t(urlError)}
+                    </p>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="text-sm text-fg-muted">{t('Save to get more empty rows.')}</p>
+        <div>
+          <button type="submit" className={submit} data-testid="record-videos-save">
+            {t('Save the videos')}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}

@@ -144,24 +144,24 @@ describe('profile links (ADR 0047)', () => {
 });
 
 describe('the longer biography (ADR 0047)', () => {
-  it('takes 2,000 characters on a featured plan; on a lower plan it may stay as long as it is, never longer', async () => {
+  it('takes 10,000 characters on a featured plan; on a lower plan it may stay as long as it is, never longer', async () => {
     const student = await member('bio-student');
-    const long = 'x'.repeat(1500);
-    expect((await profileGet(student.principal)).options.bioMaxLength).toBe(1000);
+    const long = 'x'.repeat(7500);
+    expect((await profileGet(student.principal)).options.bioMaxLength).toBe(5000);
     expect(await codeOf(profileUpdate(student.principal, { names: NAMES('bio student'), showPublicly: true, bio: { body: long, lang: 'en' } }, meta))).toBe('BAD_REQUEST');
 
     const grantId = await grant(student.account.id);
-    expect((await profileGet(student.principal)).options.bioMaxLength).toBe(2000);
+    expect((await profileGet(student.principal)).options.bioMaxLength).toBe(10000);
     await profileUpdate(student.principal, { names: NAMES('bio student'), showPublicly: true, bio: { body: long, lang: 'en' } }, meta);
-    expect(await codeOf(profileUpdate(student.principal, { names: NAMES('bio student'), showPublicly: true, bio: { body: 'x'.repeat(2001), lang: 'en' } }, meta))).toBe('BAD_REQUEST');
+    expect(await codeOf(profileUpdate(student.principal, { names: NAMES('bio student'), showPublicly: true, bio: { body: 'x'.repeat(10001), lang: 'en' } }, meta))).toBe('BAD_REQUEST');
 
     await endGrant(grantId);
-    expect((await profileGet(student.principal)).options.bioMaxLength).toBe(1500);
+    expect((await profileGet(student.principal)).options.bioMaxLength).toBe(7500);
     // Saving the profile again keeps the biography as written.
     await profileUpdate(student.principal, { names: NAMES('bio student'), showPublicly: true, bio: { body: long, lang: 'en' } }, meta);
     const [bio] = await getDb().select({ body: personBio.body }).from(personBio).where(eq(personBio.personId, student.personId));
-    expect(bio?.body).toHaveLength(1500);
-    expect(await codeOf(profileUpdate(student.principal, { names: NAMES('bio student'), showPublicly: true, bio: { body: 'x'.repeat(1600), lang: 'en' } }, meta))).toBe('BAD_REQUEST');
+    expect(bio?.body).toHaveLength(7500);
+    expect(await codeOf(profileUpdate(student.principal, { names: NAMES('bio student'), showPublicly: true, bio: { body: 'x'.repeat(8000), lang: 'en' } }, meta))).toBe('BAD_REQUEST');
   });
 });
 

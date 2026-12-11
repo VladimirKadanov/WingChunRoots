@@ -24,7 +24,7 @@ const KEY = /^[A-Za-z0-9_-]{8,64}$/;
 export async function proposeRecordAction(_previous: FormState, form: FormData): Promise<FormState> {
   const values: Record<string, string> = {};
   for (const name of ['personId', 'slug', 'primaryName', 'originalName', 'originalLang', 'lifeStatus', 'bio', 'reason', 'idempotencyKey'] as const) {
-    const value = textValue(form, name, name === 'bio' || name === 'reason' ? 4000 : 300);
+    const value = textValue(form, name, name === 'bio' ? 40000 : name === 'reason' ? 4000 : 300);
     if (value) values[name] = value;
   }
   const evidenceIds = form

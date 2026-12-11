@@ -34,6 +34,7 @@ const recordLabels = (t: AdminT) => ({
   bio: t('Biography (English)'),
   reason: t('Reason'),
   evidenceIds: t('Evidence'),
+  showPublicly: t('Show this record on the public pages now'),
 });
 const linkLabels = (t: AdminT) => ({
   lineageId: t('Lineage'),
@@ -66,7 +67,7 @@ function LineageFields({ formId, state, start }: { formId: string; state: FormSt
         translate="no"
         maxLength={200}
         defaultValue={start?.rootSlug ?? undefined}
-        hint={t('Optional. The address of the record at the root (the part after /people/, or as the search shows it). Leave empty when the root is not known.')}
+        hint={t('Optional. The name or the address of the record at the root. Left empty, the earliest teacher of the first link you add becomes the root.')}
         state={state}
         className="max-w-[34rem]"
       />
@@ -186,7 +187,16 @@ export function CreateRecordForm({ scripts, back, name, initial }: { scripts: { 
       </SelectField>
       {/* Journey review 2026-11-26 (P1-3, ADR 0077): the era the public pages show. */}
       <TextField form={formId} name="era" label={labels.era} optional autoComplete="off" maxLength={60} hint={t('Shown on the public pages, for example "d. 1901" or "active 1850s to 1880s".')} state={state} className="max-w-[34rem]" />
-      <TextAreaField form={formId} name="bio" label={labels.bio} optional maxLength={1000} rows={5} lang="en" state={state} className="max-w-[40rem]" />
+      <TextAreaField form={formId} name="bio" label={labels.bio} optional maxLength={20000} rows={8} lang="en" hint={t('Up to 20,000 characters.')} state={state} className="max-w-[40rem]" />
+      {/* Owner feedback 2026-12-11 (ADR 0092): public at once, before its links. */}
+      <CheckboxField
+        form={formId}
+        name="showPublicly"
+        label={t('Show this record on the public pages now')}
+        hint={t('Only for a person who has died. Left unticked, the record stays hidden until you show it from its record page or one of its links is added.')}
+        state={state}
+        defaultChecked={initial?.values ? initial.values.showPublicly === 'on' : true}
+      />
       <EvidenceUploader
         label={t('Evidence')}
         hint={t('Optional. JPEG, PNG, WebP or PDF, up to 20 MB each. Linked files stay with the record; staff only.')}
@@ -237,11 +247,11 @@ export function AddLinkForm({
       {person ? <input type="hidden" name="person" value={person} /> : null}
       <div className="grid gap-3 sm:max-w-[40rem] sm:grid-cols-2">
         <div className="grid content-start gap-2">
-          <TextField form={formId} name="teacherSlug" label={labels.teacherSlug} {...slugField} defaultValue={teacherSlug} hint={t("The teacher's record address.")} state={state} />
+          <TextField form={formId} name="teacherSlug" label={labels.teacherSlug} {...slugField} defaultValue={teacherSlug} hint={t("The teacher's name in any spelling, or the record's address.")} state={state} />
           <SearchPick inputId={fieldId(formId, 'teacherSlug')} words={pickWords(t, t('Choose the teacher'))} />
         </div>
         <div className="grid content-start gap-2">
-          <TextField form={formId} name="studentSlug" label={labels.studentSlug} {...slugField} defaultValue={studentSlug} hint={t("The student's record address.")} state={state} />
+          <TextField form={formId} name="studentSlug" label={labels.studentSlug} {...slugField} defaultValue={studentSlug} hint={t("The student's name in any spelling, or the record's address.")} state={state} />
           <SearchPick inputId={fieldId(formId, 'studentSlug')} words={pickWords(t, t('Choose the student'))} />
         </div>
       </div>

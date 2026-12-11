@@ -78,6 +78,12 @@ export const SERVER_ACTION_TARGETS: Readonly<Record<string, ActionTarget>> = {
   'src/app/admin/archive/actions.ts#createLineageAction': { rpc: ['archiveEditor.createLineage'] },
   'src/app/admin/archive/actions.ts#updateLineageAction': { rpc: ['archiveEditor.updateLineage'] },
   'src/app/admin/archive/actions.ts#createRecordAction': { rpc: ['archiveEditor.createRecord'] },
+  // Owner feedback 2026-12-11 (ADR 0092): the record page's archive forms.
+  'src/app/admin/archive/record-actions.ts#publishRecordAction': { rpc: ['archiveEditor.publishRecord'] },
+  'src/app/admin/archive/record-actions.ts#addRecordPhotoAction': { rpc: ['archiveEditor.addPhoto'] },
+  'src/app/admin/archive/record-actions.ts#setRecordProfilePhotoAction': { rpc: ['archiveEditor.setProfilePhoto'] },
+  'src/app/admin/archive/record-actions.ts#removeRecordPhotoAction': { rpc: ['gallery.remove'] },
+  'src/app/admin/archive/record-actions.ts#saveRecordVideosAction': { rpc: ['archiveEditor.setVideos'] },
   'src/app/admin/archive/actions.ts#addLinkAction': { rpc: ['archiveEditor.addLink'] },
   'src/app/admin/archive/actions.ts#endLinkAction': { rpc: ['archiveEditor.endLink'] },
   'src/app/admin/archive/actions.ts#editLinkAction': { rpc: ['archiveEditor.editLink'] },

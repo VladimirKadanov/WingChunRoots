@@ -121,6 +121,7 @@ import {
   sendInvitationInput,
 } from '../services/invitations';
 import { claimGetInput, claimRequestInput, getClaimOption, requestProfileClaim } from '../services/profile-claims';
+import { addArchivePhoto, archiveAddPhotoInput, archiveMedia, archiveMediaInput, archiveSetProfilePhotoInput, archiveSetVideosInput, setArchiveProfilePhoto, setArchiveVideos } from '../services/archive-media';
 import { getPhoto, photoGetInput, photoRemoveInput, photoUploadInput, removePhoto, uploadPhoto } from '../services/photos';
 import {
   addGalleryPhoto,
@@ -201,6 +202,8 @@ import {
   createArchiveRecord,
   createLineageInput,
   createRecordInput,
+  publishArchiveRecord,
+  publishRecordInput,
   editArchiveLink,
   editLinkInput,
   endArchiveLink,
@@ -1292,6 +1295,37 @@ export const router = {
       })
       .input(editLinkInput)
       .handler(({ context, input }) => editArchiveLink(context.principal, input, context.meta)),
+    // Owner feedback 2026-12-11 (docs/adr/0092-archive-records-public.md): show a historical record
+    // before its links, and give it photos and videos (no plan applies to a record without an owner).
+    publishRecord: staffWithSecondFactor
+      .route({
+        method: 'POST',
+        path: '/archive-editor/records/publish',
+        summary: 'Show a record kept by the archive on the public pages before any of its links: only a record without an owner whose death is recorded; audited',
+      })
+      .input(publishRecordInput)
+      .handler(({ context, input }) => publishArchiveRecord(context.principal, input, context.meta)),
+    media: staffWithSecondFactor
+      .route({ method: 'GET', path: '/archive-editor/records/{slug}/media', summary: 'The photos and videos of a record, and whether this staff member may change them (an archivist or an administrator)' })
+      .input(archiveMediaInput)
+      .handler(({ context, input }) => archiveMedia(context.principal, input)),
+    addPhoto: staffWithSecondFactor
+      .route({
+        method: 'POST',
+        path: '/archive-editor/records/photos/add',
+        summary:
+          'Add a photo to a record kept by the archive (multipart `personId`, `file`: JPEG, PNG or WebP, at most 5 MB; optional `caption`): metadata removed, WebP renditions; the first becomes the profile photo; at most 100; audited',
+      })
+      .input(archiveAddPhotoInput)
+      .handler(({ context, input }) => addArchivePhoto(context.principal, input, context.meta)),
+    setProfilePhoto: staffWithSecondFactor
+      .route({ method: 'POST', path: '/archive-editor/records/photos/profile', summary: 'Make a photo of a record kept by the archive its profile photo; the previous one stays in the gallery; audited' })
+      .input(archiveSetProfilePhotoInput)
+      .handler(({ context, input }) => setArchiveProfilePhoto(context.principal, input, context.meta)),
+    setVideos: staffWithSecondFactor
+      .route({ method: 'POST', path: '/archive-editor/records/videos', summary: 'Replace the videos of a record kept by the archive, in order (a title and a YouTube or Vimeo address each, at most 20); audited' })
+      .input(archiveSetVideosInput)
+      .handler(({ context, input }) => setArchiveVideos(context.principal, input, context.meta)),
     // Journey review P2-10 (docs/adr/0086-archive-duplicates.md): one record entered twice becomes one.
     mergeRecord: staffWithSecondFactor
       .route({

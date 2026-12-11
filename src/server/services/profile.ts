@@ -34,14 +34,21 @@ import { queueRecomputeForPerson } from './lineage-membership';
 import { cleanName, displayNameRefusal, LANG_TAG, NAME_MAX_LENGTH, NAME_WRITINGS, nameFitsWriting, type NameWriting } from './names';
 
 export const MAX_NAMES = 10;
-export const BIO_MAX_LENGTH = 1000;
+/** Owner decision 2026-12-11 (ADR 0092): 5,000 characters (was 1,000). */
+export const BIO_MAX_LENGTH = 5000;
 /**
- * The biography of a featured profile (Premium Student, Professional Sifu; docs/adr/0047-featured-profile.md).
+ * The biography of a featured profile (Premium Student, Professional Sifu; docs/adr/0047-featured-profile.md):
+ * 10,000 characters since the owner's decision of 2026-12-11 (ADR 0092; was 2,000).
  * On a lower plan a longer one is kept as written and may stay as long as it is, never longer.
  */
-export const BIO_FEATURED_MAX_LENGTH = 2000;
+export const BIO_FEATURED_MAX_LENGTH = 10000;
+/**
+ * The biography of a record kept by the archive (a historical teacher), written by staff: 20,000
+ * characters (owner decision 2026-12-11, ADR 0092). No plan applies to it.
+ */
+export const ARCHIVE_BIO_MAX_LENGTH = 20000;
 
-/** How long the account's biography may be: 2,000 on a featured plan, else 1,000 or the saved length. */
+/** How long the account's biography may be: 10,000 on a featured plan, else 5,000 or the saved length. */
 export function bioLimit(featured: boolean, savedLength: number): number {
   return featured ? BIO_FEATURED_MAX_LENGTH : Math.min(BIO_FEATURED_MAX_LENGTH, Math.max(BIO_MAX_LENGTH, savedLength));
 }
