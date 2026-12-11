@@ -26,6 +26,8 @@ import { readFormResult } from '@/server/forms/flash';
 import { pageRead, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
 import { ARCHIVE_FORM, RESTORE_FORM, TAKEDOWN_FORM } from '../../form-ids';
+import { RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_VIDEOS_FORM } from '../../../archive/form-ids';
+import { PhotosSection, PublishSection, VideosSection } from './record-extras';
 import { ArchiveForm, TakeDownForm } from '../../forms';
 import { translateState } from '../../text';
 import { loadErrorWords } from '@/components/admin/i18n/load-error-words';
@@ -107,7 +109,36 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
           ? t('The record is off the public pages. Your reason is in the audit log, and the owner, if there is one, was sent it.')
           : query.done === 'restored'
             ? t('The record is back. The change and your reason are in the audit log, and the owner, if there is one, was told.')
-            : null;
+            : query.done === 'published'
+              ? t('The record is on the public pages now: its profile, photos, videos and biography.')
+              : query.done === 'photo-added'
+                ? t('The photo is added.')
+                : query.done === 'profile-photo'
+                  ? t('That photo is the profile photo now.')
+                  : query.done === 'photo-removed'
+                    ? t('The photo is removed. Your reason is in the audit log.')
+                    : query.done === 'videos-saved'
+                      ? t('The videos are saved.')
+                      : null;
+  // Owner feedback 2026-12-11 (ADR 0092): the archive's own parts of the record, for its editors.
+  const media = record.editable ? await pageRead(orMissing(serverClient(await headers(), guard.principal).archiveEditor.media({ slug: record.slug }))) : null;
+  const archiveMedia = media && media !== 'missing' && media.editable ? media : null;
+  const publishResult = translated(await readFormResult(RECORD_PUBLISH_FORM, query.outcome));
+  const photoResults = {
+    add: translated(await readFormResult(RECORD_PHOTO_ADD_FORM, query.outcome)),
+    profile: translated(await readFormResult(RECORD_PHOTO_PROFILE_FORM, query.outcome)),
+    remove: null as Awaited<ReturnType<typeof readFormResult>>,
+    removeId: null as string | null,
+  };
+  for (const photo of archiveMedia?.photos ?? []) {
+    const result = translated(await readFormResult(`${RECORD_PHOTO_REMOVE_FORM}-${photo.id}`, query.outcome));
+    if (result) {
+      photoResults.remove = result;
+      photoResults.removeId = photo.id;
+    }
+  }
+  const videosResult = await readFormResult(RECORD_VIDEOS_FORM, query.outcome);
+  const showPublish = archiveMedia !== null && record.visibility !== 'public' && !record.takeDown.held;
 
   return (
     <Frame t={t}>
@@ -150,6 +181,7 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
             ) : null}
           </section>
         ) : null}
+        {showPublish ? <PublishSection t={t} record={record} state={publishResult} /> : null}
         {record.files.length > 0 ? (
           <section aria-labelledby="record-evidence" className="grid gap-2">
             <h2 id="record-evidence" className="font-display text-2xl">
@@ -196,6 +228,8 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
             </ul>
           </section>
         ) : null}
+        {archiveMedia ? <PhotosSection t={t} media={archiveMedia} results={photoResults} /> : null}
+        {archiveMedia ? <VideosSection t={t} media={archiveMedia} state={videosResult} /> : null}
         {record.editable ? (
           <ArchiveForm record={{ ...record, scripts: record.scripts.map((script) => ({ ...script, label: t(script.label) })) }} initial={initial} />
         ) : (

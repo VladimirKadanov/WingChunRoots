@@ -8,3 +8,11 @@ export const LINK_ADD_FORM = 'archive-link-add';
 export const LINK_END_FORM = 'archive-link-end';
 export const LINK_EDIT_FORM = 'archive-link-edit';
 export const RECORD_MERGE_FORM = 'archive-record-merge';
+/** Owner feedback 2026-12-11 (ADR 0092): the record page's "Show on the public pages", photos and videos. */
+export const RECORD_PUBLISH_FORM = 'archive-record-publish';
+export const RECORD_PHOTO_ADD_FORM = 'archive-record-photo-add';
+export const RECORD_PHOTO_PROFILE_FORM = 'archive-record-photo-profile';
+export const RECORD_PHOTO_REMOVE_FORM = 'archive-record-photo-remove';
+export const RECORD_VIDEOS_FORM = 'archive-record-videos';
+/** The rows the record's video form offers (archiveEditor.setVideos takes at most PROFILE_VIDEOS_MAX). */
+export const RECORD_VIDEO_ROWS = 20;

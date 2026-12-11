@@ -502,7 +502,7 @@ export function ArchiveForm({ record, initial }: { record: ArchiveRecordView; in
         <option value="deceased">{t('Deceased')}</option>
         <option value="living">{t('Living')}</option>
       </SelectField>
-      <TextAreaField form={formId} name="bio" label={t('Biography (English)')} optional maxLength={1000} rows={5} lang="en" defaultValue={record.bio ?? undefined} state={state} className="max-w-[40rem]" />
+      <TextAreaField form={formId} name="bio" label={t('Biography (English)')} optional maxLength={20000} rows={10} lang="en" defaultValue={record.bio ?? undefined} state={state} className="max-w-[40rem]" />
       <EvidenceUploader
         label={t('Link evidence')}
         hint={t('Optional. JPEG, PNG, WebP or PDF, up to 20 MB each. Linked files stay with the record.')}

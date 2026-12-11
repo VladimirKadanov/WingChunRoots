@@ -31,7 +31,7 @@ import type { RequestMeta } from './context';
 import { linkOptionalFilesToCase } from './evidence';
 import { pgErrorOf, ServiceError } from './errors';
 import { cleanName, isLatinName, matchesScript, NAME_MAX_LENGTH, ORIGINAL_SCRIPTS, originalScript } from './names';
-import { BIO_MAX_LENGTH } from './profile';
+import { ARCHIVE_BIO_MAX_LENGTH } from './profile';
 import { idempotencyKey, keyReused } from './relationships';
 import { UNKNOWN_STATUS_MESSAGE } from './publication';
 import { caseReplayOf, isCaseKeyConflict, lockAccountCases, recordCaseEvent, tellStaff } from './review-core';
@@ -224,7 +224,7 @@ export const proposeInput = z
     lifeStatus: z.enum(['living', 'deceased', 'unknown'], { error: 'Choose a life status.' }),
     bio: z
       .string()
-      .max(BIO_MAX_LENGTH * 2)
+      .max(ARCHIVE_BIO_MAX_LENGTH * 2)
       .transform((s) => s.normalize('NFC').replace(/\r\n?/g, '\n').trim())
       .nullish()
       .transform((s) => (s ? s : null)),
@@ -246,7 +246,7 @@ export const proposeInput = z
       else if (input.originalName.length > NAME_MAX_LENGTH) issue('originalName', `Use at most ${NAME_MAX_LENGTH} characters.`);
       else if (!matchesScript(input.originalName, script.lang)) issue('originalName', `This name is not written in ${script.label}.`);
     }
-    if (input.bio && input.bio.length > BIO_MAX_LENGTH) issue('bio', `Use at most ${BIO_MAX_LENGTH} characters.`);
+    if (input.bio && input.bio.length > ARCHIVE_BIO_MAX_LENGTH) issue('bio', `Use at most ${ARCHIVE_BIO_MAX_LENGTH} characters.`);
     if (!input.reason) issue('reason', 'Write why the record should change.');
     else if (input.reason.length > GOVERNANCE_TEXT_MAX) issue('reason', `Use at most ${GOVERNANCE_TEXT_MAX} characters.`);
   });

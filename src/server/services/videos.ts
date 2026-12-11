@@ -116,7 +116,7 @@ export const removeProfileVideoInput = z.object({ id: z.uuid({ error: NO_VIDEO }
 
 const oneLine = (value: string) => value.normalize('NFC').replace(/\s+/g, ' ').trim();
 
-async function videosOf(db: Executor, personId: string): Promise<ProfileVideo[]> {
+export async function videosOf(db: Executor, personId: string): Promise<ProfileVideo[]> {
   return db
     .select({ id: personVideo.id, title: personVideo.title, provider: personVideo.provider, videoId: personVideo.videoId })
     .from(personVideo)
@@ -137,7 +137,8 @@ async function cachedProfileVideos(slug: string): Promise<ProfileVideosDto | nul
   const row = found.rows[0];
   if (!row) return null;
   tagCacheEntry([personTag(row.id)]);
-  if (!row.user_id) return toPublicProfileVideos({ videos: [] });
+  // ADR 0092: a record without an owner (kept by the archive) has no plan; staff enter its videos.
+  if (!row.user_id) return toPublicProfileVideos({ videos: (await videosOf(db, row.id)).slice(0, PROFILE_VIDEOS_MAX) });
   const plans = await effectivePlansOf(db, [row.user_id], new Date());
   const limit = videoLimit(plans.get(row.user_id));
   if (limit === 0) return toPublicProfileVideos({ videos: [] });
@@ -178,6 +179,23 @@ export async function myProfileVideos(principal: Principal | null): Promise<OwnP
 }
 
 /**
+ * The videos of a form, checked: a title and a YouTube or Vimeo address each; a field error names
+ * the row (`videos.<n>.title` / `videos.<n>.url`). Shared with the archive editor (archive-media.ts).
+ */
+export function cleanVideos(videos: readonly { title: string; url: string }[]): { title: string; provider: VideoProvider; videoId: string }[] {
+  const fields: Record<string, string> = {};
+  const clean = videos.map((video, i) => {
+    const title = oneLine(video.title);
+    const found = parseVideoUrl(video.url);
+    if (title.length === 0 || title.length > PROFILE_VIDEO_TITLE_MAX) fields[`videos.${i}.title`] = TITLE_MESSAGE;
+    if (!found) fields[`videos.${i}.url`] = URL_MESSAGE;
+    return { title, provider: found?.provider ?? ('youtube' as const), videoId: found?.videoId ?? '' };
+  });
+  if (Object.keys(fields).length > 0) throw new ServiceError('BAD_REQUEST', 'Check the highlighted fields.', fields);
+  return clean;
+}
+
+/**
  * profile.setVideos: the account's own videos, in the order given, replacing the saved ones; an
  * empty list removes them all. Refused at the plan with ENTITLEMENT_REQUIRED (no videos) or, over
  * the quota, BAD_REQUEST; a field error names the row (`videos.<n>.title` / `videos.<n>.url`).
@@ -186,15 +204,7 @@ export async function setProfileVideos(principal: Principal | null, raw: z.input
   const p = requireUser(principal);
   const parsed = setProfileVideosInput.safeParse(raw);
   if (!parsed.success) throw new ServiceError('BAD_REQUEST', `Add at most ${PROFILE_VIDEOS_MAX} videos.`, { videos: `Add at most ${PROFILE_VIDEOS_MAX} videos.` });
-  const fields: Record<string, string> = {};
-  const clean = parsed.data.videos.map((video, i) => {
-    const title = oneLine(video.title);
-    const found = parseVideoUrl(video.url);
-    if (title.length === 0 || title.length > PROFILE_VIDEO_TITLE_MAX) fields[`videos.${i}.title`] = TITLE_MESSAGE;
-    if (!found) fields[`videos.${i}.url`] = URL_MESSAGE;
-    return { title, provider: found?.provider ?? 'youtube', videoId: found?.videoId ?? '' };
-  });
-  if (Object.keys(fields).length > 0) throw new ServiceError('BAD_REQUEST', 'Check the highlighted fields.', fields);
+  const clean = cleanVideos(parsed.data.videos);
   const db = getDb();
   const result = await db.transaction(async (tx) => {
     const own = await ownPersonRow(tx, p.user.id);

@@ -177,7 +177,7 @@ describe('availability, quotas and enforcement (plan §6.5)', () => {
     const digest = createHash('sha256')
       .update(JSON.stringify({ PLANS, FEATURES, GRANTABLE_PLANS, FEDERATION_EXTRAS, DOWNGRADE_RULES }))
       .digest('hex');
-    expect({ version: PLAN_MATRIX_VERSION, digest }).toEqual({ version: '2026-12-04.1', digest: 'df6545bdf9080812c62b654edb34781ecd224fad09bdb7ba42aee29fefd77ffb' });
+    expect({ version: PLAN_MATRIX_VERSION, digest }).toEqual({ version: '2026-12-11.1', digest: 'e62d98fc3d03d474679e657e96e1e0af011e3270c08b6258981955215b12c3a0' });
   });
 });
 
@@ -216,7 +216,7 @@ describe('features of the pilot that are not built yet (review round 1, requirem
     expect(upgradeBenefits('free_student', 'premium_student')).toEqual([
       { feature: 'school_members', label: 'Your school’s members page', from: 'Your name', to: 'Your name, photo and rank', opens: null },
       { feature: 'lineage_card', label: 'Your lineage card', from: 'Lineage view only', to: 'Card, share image, print and PDF', opens: null },
-      { feature: 'featured_profile', label: 'Your featured profile', from: 'Biography up to 1,000 characters', to: 'Longer biography, links, training timeline and search card', opens: null },
+      { feature: 'featured_profile', label: 'Your featured profile', from: 'Biography up to 5,000 characters', to: 'Longer biography, links, training timeline and search card', opens: null },
       { feature: 'kung_fu_family', label: 'Your kung fu family', from: 'Classmates on the lineage graph', to: 'Family page, follows and weekly digest', opens: null },
       { feature: 'supporter_badge', label: 'Supporter badge', from: 'Not included', to: 'Optional badge on your profile', opens: null },
       { feature: 'photos', label: 'Photos', from: 'Profile photo only', to: '10 gallery photos', opens: null },
@@ -236,7 +236,7 @@ describe('upgradeBenefits() lists only real benefits (plan §5.6)', () => {
     expect(benefits[0]).toMatchObject({ from: 'Up to 5 students', to: 'No limit', opens: null });
     expect(benefits[2]).toMatchObject({ from: 'Your name', to: 'Your name, photo and rank', opens: null });
     expect(benefits[3]).toMatchObject({ feature: 'lineage_card', from: 'Lineage view only', to: 'Card, share image, print and PDF', opens: null });
-    expect(benefits[4]).toMatchObject({ feature: 'featured_profile', from: 'Biography up to 1,000 characters', to: 'Longer biography, links, training timeline and search card', opens: null });
+    expect(benefits[4]).toMatchObject({ feature: 'featured_profile', from: 'Biography up to 5,000 characters', to: 'Longer biography, links, training timeline and search card', opens: null });
     expect(benefits[5]).toMatchObject({ feature: 'kung_fu_family', from: 'Classmates on the lineage graph', to: 'Family page, follows and weekly digest', opens: null });
     expect(benefits[6]).toMatchObject({ feature: 'supporter_badge', from: 'Not included', to: 'Optional badge on your profile', opens: null });
     expect(benefits[7]).toMatchObject({ from: '2 gallery photos', to: '100 gallery photos', opens: null });

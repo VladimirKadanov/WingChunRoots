@@ -127,7 +127,11 @@ export default async function ArchivePeoplePage({ searchParams }: { searchParams
   // Only a record the archive keeps is merged, into a record that shares a spelling with it.
   const mergeChoices = (slug: string) =>
     filters.show === 'duplicates' ? (list.rows.find((r) => r.record.slug === slug)?.duplicateOf ?? []).map((d) => ({ slug: d.slug, label: `${d.name} · ${d.slug}` })) : [];
-  const [createdBefore = '', createdAfter = ''] = t('The record is created, with the address {address}. It is not public yet: add a link to show it.').split('{address}');
+  const [createdBefore = '', createdAfter = ''] = (
+    query.shown === '1'
+      ? t('The record is created and shown on the public pages, with the address {address}. Add its photos and videos on the record page.')
+      : t('The record is created, with the address {address}. It is not public yet: show it from the record page, or add a link.')
+  ).split('{address}');
 
   return (
     <Column wide>

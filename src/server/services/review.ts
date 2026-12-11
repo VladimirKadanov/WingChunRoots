@@ -75,7 +75,7 @@ import { pgErrorOf, ServiceError } from './errors';
 import { decideSchoolListing, isDecidableListing, lockListing, type SchoolCaseView, schoolCaseView, schoolRowsOf } from './school-review';
 import { decideOrganizationApplication, isDecidableApplication, lockApplication, type OrganizationCaseView, organizationCaseView, organizationRowsOf } from './organization-review';
 import { cleanName, isLatinName, matchesScript, NAME_MAX_LENGTH, ORIGINAL_SCRIPTS, originalScript } from './names';
-import { BIO_MAX_LENGTH, neighbourTags } from './profile';
+import { ARCHIVE_BIO_MAX_LENGTH, neighbourTags } from './profile';
 import { decideKind } from './review-kinds';
 import { TAKEDOWN_REASON_MAX, TAKEDOWN_ROLES } from './takedown';
 import { establishDeceased, proposalFacts, recordRevisionRow } from './stewardship';
@@ -1553,7 +1553,7 @@ export const archiveUpdateInput = z
     /** The English biography; empty removes it. */
     bio: z
       .string()
-      .max(BIO_MAX_LENGTH * 2)
+      .max(ARCHIVE_BIO_MAX_LENGTH * 2)
       .transform((s) => s.normalize('NFC').replace(/\r\n?/g, '\n').trim())
       .nullish()
       .transform((s) => (s ? s : null)),
@@ -1576,7 +1576,7 @@ export const archiveUpdateInput = z
       else if (input.originalName.length > NAME_MAX_LENGTH) issue('originalName', `Use at most ${NAME_MAX_LENGTH} characters.`);
       else if (!matchesScript(input.originalName, script.lang)) issue('originalName', `This name is not written in ${script.label}.`);
     }
-    if (input.bio && input.bio.length > BIO_MAX_LENGTH) issue('bio', `Use at most ${BIO_MAX_LENGTH} characters.`);
+    if (input.bio && input.bio.length > ARCHIVE_BIO_MAX_LENGTH) issue('bio', `Use at most ${ARCHIVE_BIO_MAX_LENGTH} characters.`);
     if (!input.reason) issue('reason', 'Write the reason for this edit.');
     else if (input.reason.length > REVIEW_TEXT_MAX) issue('reason', `Use at most ${REVIEW_TEXT_MAX} characters.`);
   });

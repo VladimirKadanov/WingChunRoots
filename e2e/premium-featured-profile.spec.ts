@@ -1,6 +1,6 @@
 /**
  * The featured profile of Premium Student (docs/adr/0047-featured-profile.md). A new public student
- * on Premium Student writes a biography longer than 1,000 characters and adds two links to their
+ * on Premium Student writes a biography longer than 5,000 characters and adds two links to their
  * profile (a refused address first); the public profile shows them, marked as the member's own.
  * The seeded administrator removes one with a reason, which the student is sent. axe runs on the
  * changed pages in both themes. Fictional (D20).
@@ -46,12 +46,12 @@ test('@premium a student writes a longer biography and adds links; staff remove 
     const rows = await getDb().execute<{ slug: string }>(sql`SELECT slug FROM person WHERE claimed_by_user_id = ${student.userId} AND deleted_at IS NULL`);
     const slug = rows.rows[0]!.slug;
 
-    // The longer biography: 2,000 characters on this plan.
+    // The longer biography: 10,000 characters on this plan (ADR 0092).
     await page.goto('/dashboard/profile');
     const bio = page.getByLabel('Short biography');
-    await expect(bio).toHaveAttribute('maxlength', '2000');
+    await expect(bio).toHaveAttribute('maxlength', '10000');
     const words = 'Demo training notes for a fictional student. ';
-    const long = words.repeat(Math.ceil(1500 / words.length)).slice(0, 1500).trim();
+    const long = words.repeat(Math.ceil(7500 / words.length)).slice(0, 7500).trim();
     await bio.fill(long);
     await page.getByRole('button', { name: 'Save my profile' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Your profile is saved.' })).toBeVisible();

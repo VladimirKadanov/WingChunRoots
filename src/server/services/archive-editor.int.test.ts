@@ -11,7 +11,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { startAuthTestDatabase, stopAuthTestDatabase } from '../auth/test-support';
 import { getDb } from '../db';
-import { auditLog, person, personName, relationshipEvent, teachingRelationship, trainingPeriod } from '../db/schema';
+import { auditLog, lineage as lineageTable, person, personName, relationshipEvent, teachingRelationship, trainingPeriod } from '../db/schema';
+import { plainImage } from '../storage/test-images';
 import type { TestDatabase } from '../db/testing';
 import {
   addArchiveLink,
@@ -21,10 +22,13 @@ import {
   endArchiveLink,
   getArchiveLineage,
   listArchiveLineages,
+  publishArchiveRecord,
   searchArchiveRecords,
   updateArchiveLineage,
 } from './archive-editor';
+import { addArchivePhoto, archiveMedia, setArchiveProfilePhoto, setArchiveVideos } from './archive-media';
 import { getArchiveRecord, updateArchiveRecord } from './review';
+import { profileVideos } from './videos';
 import { key, member, meta, staff } from './relationships.test-support';
 
 vi.mock('next/cache', () => ({
@@ -309,5 +313,104 @@ describe('links', () => {
     expect(view.links).toMatchObject([{ status: 'revoked', shown: false, endable: false }]);
     // The same link may be recorded again in the right form.
     expect(await code(addArchiveLink(archivist.principal, { lineageId: l.id, teacherSlug: teacher.slug, studentSlug: student.slug, source: 'A fictional correction.', idempotencyKey: key() }, meta))).toBe('OK');
+  });
+});
+
+// Owner feedback 2026-12-11 (docs/adr/0092-archive-records-public.md): on a clean archive the editor
+// typed names, not addresses; a lineage without a root never reached the explorer; a historical
+// record stayed hidden until a link; and a record without an owner could have no photo or video.
+describe('names, roots, showing a record, its photos and videos (ADR 0092)', () => {
+  it('a link and a root are named by any spelling of the name; two records with the name ask for the address', async () => {
+    const tag = `Demo Named ${Math.random().toString(36).replace(/[^a-z]/g, '').slice(0, 6)}`;
+    const teacher = await createArchiveRecord(archivist.principal, { primaryName: `${tag} Teacher`, originalName: '葉測試', originalLang: 'zh-Hant', lifeStatus: 'deceased', reason: 'A fictional register.' }, meta);
+    const student = await record(`${tag} Student`);
+    const line = await lineageOf(`${tag} Line`, `${tag.toLowerCase()} teacher`);
+    const [root] = await getDb().select({ root: lineageTable.rootPersonId }).from(lineageTable).where(eq(lineageTable.id, line.id));
+    expect(root?.root).toBe(teacher.id);
+    // The name in its own script and a pasted profile address work too.
+    const link = await addArchiveLink(archivist.principal, { lineageId: line.id, teacherSlug: '葉測試', studentSlug: `https://example.test/people/${student.slug}`, source: 'A fictional chronicle.', idempotencyKey: key() }, meta);
+    expect(link.shown).toBe(true);
+    await record(`${tag} Twin`);
+    await record(`${tag} Twin`);
+    const third = await record(`${tag} Third`);
+    expect(await fields(addArchiveLink(archivist.principal, { lineageId: line.id, teacherSlug: `${tag} Twin`, studentSlug: third.slug, source: 'A fictional chronicle.', idempotencyKey: key() }, meta))).toEqual({
+      teacherSlug: 'More than one record has this name. Enter the address of the one you mean: People & records shows it under the name.',
+    });
+    expect(await fields(addArchiveLink(archivist.principal, { lineageId: line.id, teacherSlug: `${tag} Nobody`, studentSlug: third.slug, source: 'A fictional chronicle.', idempotencyKey: key() }, meta))).toEqual({
+      teacherSlug: 'No record has this name or address. Check the spelling, or create the record first.',
+    });
+  });
+
+  it('a lineage without a root takes the earliest teacher of its links; a teacher entered above the root becomes the root', async () => {
+    const tag = `Demo Rooted ${Math.random().toString(36).replace(/[^a-z]/g, '').slice(0, 6)}`;
+    const top = await record(`${tag} Top`);
+    const middle = await record(`${tag} Middle`);
+    const bottom = await record(`${tag} Bottom`);
+    const line = await lineageOf(`${tag} Line`);
+    const rootOf = async () => (await getDb().select({ root: lineageTable.rootPersonId }).from(lineageTable).where(eq(lineageTable.id, line.id)))[0]?.root;
+    await addArchiveLink(archivist.principal, { lineageId: line.id, teacherSlug: middle.slug, studentSlug: bottom.slug, source: 'A fictional chronicle.', idempotencyKey: key() }, meta);
+    expect(await rootOf()).toBe(middle.id);
+    await addArchiveLink(archivist.principal, { lineageId: line.id, teacherSlug: top.slug, studentSlug: middle.slug, source: 'A fictional chronicle.', idempotencyKey: key() }, meta);
+    expect(await rootOf()).toBe(top.id);
+    const audits = (await auditsOf(line.id)).filter((a) => a.action === 'lineage.update');
+    expect(audits).toHaveLength(2);
+    expect(JSON.stringify(audits)).not.toContain(tag);
+  });
+
+  it('a deceased record is shown before its links, at creation or from its page; "not known" and a member’s record are refused', async () => {
+    const shownAtOnce = await createArchiveRecord(archivist.principal, { primaryName: 'Demo Shown At Once', lifeStatus: 'deceased', reason: 'A fictional register.', showPublicly: true }, meta);
+    expect(shownAtOnce.shown).toBe(true);
+    expect(await isPublicPerson(shownAtOnce.id)).toBe(true);
+    const unknownTicked = await createArchiveRecord(archivist.principal, { primaryName: 'Demo Unknown Ticked', lifeStatus: 'unknown', reason: 'A fictional register.', showPublicly: true }, meta);
+    expect(unknownTicked.shown).toBe(false);
+    expect(await isPublicPerson(unknownTicked.id)).toBe(false);
+
+    const later = await record('Demo Shown Later');
+    expect(await isPublicPerson(later.id)).toBe(false);
+    expect(await publishArchiveRecord(admin.principal, { personId: later.id, reason: 'A fictional reason.' }, meta)).toMatchObject({ changed: true });
+    expect(await isPublicPerson(later.id)).toBe(true);
+    expect(await publishArchiveRecord(admin.principal, { personId: later.id }, meta)).toMatchObject({ changed: false });
+    expect((await auditsOf(later.id)).map((a) => a.action)).toEqual(['person.create', 'person.publish']);
+
+    expect(await code(publishArchiveRecord(archivist.principal, { personId: unknownTicked.id }, meta))).toBe('BAD_REQUEST');
+    const someone = await member('m26-publish-member');
+    expect(await code(publishArchiveRecord(archivist.principal, { personId: someone.personId! }, meta))).toBe('FORBIDDEN');
+    const moderator = await staff('m26-publish-moderator', 'moderator');
+    expect(await code(publishArchiveRecord(moderator.principal, { personId: later.id }, meta))).toBe('FORBIDDEN');
+  });
+
+  it('staff give a record without an owner photos and videos, which its public profile shows with no plan; a member’s record is refused', async () => {
+    const r = await createArchiveRecord(archivist.principal, { primaryName: 'Demo Pictured Record', lifeStatus: 'deceased', reason: 'A fictional register.', showPublicly: true }, meta);
+    const photo = async () => new File([new Uint8Array(await plainImage('png', 160, 120))], 'demo.png', { type: 'image/png' });
+    const first = await addArchivePhoto(archivist.principal, { personId: r.id, file: await photo(), caption: 'Demo caption' }, meta);
+    const second = await addArchivePhoto(admin.principal, { personId: r.id, file: await photo() }, meta);
+    expect(first.photo.isProfile).toBe(true);
+    expect(second.photo.isProfile).toBe(false);
+    expect(await setArchiveProfilePhoto(archivist.principal, { personId: r.id, photoId: second.photo.id }, meta)).toMatchObject({ changed: true });
+    const media = await archiveMedia(archivist.principal, { slug: r.slug });
+    expect(media.photos.map((p) => [p.id, p.isProfile])).toEqual([
+      [first.photo.id, false],
+      [second.photo.id, true],
+    ]);
+    await setArchiveVideos(archivist.principal, { personId: r.id, videos: [{ title: 'Demo form', url: 'https://vimeo.com/123456789' }] }, meta);
+    expect((await profileVideos(null, { slug: r.slug })).videos).toHaveLength(1);
+    expect(await code(setArchiveVideos(archivist.principal, { personId: r.id, videos: [{ title: 'Demo', url: 'https://example.test/x' }] }, meta))).toBe('BAD_REQUEST');
+
+    const someone = await member('m26-media-member');
+    expect(await code(addArchivePhoto(archivist.principal, { personId: someone.personId!, file: await photo() }, meta))).toBe('FORBIDDEN');
+    expect(await code(setArchiveVideos(archivist.principal, { personId: someone.personId!, videos: [] }, meta))).toBe('FORBIDDEN');
+    const moderator = await staff('m26-media-moderator', 'moderator');
+    expect(await code(archiveMedia(moderator.principal, { slug: r.slug }))).toBe('FORBIDDEN');
+    // The audit rows carry ids and counts, never the caption or the video's title.
+    const text = JSON.stringify(await auditsOf(r.id));
+    expect(text).not.toContain('Demo caption');
+    expect(text).not.toContain('Demo form');
+  });
+
+  it('an archive biography takes 20,000 characters', async () => {
+    const long = 'Demo history. '.repeat(1400).slice(0, 19_000);
+    const r = await createArchiveRecord(archivist.principal, { primaryName: 'Demo Long Biography', lifeStatus: 'deceased', bio: long, reason: 'A fictional register.' }, meta);
+    expect(r.slug).toMatch(/^demo-long-biography-/);
+    expect(await code(createArchiveRecord(archivist.principal, { primaryName: 'Demo Too Long Biography', lifeStatus: 'deceased', bio: 'x'.repeat(20_001), reason: 'A fictional register.' }, meta))).toBe('BAD_REQUEST');
   });
 });

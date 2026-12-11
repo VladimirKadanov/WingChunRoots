@@ -52,6 +52,7 @@ import { askTeacherToConfirm } from '../services/claim-confirmations';
 import { addIdentityCode, askIdentityVouch, fileIdentityReport, triageIdentityReport } from '../services/identity-reports';
 import { requestProfileClaim } from '../services/profile-claims';
 import { addArchiveLink, createArchiveLineage, createArchiveRecord } from '../services/archive-editor';
+import { addArchivePhoto } from '../services/archive-media';
 import { reportLineage } from '../services/disputes';
 import { answerNomination, nominateSuccessor } from '../services/succession';
 import { type Account, createUser, key, meta, newLineage, ongoingFrom, principalOf } from '../services/relationships.test-support';
@@ -1624,6 +1625,49 @@ const ROWS: Row[] = [
     },
     expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
   },
+  // Owner feedback 2026-12-11 (ADR 0092): show a historical record before its links; its photos and videos.
+  {
+    path: 'archiveEditor.publishRecord',
+    make: async () => {
+      const r = await createArchiveRecord(world.archivist.principal, { primaryName: 'Demo Matrix Shown Record', lifeStatus: 'deceased', reason: 'Matrix (fictional)' }, meta);
+      return { input: { personId: r.id, reason: 'Matrix (fictional)' } };
+    },
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
+  {
+    path: 'archiveEditor.media',
+    make: async () => {
+      const p = await archivePair();
+      return { input: { slug: p.teacher.slug } };
+    },
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
+  {
+    path: 'archiveEditor.addPhoto',
+    make: async () => {
+      const r = await createArchiveRecord(world.archivist.principal, { primaryName: 'Demo Matrix Photo Record', lifeStatus: 'deceased', reason: 'Matrix (fictional)' }, meta);
+      return { input: { personId: r.id } };
+    },
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
+  {
+    path: 'archiveEditor.setProfilePhoto',
+    make: async () => {
+      const r = await createArchiveRecord(world.archivist.principal, { primaryName: 'Demo Matrix Profile Record', lifeStatus: 'deceased', reason: 'Matrix (fictional)' }, meta);
+      await addArchivePhoto(world.archivist.principal, { personId: r.id, file: await photoFile() }, meta);
+      const second = await addArchivePhoto(world.archivist.principal, { personId: r.id, file: await photoFile() }, meta);
+      return { input: { personId: r.id, photoId: second.photo.id } };
+    },
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
+  {
+    path: 'archiveEditor.setVideos',
+    make: async () => {
+      const r = await createArchiveRecord(world.archivist.principal, { primaryName: 'Demo Matrix Video Record', lifeStatus: 'deceased', reason: 'Matrix (fictional)' }, meta);
+      return { input: { personId: r.id, videos: [{ title: 'Demo form', url: 'https://vimeo.com/123456789' }] } };
+    },
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
   // Review 2026-11: a staff take-down of a profile (moderator or administrator) and account suspension (administrator).
   {
     path: 'moderation.takeDown',
@@ -2793,6 +2837,8 @@ describe('the authorization matrix (M13)', () => {
                     ? await viaPhotoUpload(caller?.token ?? null, '/api/v1/organizations/photos/upload', made.input as Record<string, string>)
                     : row.path === 'events.uploadPoster'
                       ? await viaPhotoUpload(caller?.token ?? null, '/api/v1/events/poster/upload', made.input as Record<string, string>)
+                    : row.path === 'archiveEditor.addPhoto'
+                      ? await viaPhotoUpload(caller?.token ?? null, '/api/v1/archive-editor/records/photos/add', made.input as Record<string, string>)
                     : row.path === 'passport.uploadCertificate'
                       ? await viaPhotoUpload(caller?.token ?? null, '/api/v1/passport/certificate/upload', made.input as Record<string, string>)
                       : await viaRpc(caller?.token ?? null, row.path, made.input);
@@ -3056,6 +3102,16 @@ const ACTIONS: { action: string; row: string; form: FormFrom; roles: Who[]; call
   { action: 'src/app/admin/archive/actions.ts#endLinkAction', row: 'archiveEditor.endLink', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
   { action: 'src/app/admin/archive/actions.ts#editLinkAction', row: 'archiveEditor.editLink', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
   { action: 'src/app/admin/archive/actions.ts#mergeRecordAction', row: 'archiveEditor.mergeRecord', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
+  // ADR 0092: the record page's archive forms (the photo upload is listed in ACTIONS_ELSEWHERE).
+  { action: 'src/app/admin/archive/record-actions.ts#publishRecordAction', row: 'archiveEditor.publishRecord', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
+  { action: 'src/app/admin/archive/record-actions.ts#setRecordProfilePhotoAction', row: 'archiveEditor.setProfilePhoto', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
+  {
+    action: 'src/app/admin/archive/record-actions.ts#saveRecordVideosAction',
+    row: 'archiveEditor.setVideos',
+    form: (i) => ({ personId: String(i.personId), 'videos.0.title': 'Demo form', 'videos.0.url': 'https://vimeo.com/123456789' }),
+    roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'],
+  },
+  { action: 'src/app/admin/archive/record-actions.ts#removeRecordPhotoAction', row: "gallery.remove (another account's photo, with a reason)", form: same, roles: ['anonymous', 'member', 'owner', 'moderator', 'adminNo2fa', 'archivist'] },
   // Review 2026-11: the take-down and restore forms of the review pages post the procedures' fields.
   { action: 'src/app/admin/review/actions.ts#takeDownAction', row: 'moderation.takeDown', form: same, roles: ['anonymous', 'member', 'owner', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
   { action: 'src/app/admin/review/actions.ts#restoreAction', row: 'moderation.restore', form: same, roles: ['anonymous', 'member', 'owner', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
@@ -3227,6 +3283,7 @@ const ACTIONS: { action: string; row: string; form: FormFrom; roles: Who[]; call
 /** The actions the matrix does not call, each with the reason. */
 const ACTIONS_ELSEWHERE: Record<string, string> = {
   'src/app/dashboard/teachers/historical/actions.ts#requestHistoricalAction': 'its form carries uploaded files; relationships.requestHistorical is in the matrix and M10a E2E posts the form',
+  'src/app/admin/archive/record-actions.ts#addRecordPhotoAction': 'its form carries an uploaded photo; archiveEditor.addPhoto is in the matrix over HTTP and the archive E2E uploads one',
   'src/app/dashboard/teachers/invite/actions.ts#inviteTeacherAction': 'relationships.invite takes no object of another account (a new record); in the matrix over HTTP',
   'src/app/dashboard/instructor/actions.ts#requestInstructorAction': 'its form carries uploaded files; instructor.request is in the matrix and M10b E2E posts the form',
   'src/app/dashboard/organization/actions.ts#applyOrganizationAction': 'its form carries uploaded files; organizations.apply is in the matrix and M15 E2E posts the form',
