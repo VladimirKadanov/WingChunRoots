@@ -59,11 +59,13 @@ export function Sep({ inFlex = false }: { inFlex?: boolean }) {
  * The seal-and-word badges of one relationship. A screen reader hears "Status: Verified,
  * Historical"; the cross-lineage mark only on a teacher's row (see the file comment).
  */
-export function RelationBadges({ edge, role }: { edge: RelationEdge; role: 'teacher' | 'student' }) {
+export function RelationBadges({ edge, role, past = false }: { edge: RelationEdge; role: 'teacher' | 'student'; past?: boolean }) {
   const status = relationStatus(edge.status, edge.certainty);
   const badges = [<StatusBadge key="status" state={status.kind} label={status.label} size="sm" />];
   // Journey review 2026-11-26 (P1-3): ended training is "Former"; "Historical" names only people.
-  if (isHistoricalRelation(edge.periods)) badges.push(<StatusBadge key="historical" state="historical" size="sm" />);
+  // Walkthrough 2026-12-11 (ADR 0093): on the page of someone who has died every training has
+  // ended, so "Former" would only set the links with a known end year apart from the others.
+  if (!past && isHistoricalRelation(edge.periods)) badges.push(<StatusBadge key="historical" state="historical" size="sm" />);
   if (role === 'teacher' && edge.kind === 'crossLineage') badges.push(<StatusBadge key="cross" state="cross_lineage" size="sm" />);
   return (
     <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -154,9 +156,12 @@ function EdgeLine({
   lineages,
   groupLineageId,
   studentCount,
+  past = false,
 }: {
   edge: RelationEdge;
   role: 'teacher' | 'student';
+  /** The page's person has died: no "Former" marks and no "Primary teacher" (ADR 0093). */
+  past?: boolean;
   lineages: ReadonlyMap<string, LineageRefDto>;
   groupLineageId?: string | null;
   studentCount?: number;
@@ -180,7 +185,7 @@ function EdgeLine({
         </Fragment>
       ))}
       <Sep inFlex />
-      <RelationBadges edge={edge} role={role} />
+      <RelationBadges edge={edge} role={role} past={past} />
       {edge.approvedByUnverifiedInstructor ? (
         <>
           <Sep inFlex />
@@ -211,10 +216,13 @@ export function RelationList({
   columns = false,
   nameSize = 'xl',
   className,
+  past = false,
 }: {
   rows: readonly RelationRow[];
   lineages: ReadonlyMap<string, LineageRefDto>;
   role: 'teacher' | 'student';
+  /** The page's person has died: no "Former" marks and no "Primary teacher" (ADR 0093). */
+  past?: boolean;
   /** The accessible name of the list. */
   label: string;
   groupLineageId?: string | null;
@@ -224,7 +232,7 @@ export function RelationList({
   className?: string;
 }) {
   // DEFAULT D05: the display-primary teacher comes first; say so when there is a choice.
-  const primaryFirst = role === 'teacher' && rows.length > 1 && rows[0]!.edges.some((e) => e.kind === 'primary');
+  const primaryFirst = !past && role === 'teacher' && rows.length > 1 && rows[0]!.edges.some((e) => e.kind === 'primary');
   return (
     <ul aria-label={label} className={cx('grid', className)}>
       {rows.map((row, index) => {
@@ -267,6 +275,7 @@ export function RelationList({
                     lineages={lineages}
                     groupLineageId={groupLineageId}
                     studentCount={edge === first ? row.studentCount : undefined}
+                    past={past}
                   />
                 ))}
               </div>
