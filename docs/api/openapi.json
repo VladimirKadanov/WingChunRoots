@@ -12341,8 +12341,7 @@
                     ]
                   },
                   "aliases": {
-                    "default": [],
-                    "maxItems": 24,
+                    "maxItems": 60,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -12849,7 +12848,7 @@
                   },
                   "aliases": {
                     "default": [],
-                    "maxItems": 24,
+                    "maxItems": 60,
                     "type": "array",
                     "items": {
                       "type": "string",

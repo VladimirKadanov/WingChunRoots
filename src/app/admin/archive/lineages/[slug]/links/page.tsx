@@ -383,7 +383,12 @@ export default async function ArchiveLinksPage({ params, searchParams }: { param
               <div className="grid gap-2 border-t border-border-subtle pt-4 text-ui" data-testid="link-ending">
                 {list.ending ? (
                   <p>
-                    {t('Ended on {date} by {role}.', { date: list.ending.at.slice(0, 10), role: list.ending.role === 'admin' ? t('an administrator') : t('an archivist') })}
+                    {list.ending.role === 'admin' || list.ending.role === 'archivist' || list.ending.role === 'moderator'
+                      ? t('Ended on {date} by {role}.', {
+                          date: list.ending.at.slice(0, 10),
+                          role: list.ending.role === 'admin' ? t('an administrator') : list.ending.role === 'archivist' ? t('an archivist') : t('a moderator'),
+                        })
+                      : t('Ended on {date}.', { date: list.ending.at.slice(0, 10) })}
                     {list.ending.reason ? <span className="block whitespace-pre-line text-fg-muted [overflow-wrap:anywhere]">{t('Reason: {reason}', { reason: list.ending.reason })}</span> : null}
                   </p>
                 ) : null}

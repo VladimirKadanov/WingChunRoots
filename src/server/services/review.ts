@@ -87,7 +87,7 @@ import { decideIdentityReport, identityCaseView, type IdentityCaseView, identity
 import { deletePhotoFiles } from './photos';
 import { assignableRoles, caseById, caseColumns, type CaseRow, caseReplayOf, DECIDERS, isCaseKeyConflict, ownSide, partiesOf, recordCaseEvent } from './review-core';
 import { queueRecomputeForPerson } from './lineage-membership';
-import { aliasesField, ARCHIVE_EDITOR_ONLY, ARCHIVE_EDITOR_ROLES, checkRecordExtras, recordYearField, yearsShowDeath } from './archive-editor';
+import { ARCHIVE_ALIASES_MAX, ARCHIVE_EDITOR_ONLY, ARCHIVE_EDITOR_ROLES, checkRecordExtras, keptAliasesField, recordYearField, yearsShowDeath } from './archive-editor';
 import { notify } from './notify';
 import { bothPublic, publishIfEstablished, UNKNOWN_STATUS_MESSAGE } from './publication';
 import {
@@ -1536,6 +1536,14 @@ const optionalName = z
   .nullish()
   .transform((s) => (s ? s : null));
 
+/** As optionalName, but a field that is left out stays undefined ("leave it as it is"). */
+const keptName = z
+  .string()
+  .max(NAME_MAX_LENGTH * 2)
+  .transform((s) => cleanName(s))
+  .nullish()
+  .transform((s) => (s === undefined ? undefined : s ? s : null));
+
 export const archiveUpdateInput = z
   .object({
     personId: z.uuid({ error: 'No such record.' }),
@@ -1550,18 +1558,20 @@ export const archiveUpdateInput = z
       .nullish()
       .transform((s) => (s ? s : null)),
     /** Walkthrough 2026-12-11 (ADR 0093): the fields the create form has, editable afterwards. */
-    jyutping: optionalName,
-    pinyin: optionalName,
-    aliases: aliasesField,
+    // A field that is left out stays as it is (a caller written before these fields existed must
+    // not clear them); null, an empty text or an empty list clears it.
+    jyutping: keptName,
+    pinyin: keptName,
+    aliases: keptAliasesField,
     /** A historical record only: the era as the public pages say it, and the years. */
     era: z
       .string()
       .max(PERSON_ERA_MAX * 2)
       .transform((s) => s.normalize('NFC').replace(/\r\n?/g, '\n').trim())
       .nullish()
-      .transform((s) => (s ? s : null)),
-    birthYear: recordYearField,
-    deathYear: recordYearField,
+      .transform((s) => (s === undefined ? undefined : s ? s : null)),
+    birthYear: recordYearField.optional(),
+    deathYear: recordYearField.optional(),
     lifeStatus: z.enum(['living', 'deceased', 'unknown'], { error: 'Choose a life status.' }),
     /** The English biography; empty removes it. */
     bio: z
@@ -1592,7 +1602,8 @@ export const archiveUpdateInput = z
     if (input.jyutping && (input.jyutping.length > NAME_MAX_LENGTH || !isJyutping(input.jyutping))) issue('jyutping', 'Write Jyutping in lower case, with optional tone numbers: sou1 zuk1 cing4.');
     if (input.pinyin && (input.pinyin.length > NAME_MAX_LENGTH || !isPinyin(input.pinyin))) issue('pinyin', 'Write pinyin in Latin letters, with tone marks or tone numbers.');
     if (input.era && input.era.length > PERSON_ERA_MAX) issue('era', `Use at most ${PERSON_ERA_MAX} characters.`);
-    checkRecordExtras(input, issue);
+    // The count of other spellings is judged in the service, against what the record already has.
+    checkRecordExtras({ ...input, aliases: input.aliases ?? [], birthYear: input.birthYear ?? null, deathYear: input.deathYear ?? null }, issue, Infinity);
     if (input.bio && input.bio.length > ARCHIVE_BIO_MAX_LENGTH) issue('bio', `Use at most ${ARCHIVE_BIO_MAX_LENGTH} characters.`);
     if (!input.reason) issue('reason', 'Write the reason for this edit.');
     else if (input.reason.length > REVIEW_TEXT_MAX) issue('reason', `Use at most ${REVIEW_TEXT_MAX} characters.`);
@@ -1760,14 +1771,29 @@ export async function updateArchiveRecord(principal: Principal | null, raw: Arch
     for (const issue of parsed.error.issues) fields[String(issue.path[0] ?? 'form')] ??= issue.message;
     throw new ServiceError('BAD_REQUEST', 'Check the highlighted fields.', fields);
   }
-  const input = parsed.data;
+  const sent = parsed.data;
   const db = getDb();
   const outcome = await db.transaction(async (tx) => {
-    const record = await recordOf(tx, eq(person.id, input.personId), true);
+    const record = await recordOf(tx, eq(person.id, sent.personId), true);
     if (!record) throw new ServiceError('NOT_FOUND', 'No such record.');
     if (record.stewardship === 'self') throw new ServiceError('FORBIDDEN', SELF_KEPT);
     const { names, primary, original, jyutping, pinyin, aliases, bio } = await namesAndBio(tx, record.id);
     const historical = record.kind === 'historical';
+    // A field the caller left out keeps the record's value (ADR 0093).
+    const input = {
+      ...sent,
+      jyutping: sent.jyutping === undefined ? (jyutping?.value ?? null) : sent.jyutping,
+      pinyin: sent.pinyin === undefined ? (pinyin?.value ?? null) : sent.pinyin,
+      aliases: sent.aliases ?? aliases.map((a) => a.value),
+      era: sent.era === undefined ? (historical ? record.eraText : null) : sent.era,
+      birthYear: sent.birthYear === undefined ? (historical ? record.birthYear : null) : sent.birthYear,
+      deathYear: sent.deathYear === undefined ? (historical ? record.deathYear : null) : sent.deathYear,
+    };
+    // A merge can leave a record with more other spellings than the form's limit: they can stay
+    // (and be removed), the limit only stops the list growing past it.
+    if (input.aliases.length > Math.max(ARCHIVE_ALIASES_MAX, aliases.length)) {
+      throw new ServiceError('BAD_REQUEST', 'Check the highlighted fields.', { aliases: `Write at most ${ARCHIVE_ALIASES_MAX} other spellings.` });
+    }
     // ADR 0093: the era and the years belong to a historical record; a living person's are never kept.
     if (!historical && (input.era !== null || input.birthYear !== null || input.deathYear !== null)) {
       throw new ServiceError('BAD_REQUEST', 'Check the highlighted fields.', { era: 'Only a historical record has an era and years.' });

@@ -43,8 +43,8 @@ export async function HomeLineages() {
             </h3>
             <p className="text-sm text-fg-muted">
               Root:{' '}
-              <Link href={`/people/${lineage.root.slug}`} className="link">
-                <span translate="no">{lineage.root.displayName}</span>
+              <Link href={`/people/${lineage.root.slug}`} className="link inline-flex min-h-11 items-center">
+                <span lang="und-Latn" translate="no">{lineage.root.displayName}</span>
               </Link>
               {' · '}
               {lineage.people} {lineage.people === 1 ? 'person' : 'people'} on the public record

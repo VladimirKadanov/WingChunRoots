@@ -208,8 +208,27 @@ describe('records', () => {
     // The same values again write nothing; emptied fields are removed.
     const again = await updateArchiveRecord(archivist.principal, { ...edit, jyutping: 'jin2 si6', pinyin: 'Yǎnshì', aliases: ['Demo Korrected Elder'], birthYear: 1820, deathYear: 1890, era: 'active 1850s', reason: 'Nothing.' }, meta);
     expect(again.changed).toBe(false);
-    const cleared = await updateArchiveRecord(archivist.principal, { ...edit, reason: 'A fictional correction.' }, meta);
+    // A caller that leaves the newer fields out (the edit as it was before ADR 0093) keeps them.
+    const kept = await updateArchiveRecord(archivist.principal, { ...edit, primaryName: 'Demo Corrected Elder Two', reason: 'A fictional correction.' }, meta);
+    expect(kept.record).toMatchObject({ jyutping: 'jin2 si6', pinyin: 'Yǎnshì', aliases: ['Demo Korrected Elder'], birthYear: 1820, deathYear: 1890, era: 'active 1850s' });
+    const cleared = await updateArchiveRecord(
+      archivist.principal,
+      { ...edit, primaryName: 'Demo Corrected Elder Two', jyutping: null, pinyin: '', aliases: [], birthYear: null, deathYear: '', era: null, reason: 'A fictional correction.' },
+      meta,
+    );
     expect(cleared.record).toMatchObject({ jyutping: null, pinyin: null, aliases: [], birthYear: null, deathYear: null, era: null });
+  });
+
+  it('a record that a merge left with more other spellings than the form allows is still edited; the list only can’t grow', async () => {
+    const r = await record('Demo Manynames Elder');
+    const many = Array.from({ length: 8 }, (_, i) => `Demo Manynames Variant ${'abcdefgh'[i]}`);
+    await getDb().insert(personName).values(many.map((value, i) => ({ personId: r.id, kind: 'alias' as const, value, script: 'Latn', lang: 'und-Latn', sortOrder: 10 + i })));
+    const edit = { personId: r.id, primaryName: 'Demo Manynames Elder', lifeStatus: 'deceased' as const, evidenceIds: [], reason: 'A fictional correction.' };
+    const saved = await updateArchiveRecord(archivist.principal, { ...edit, aliases: many, birthYear: 1830 }, meta);
+    expect(saved.record).toMatchObject({ birthYear: 1830, aliases: many });
+    expect(await fields(updateArchiveRecord(archivist.principal, { ...edit, aliases: [...many, 'Demo Manynames Variant i'] }, meta))).toEqual({ aliases: expect.stringContaining('at most') });
+    const fewer = await updateArchiveRecord(archivist.principal, { ...edit, aliases: many.slice(0, 7) }, meta);
+    expect(fewer.record.aliases).toHaveLength(7);
   });
 
   it('a record whose status is not known becomes deceased on the reason alone when its years show the death, and with a file otherwise', async () => {
@@ -358,7 +377,11 @@ describe('links', () => {
     expect(again.created).toEqual([]);
     // A refused link creates nothing.
     const before = (await getDb().select({ id: person.id }).from(person)).length;
-    expect(await fields(addArchiveLink(archivist.principal, { ...base, studentSlug: 'Demo Oneshot Never', fromYear: 1200, createMissing: true, idempotencyKey: key() }, meta))).toHaveProperty('fromYear');
+    expect(await fields(addArchiveLink(archivist.principal, { ...base, studentSlug: 'Demo Oneshot Never', fromYear: 1200, createMissing: true, idempotencyKey: key() }, meta))).toEqual({ fromYear: expect.any(String) });
+    // What reads as an address is a mistyped address, never a new name.
+    for (const typed of ['demo-oneshot-typo', 'https://example.test/people/demo-oneshot-typo']) {
+      expect(await fields(addArchiveLink(archivist.principal, { ...base, studentSlug: typed, createMissing: true, idempotencyKey: key() }, meta))).toEqual({ studentSlug: expect.stringContaining('record address') });
+    }
     expect((await getDb().select({ id: person.id }).from(person)).length).toBe(before);
   });
 

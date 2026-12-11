@@ -30,7 +30,7 @@ import {
 import { PersonLayout } from '@/components/lineage/person-layout';
 import { LatinName, LineageName } from '@/components/lineage/person-name';
 import { notOnRecordMetadata, PersonNotFound } from '@/components/lineage/person-not-found';
-import { groupRelations, RelationList, type RelationRow, Sep, sharedLineage, studentRows } from '@/components/lineage/relation-list';
+import { bySeniority, groupRelations, RelationList, type RelationRow, Sep, sharedLineage, studentRows } from '@/components/lineage/relation-list';
 import { routeMarks, RoutesOfDescent } from '@/components/lineage/routes-of-descent';
 import { EmptyState, ProfileError, Section, SectionError } from '@/components/lineage/states';
 import { asStudentEdges, kindsOf, sameNameNotes, startYear, studentTotalsText } from '@/components/lineage/status';
@@ -115,7 +115,7 @@ function Students({ data, name, href, past }: { data: StudentsPageDto; name: str
     // Walkthrough 2026-12-11 (ADR 0093): the students of someone who has died are one list; "active"
     // and "former" would only tell apart the links with a known end year.
     ...(past
-      ? [{ key: 'all', title: 'Students', rows: studentRows([...data.active, ...data.historical]), total: total }]
+      ? [{ key: 'all', title: 'Students', rows: studentRows(bySeniority([...data.active, ...data.historical])), total: total }]
       : [
           { key: 'active', title: 'Active', rows: studentRows(data.active), total: data.activeTotal },
           { key: 'historical', title: 'Former (training ended)', rows: studentRows(data.historical), total: data.historicalTotal },

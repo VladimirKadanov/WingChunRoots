@@ -89,6 +89,7 @@ const NO_RECORD = 'No record has this name or address. Check the spelling, or cr
 const NO_RECORD_LINK = 'No record has this name or address. Check the spelling; for a new name, tick “Create the record when a name is not in the archive yet” below.';
 const NOT_DECEASED_PUBLISH = 'Only the record of a person who has died is shown on the public pages before a link. A record whose life status is not known is treated as living and stays hidden.';
 export const DUPLICATE_NAME = 'A record with this name exists already, at the address {address}. Open it from People & records, or tick “This is another person with the same name” to create a second record.';
+const NO_RECORD_ADDRESS = 'This reads as a record address, and no record has it. Check the address, or write the name as it should appear on the record.';
 const NEW_NAME_NOT_LATIN = 'A new record is created from a name in Latin letters. Write the name in Latin letters here, or create the record first.';
 /** The cycle refusal in the editor's words (relationships.ts words it for a member, as "you"). */
 export const ARCHIVE_CYCLE_MESSAGE =
@@ -133,19 +134,20 @@ const year = z
 
 /** Walkthrough 2026-12-11 (ADR 0093): other Latin spellings of a record's name ("Also known as"). */
 export const ARCHIVE_ALIASES_MAX = 6;
-export const aliasesField = z
-  .array(z.string().max(NAME_MAX_LENGTH * 2))
-  .max(ARCHIVE_ALIASES_MAX * 4)
-  .default([])
-  .transform((list) => [...new Set(list.map((s) => cleanName(s)).filter((s) => s.length > 0))]);
+const cleanAliases = (list: string[]) => [...new Set(list.map((s) => cleanName(s)).filter((s) => s.length > 0))];
+const aliasList = z.array(z.string().max(NAME_MAX_LENGTH * 2)).max(60);
+export const aliasesField = aliasList.default([]).transform(cleanAliases);
+/** For an edit: a list that is left out stays undefined ("leave the spellings as they are"). */
+export const keptAliasesField = aliasList.transform(cleanAliases).optional();
 export const recordYearField = year;
 
 /** The fields a record's create and edit forms share (ADR 0093): other spellings and the years. */
 export function checkRecordExtras(
   input: { primaryName: string | null; aliases: string[]; birthYear: number | null; deathYear: number | null; lifeStatus: string },
   issue: (path: string, message: string) => void,
+  aliasesMax = ARCHIVE_ALIASES_MAX,
 ) {
-  if (input.aliases.length > ARCHIVE_ALIASES_MAX) issue('aliases', `Write at most ${ARCHIVE_ALIASES_MAX} other spellings.`);
+  if (input.aliases.length > aliasesMax) issue('aliases', `Write at most ${ARCHIVE_ALIASES_MAX} other spellings.`);
   else if (input.aliases.some((a) => a.length > NAME_MAX_LENGTH || !isLatinName(a))) issue('aliases', 'Write the other spellings in Latin letters, one on each line.');
   else if (input.primaryName && input.aliases.some((a) => a.toLowerCase() === input.primaryName!.toLowerCase())) issue('aliases', 'One of the other spellings is the same as the name above.');
   const thisYear = new Date().getUTCFullYear();
@@ -1001,7 +1003,9 @@ export async function addArchiveLink(principal: Principal | null, raw: AddLinkIn
       ] as const) {
         if (ref.record || ref.error !== NO_RECORD || !input.createMissing) continue;
         const name = cleanName(typed);
-        if (name.length > NAME_MAX_LENGTH || !isLatinName(name) || /\/people\//.test(name)) fields[`${role}Slug`] = NEW_NAME_NOT_LATIN;
+        // What reads as an address (demo-some-name, a pasted link) is a mistyped address, never a new name.
+        if (/\/people\//.test(name) || /^[a-z0-9]+(-[a-z0-9]+)+$/.test(name)) fields[`${role}Slug`] = NO_RECORD_ADDRESS;
+        else if (name.length > NAME_MAX_LENGTH || !isLatinName(name)) fields[`${role}Slug`] = NEW_NAME_NOT_LATIN;
         else fresh[role] = name;
       }
       if (fresh.teacher && fresh.student && fresh.teacher.toLowerCase() === fresh.student.toLowerCase()) fields.studentSlug = 'A person can’t be their own teacher.';
@@ -1011,10 +1015,13 @@ export async function addArchiveLink(principal: Principal | null, raw: AddLinkIn
         if (fresh.student) student = { ...(await insertRecord(tx, p, { ...blank, primaryName: fresh.student }, meta, 'link')), stewardship: 'platform' };
       }
       if (!line) fields.lineageId = 'Choose the lineage.';
-      if (!teacher) fields.teacherSlug ??= teacherRef.error === NO_RECORD && !input.createMissing ? NO_RECORD_LINK : (teacherRef.error ?? NO_RECORD);
-      else if (teacher.stewardship === 'self') fields.teacherSlug = MEMBER_LINK;
-      if (!student) fields.studentSlug ??= studentRef.error === NO_RECORD && !input.createMissing ? NO_RECORD_LINK : (studentRef.error ?? NO_RECORD);
-      else if (student.stewardship === 'self') fields.studentSlug = MEMBER_LINK;
+      // A name that would have become a record here (another field stopped the save) is not an error.
+      if (!teacher) {
+        if (!fresh.teacher) fields.teacherSlug ??= teacherRef.error === NO_RECORD && !input.createMissing ? NO_RECORD_LINK : (teacherRef.error ?? NO_RECORD);
+      } else if (teacher.stewardship === 'self') fields.teacherSlug = MEMBER_LINK;
+      if (!student) {
+        if (!fresh.student) fields.studentSlug ??= studentRef.error === NO_RECORD && !input.createMissing ? NO_RECORD_LINK : (studentRef.error ?? NO_RECORD);
+      } else if (student.stewardship === 'self') fields.studentSlug = MEMBER_LINK;
       if (Object.keys(fields).length > 0 || !teacher || !student || !line) throw new ServiceError('BAD_REQUEST', CHECK, fields);
       if (teacher.id === student.id) throw new ServiceError('BAD_REQUEST', CHECK, { studentSlug: 'A person can’t be their own teacher.' });
       const [duplicate] = await tx

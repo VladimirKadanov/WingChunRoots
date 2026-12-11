@@ -32,8 +32,8 @@ export default function ArchivePickPanel({ id, inputId, words, onChosen, onClose
 
   useEffect(() => {
     const q = query.trim();
-    if (q.length < 2) return;
     const ticket = ++request.current;
+    if (q.length < 2) return;
     const timer = window.setTimeout(async () => {
       setStatus('loading');
       try {
@@ -49,7 +49,9 @@ export default function ArchivePickPanel({ id, inputId, words, onChosen, onClose
         setHits(body.records);
         setStatus(body.records.length > 0 ? 'idle' : 'none');
       } catch {
-        if (ticket === request.current) setStatus('failed');
+        if (ticket !== request.current) return;
+        setHits([]);
+        setStatus('failed');
       }
     }, DELAY_MS);
     return () => window.clearTimeout(timer);
@@ -94,7 +96,7 @@ export default function ArchivePickPanel({ id, inputId, words, onChosen, onClose
             <li key={hit.id} className="border-t border-border-subtle">
               {hit.stewardship === 'self' ? (
                 <span className="grid min-h-11 content-center py-1 text-fg-muted">
-                  <span translate="no">{hit.name.value}</span>
+                  <span lang={hit.name.lang} translate="no">{hit.name.value}</span>
                   <span className="text-sm">{words.member}</span>
                 </span>
               ) : (
