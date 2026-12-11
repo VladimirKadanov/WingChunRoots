@@ -461,4 +461,15 @@ export const BG_ARCHIVE: AdminDict = {
   "A new record was created with the link. Add its details:": "Заедно с връзката е създаден нов запис. Добавете данните му:",
   "New records were created with the link. Add their details:": "Заедно с връзката са създадени нови записи. Добавете данните им:",
   "No record has this name or address. Check the spelling; for a new name, tick “Create the record when a name is not in the archive yet” below.": "Няма запис с това име или адрес. Проверете изписването; за ново име отбележете „Създай записа, когато името още го няма в архива“ по-долу.",
+  // The record page's "Add a photo" (ADR 0092), rendered on the server.
+  "Choose a photo.": "Изберете снимка.",
+  "This file is larger than {mb} MB. Choose a smaller copy.": "Файлът е по-голям от {mb} MB. Изберете по-малко копие.",
+  "Add a photo": "Добавете снимка",
+  "Photo": "Снимка",
+  "JPEG, PNG or WebP, up to {mb} MB. Its metadata and location are removed.": "JPEG, PNG или WebP, до {mb} MB. Метаданните и местоположението се премахват.",
+  "Caption": "Надпис",
+  "Uploading…": "Качване…",
+  "Add the photo": "Добави снимката",
+  "That did not work. Try again.": "Не се получи. Опитайте отново.",
+  "The connection failed. Try again.": "Връзката прекъсна. Опитайте отново.",
 };

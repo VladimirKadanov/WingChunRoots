@@ -89,18 +89,7 @@ export const BG_ARCHIVE_CLIENT: AdminDict = {
   Decline: 'Откажи',
   // Owner feedback 2026-12-11 (ADR 0092): historical records shown, with photos and videos.
   "Show this record on the public pages now": "Покажи записа на публичните страници веднага",
-  "Up to 20,000 characters.": "До 20 000 знака.",
-  "Only for a person who has died. Left unticked, the record stays hidden until you show it from its record page or one of its links is added.": "Само за починал човек. Ако не е отметнато, записът остава скрит, докато не го покажете от страницата му или не се добави някоя от връзките му.",
-  "Choose a photo.": "Изберете снимка.",
-  "This file is larger than {mb} MB. Choose a smaller copy.": "Файлът е по-голям от {mb} MB. Изберете по-малко копие.",
-  "Add a photo": "Добавете снимка",
-  "Photo": "Снимка",
-  "JPEG, PNG or WebP, up to {mb} MB. Its metadata and location are removed.": "JPEG, PNG или WebP, до {mb} MB. Метаданните и местоположението се премахват.",
-  "Caption": "Надпис",
-  "Uploading…": "Качване…",
-  "Add the photo": "Добави снимката",
-  "That did not work. Try again.": "Не се получи. Опитайте отново.",
-  "The connection failed. Try again.": "Връзката прекъсна. Опитайте отново.",
+  "Only for a person who has died. Unticked, it stays hidden until shown from its page or linked.": "Само за починал човек. Без отметка остава скрит, докато не го покажете от страницата му или не се свърже.",
 
   // Walkthrough 2026-12-11 (docs/adr/0093-archive-walkthrough.md)
   "Other spellings": "Други изписвания",

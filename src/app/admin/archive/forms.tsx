@@ -227,13 +227,13 @@ export function CreateRecordForm({
       </SelectField>
       {/* Journey review 2026-11-26 (P1-3, ADR 0077): the era the public pages show. */}
       <TextField form={formId} name="era" label={labels.era} optional autoComplete="off" maxLength={60} hint={t('In English, shown on the public pages after the years, for example "active 1850s to 1880s".')} state={state} className="max-w-[34rem]" />
-      <TextAreaField form={formId} name="bio" label={labels.bio} optional maxLength={20000} rows={8} lang="en" hint={t('Up to 20,000 characters.')} state={state} className="max-w-[40rem]" />
+      <TextAreaField form={formId} name="bio" label={labels.bio} optional maxLength={20000} rows={8} lang="en" state={state} className="max-w-[40rem]" />
       {/* Owner feedback 2026-12-11 (ADR 0092): public at once, before its links. */}
       <CheckboxField
         form={formId}
         name="showPublicly"
         label={t('Show this record on the public pages now')}
-        hint={t('Only for a person who has died. Left unticked, the record stays hidden until you show it from its record page or one of its links is added.')}
+        hint={t('Only for a person who has died. Unticked, it stays hidden until shown from its page or linked.')}
         state={state}
         defaultChecked={initial?.values ? initial.values.showPublicly === 'on' : true}
       />

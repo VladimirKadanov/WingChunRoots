@@ -7,14 +7,15 @@
 // without JavaScript the form posts to the Server Action.
 
 import type { AdminT } from '@/components/admin/i18n/translate';
-import { FormMessage, fieldClassName } from '@/components/account/fields';
+import { FormMessage, fieldClassName, TextField } from '@/components/account/fields';
 import { TextAreaField } from '@/components/account/textarea-field';
 import { buttonVariants } from '@/components/ui/button-variants';
-import { type FormState, IDLE, messageId } from '@/lib/form-state';
+import { PHOTO_WRONG_TYPE_MESSAGE, photoTooLargeMessage } from '@/lib/photo-messages';
+import { type FormState, fieldId, IDLE, messageId } from '@/lib/form-state';
 import type { ArchiveMediaView } from '@/server/services/archive-media';
-import { RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM } from '../../../archive/form-ids';
-import { publishRecordAction, removeRecordPhotoAction, saveRecordVideosAction, setRecordProfilePhotoAction } from '../../../archive/record-actions';
-import { RecordPhotoUploader } from './record-photo-uploader';
+import { RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_MAX_MB, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM } from '../../../archive/form-ids';
+import { addRecordPhotoAction, publishRecordAction, removeRecordPhotoAction, saveRecordVideosAction, setRecordProfilePhotoAction } from '../../../archive/record-actions';
+import { RecordPhotoUploadSlot } from './record-photo-upload-slot';
 
 const submit = buttonVariants({ variant: 'secondary', size: 'lg' });
 
@@ -114,7 +115,25 @@ export function PhotosSection({ t, media, results }: { t: AdminT; media: Archive
           })}
         </ul>
       ) : null}
-      {media.photos.length < media.photoMax ? <RecordPhotoUploader personId={media.personId} slug={media.slug} initial={results.add} /> : null}
+      {media.photos.length < media.photoMax ? (
+        <>
+          <PlainPhotoForm t={t} personId={media.personId} slug={media.slug} state={results.add ?? IDLE} />
+          <RecordPhotoUploadSlot
+            formId={RECORD_PHOTO_ADD_FORM}
+            personId={media.personId}
+            slug={media.slug}
+            maxBytes={RECORD_PHOTO_MAX_MB * 1024 * 1024}
+            words={{
+              choose: t('Choose a photo.'),
+              tooLarge: t('This file is larger than {mb} MB. Choose a smaller copy.', { mb: RECORD_PHOTO_MAX_MB }),
+              busy: t('Uploading…'),
+              failed: t('That did not work. Try again.'),
+              offline: t('The connection failed. Try again.'),
+              messages: { [PHOTO_WRONG_TYPE_MESSAGE]: t(PHOTO_WRONG_TYPE_MESSAGE), [photoTooLargeMessage(RECORD_PHOTO_MAX_MB)]: t(photoTooLargeMessage(RECORD_PHOTO_MAX_MB)) },
+            }}
+          />
+        </>
+      ) : null}
     </section>
   );
 }
@@ -208,5 +227,41 @@ export function VideosSection({ t, media, state }: { t: AdminT; media: ArchiveMe
         </div>
       </form>
     </section>
+  );
+}
+
+/**
+ * "Add a photo" as the server renders it: it posts to the Server Action, so it works before (and
+ * without) JavaScript. Once the page has its script, RecordPhotoUploadSlot loads the uploader, which
+ * takes over its submit and sends larger files through /api/rpc, outside the page's initial JavaScript.
+ */
+function PlainPhotoForm({ t, personId, slug, state }: { t: AdminT; personId: string; slug: string; state: FormState }) {
+  const form = RECORD_PHOTO_ADD_FORM;
+  const fileError = state.status === 'error' ? state.fields?.file : undefined;
+  return (
+    <form id={form} action={addRecordPhotoAction.bind(null, IDLE)} encType="multipart/form-data" noValidate className="grid gap-4 rounded-sm border border-border-subtle p-4" data-testid="record-photo-form">
+      <h3 className="font-display text-xl">{t('Add a photo')}</h3>
+      <FormMessage form={form} state={state} single />
+      <input type="hidden" name="personId" value={personId} />
+      <input type="hidden" name="slug" value={slug} />
+      <div className="grid gap-1.5">
+        <label htmlFor={fieldId(form, 'file')} className="text-sm font-semibold">
+          {t('Photo')}
+        </label>
+        <input id={fieldId(form, 'file')} name="file" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby={`${fieldId(form, 'file')}-hint`} aria-invalid={fileError ? true : undefined} className="min-h-11 text-ui" />
+        <p id={`${fieldId(form, 'file')}-hint`} className="text-sm text-fg-muted">
+          {t('JPEG, PNG or WebP, up to {mb} MB. Its metadata and location are removed.', { mb: RECORD_PHOTO_MAX_MB })}
+        </p>
+        <p className="text-sm text-danger" role="alert" data-upload-status hidden={!fileError}>
+          {fileError}
+        </p>
+      </div>
+      <TextField form={form} name="caption" label={t('Caption')} optional autoComplete="off" maxLength={200} defaultValue={state.values?.caption} state={IDLE} className="max-w-[34rem]" />
+      <div>
+        <button type="submit" className={buttonVariants({ variant: 'secondary', size: 'lg' })} data-testid="record-photo-add">
+          {t('Add the photo')}
+        </button>
+      </div>
+    </form>
   );
 }

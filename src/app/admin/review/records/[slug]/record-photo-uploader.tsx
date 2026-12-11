@@ -1,78 +1,79 @@
 'use client';
 
-// "Add a photo" of a record kept by the archive (owner feedback 2026-12-11, ADR 0092). With
-// JavaScript the photo goes straight to archiveEditor.addPhoto through /api/rpc (as a member's
-// gallery upload: a photo of up to 5 MB is larger than a Server Action's body), then the page
-// reloads at its outcome. Without it the form posts to the Server Action, which takes smaller files.
+// "Add a photo" of a record kept by the archive, with JavaScript (owner feedback 2026-12-11, ADR 0092).
+// The server renders the plain form (record-extras.tsx), which posts to the Server Action and works
+// without JavaScript, but a Server Action takes a body of about 1 MB. Once the page has its script,
+// this module (loaded with React.lazy, outside the page's initial JavaScript) takes over the form's
+// submit and sends the photo, up to 5 MB, straight to archiveEditor.addPhoto through /api/rpc, as a
+// member's gallery upload does, then reloads the page at its outcome. It renders nothing and imports
+// nothing shared, so loading it later does not move shared code between the panel's chunks.
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect } from 'react';
 
-import { FormMessage, TextField } from '@/components/account/fields';
-import { useAdminT } from '@/components/admin/i18n/client';
-import { MAX_BYTES, MAX_MB, messageOf, uploadRpc } from '@/components/gallery/rpc';
-import { buttonVariants } from '@/components/ui/button-variants';
-import { type FormState, fieldId, IDLE } from '@/lib/form-state';
-import { RECORD_PHOTO_ADD_FORM } from '../../../archive/form-ids';
-import { addRecordPhotoAction } from '../../../archive/record-actions';
+export interface UploaderWords {
+  choose: string;
+  tooLarge: string;
+  busy: string;
+  failed: string;
+  offline: string;
+  /** The panel's words for the refusals the server may answer with (English → shown text). */
+  messages: Record<string, string>;
+}
 
-export function RecordPhotoUploader({ personId, slug, initial }: { personId: string; slug: string; initial: FormState | null }) {
-  const t = useAdminT();
+export default function RecordPhotoUploader({ formId, personId, slug, maxBytes, words }: { formId: string; personId: string; slug: string; maxBytes: number; words: UploaderWords }) {
   const router = useRouter();
-  const [state, setState] = useState<FormState>(initial ?? IDLE);
-  const [busy, setBusy] = useState(false);
-  const form = RECORD_PHOTO_ADD_FORM;
-
-  async function send(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    const data = new FormData(event.currentTarget);
-    const file = data.get('file');
-    const caption = String(data.get('caption') ?? '').trim();
-    const refuse = (message: string) => setState({ status: 'error', message, fields: { file: message }, values: { caption } });
-    if (!(file instanceof File) || file.size === 0) return refuse(t('Choose a photo.'));
-    if (file.size > MAX_BYTES) return refuse(t('This file is larger than {mb} MB. Choose a smaller copy.', { mb: MAX_MB }));
-    setBusy(true);
-    const problem = await uploadRpc('/api/rpc/archiveEditor/addPhoto', { personId, caption: caption || null }, file).then(
-      async (response) => (response.ok ? null : await messageOf(response, 'That did not work. Try again.')),
-      () => 'The connection failed. Try again.',
-    );
-    setBusy(false);
-    if (problem) return refuse(t(problem));
-    router.push(`/admin/review/records/${slug}?done=photo-added&n=${Date.now().toString(36)}#outcome`);
-    router.refresh();
-  }
-
-  return (
-    <form id={form} action={addRecordPhotoAction.bind(null, IDLE)} onSubmit={send} encType="multipart/form-data" noValidate aria-busy={busy || undefined} className="grid gap-4 rounded-sm border border-border-subtle p-4" data-testid="record-photo-form">
-      <h3 className="font-display text-xl">{t('Add a photo')}</h3>
-      <FormMessage form={form} state={state} single />
-      <input type="hidden" name="personId" value={personId} />
-      <input type="hidden" name="slug" value={slug} />
-      <div className="grid gap-1.5">
-        <label htmlFor={fieldId(form, 'file')} className="text-sm font-semibold">
-          {t('Photo')}
-        </label>
-        <input
-          id={fieldId(form, 'file')}
-          name="file"
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          aria-describedby={`${fieldId(form, 'file')}-hint`}
-          aria-invalid={state.status === 'error' && state.fields?.file ? true : undefined}
-          className="min-h-11 text-ui"
-        />
-        <p id={`${fieldId(form, 'file')}-hint`} className="text-sm text-fg-muted">
-          {t('JPEG, PNG or WebP, up to {mb} MB. Its metadata and location are removed.', { mb: MAX_MB })}
-        </p>
-        {state.status === 'error' && state.fields?.file ? <p className="text-sm text-danger">{state.fields.file}</p> : null}
-      </div>
-      <TextField form={form} name="caption" label={t('Caption')} optional autoComplete="off" maxLength={200} defaultValue={state.values?.caption} state={IDLE} className="max-w-[34rem]" />
-      <div>
-        <button type="submit" aria-disabled={busy || undefined} className={buttonVariants({ variant: 'secondary', size: 'lg' })} data-testid="record-photo-add">
-          {busy ? t('Uploading…') : t('Add the photo')}
-        </button>
-      </div>
-    </form>
-  );
+  useEffect(() => {
+    const form = document.getElementById(formId);
+    if (!(form instanceof HTMLFormElement)) return;
+    const status = form.querySelector<HTMLElement>('[data-upload-status]');
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    let busy = false;
+    const say = (text: string) => {
+      if (!status) return;
+      status.textContent = text;
+      status.hidden = !text;
+    };
+    const onSubmit = async (event: SubmitEvent) => {
+      event.preventDefault();
+      if (busy) return;
+      const data = new FormData(form);
+      const file = data.get('file');
+      if (!(file instanceof File) || file.size === 0) return say(words.choose);
+      if (file.size > maxBytes) return say(words.tooLarge);
+      const caption = String(data.get('caption') ?? '').trim();
+      busy = true;
+      const label = button?.textContent ?? '';
+      if (button) {
+        button.textContent = words.busy;
+        button.setAttribute('aria-disabled', 'true');
+      }
+      say('');
+      const body = new FormData();
+      body.set('data', JSON.stringify({ json: { personId, caption: caption || null, file: {} }, maps: [['file']] }));
+      body.set('0', file);
+      let problem: string | null = null;
+      try {
+        const response = await fetch('/api/rpc/archiveEditor/addPhoto', { method: 'POST', body, credentials: 'same-origin' });
+        if (!response.ok) {
+          const answer = (await response.json().catch(() => null)) as { message?: unknown; json?: { message?: unknown } } | null;
+          const message = answer?.json?.message ?? answer?.message;
+          problem = typeof message === 'string' && message ? (words.messages[message] ?? message) : words.failed;
+        }
+      } catch {
+        problem = words.offline;
+      }
+      busy = false;
+      if (button) {
+        button.textContent = label;
+        button.removeAttribute('aria-disabled');
+      }
+      if (problem) return say(problem);
+      router.push(`/admin/review/records/${slug}?done=photo-added&n=${Date.now().toString(36)}#outcome`);
+      router.refresh();
+    };
+    form.addEventListener('submit', onSubmit);
+    return () => form.removeEventListener('submit', onSubmit);
+  }, [formId, personId, slug, maxBytes, words, router]);
+  return null;
 }

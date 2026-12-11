@@ -34,6 +34,7 @@ import { createHash } from 'node:crypto';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import * as z from 'zod';
 
+import { PHOTO_WRONG_TYPE_MESSAGE, photoTooLargeMessage } from '../../lib/photo-messages';
 import { writeAudit } from '../audit';
 import { hasStaff2FA, requireStaff2FA, requireUser } from '../auth/guards';
 import type { Principal } from '../auth/principal';
@@ -58,8 +59,8 @@ import { notify } from './notify';
 export { photoDto, photoUrl, publicPhotoRefs } from './photo-refs';
 
 export const PHOTO_MAX_MB = PHOTO_MAX_BYTES / (1024 * 1024);
-export const PHOTO_TOO_LARGE_MESSAGE = `This photo is larger than ${PHOTO_MAX_MB} MB. Choose a smaller copy.`;
-export const PHOTO_WRONG_TYPE_MESSAGE = 'The contents of this file are not a JPEG, PNG or WebP image, whatever its name.';
+export const PHOTO_TOO_LARGE_MESSAGE = photoTooLargeMessage(PHOTO_MAX_MB);
+export { PHOTO_WRONG_TYPE_MESSAGE };
 export const NO_OWN_PERSON_MESSAGE = 'You have no profile yet. Finish setting up your profile first.';
 const NOT_FOUND_MESSAGE = 'No such person.';
 
