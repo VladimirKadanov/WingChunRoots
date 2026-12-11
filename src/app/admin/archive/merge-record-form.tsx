@@ -19,11 +19,14 @@ export function MergeRecordForm({
   t,
   from,
   choices,
+  moving,
   initial,
 }: {
   t: AdminT;
   from: string;
   choices: { slug: string; label: string }[];
+  /** Walkthrough 2026-12-11 (ADR 0093): what the merge moves, said before it happens. */
+  moving: { teachers: number; students: number };
   initial: FormState | null;
 }) {
   const state = initial ?? IDLE;
@@ -42,6 +45,12 @@ export function MergeRecordForm({
         ) : null}
       </div>
       <input type="hidden" name="fromSlug" value={from} />
+      <p className="text-sm" data-testid="merge-preview">
+        {t('What moves to the kept record: {teachers} and {students} of this record, its other names and its evidence. A link both records have is kept once. The merge is not undone here.', {
+          teachers: t.n(moving.teachers, '{n} link to a teacher', '{n} links to teachers'),
+          students: t.n(moving.students, '{n} link to a student', '{n} links to students'),
+        })}
+      </p>
       <Field form={form} name="intoSlug" label={t('Record to keep')} hint={t('This record’s links, names and evidence move there, and its address opens the kept record.')} error={error('intoSlug') ?? error('fromSlug')}>
         {(props) => (
           <select {...props} name="intoSlug" defaultValue={value('intoSlug', choices[0]?.slug ?? '')} className={cx(fieldClass, 'max-w-[24rem]')}>

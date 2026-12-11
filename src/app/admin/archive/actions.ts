@@ -108,9 +108,12 @@ export async function updateLineageAction(_previous: FormState, form: FormData):
 
 /** "Create the record" (archiveEditor.createRecord). Success names the new record on the editor's page. */
 export async function createRecordAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const values = keepValues(form, ['primaryName', 'originalName', 'originalLang', 'jyutping', 'pinyin', 'aliases', 'birthYear', 'deathYear', 'lifeStatus', 'era', 'bio', 'reason', 'back'], ['showPublicly']);
+  const values = keepValues(form, ['primaryName', 'originalName', 'originalLang', 'jyutping', 'pinyin', 'aliases', 'birthYear', 'deathYear', 'lifeStatus', 'era', 'bio', 'reason', 'back', 'backTeacher', 'backStudent'], ['showPublicly', 'allowDuplicate']);
   // The lineage page the form was opened from, to go back to with the new record chosen.
   const back = textValue(form, 'back', 200);
+  // The teacher or the student chosen there already (walkthrough 2026-12-11): kept for the way back.
+  const backTeacher = textValue(form, 'backTeacher', 200);
+  const backStudent = textValue(form, 'backStudent', 200);
   let slug: string;
   let shown = false;
   try {
@@ -129,6 +132,7 @@ export async function createRecordAction(_previous: FormState, form: FormData): 
       reason: textValue(form, 'reason', 4000) || null,
       evidenceIds: files(form),
       showPublicly: ticked(form, 'showPublicly'),
+      allowDuplicate: ticked(form, 'allowDuplicate'),
     });
     slug = result.slug;
     shown = result.shown;
@@ -136,14 +140,15 @@ export async function createRecordAction(_previous: FormState, form: FormData): 
     unstable_rethrow(error);
     sendAway(error, PEOPLE);
     const state = translateFormState(await getAdminT(), formStateFromFailure(error, values));
-    return formResult({ form: RECORD_CREATE_FORM, page: `${PEOPLE}?new=record`, anchor: outcomeTarget(RECORD_CREATE_FORM, state, false) }, state);
+    const kept = SLUG.test(back) ? `&back=${back}${SLUG.test(backTeacher) ? `&teacher=${backTeacher}` : ''}${SLUG.test(backStudent) ? `&student=${backStudent}` : ''}` : '';
+    return formResult({ form: RECORD_CREATE_FORM, page: `${PEOPLE}?new=record${kept}`, anchor: outcomeTarget(RECORD_CREATE_FORM, state, false) }, state);
   }
-  redirect(doneAt(PEOPLE, 'record', `&record=${slug}${shown ? '&shown=1' : ''}${SLUG.test(back) ? `&back=${back}` : ''}`));
+  redirect(doneAt(PEOPLE, 'record', `&record=${slug}${shown ? '&shown=1' : ''}${SLUG.test(back) ? `&back=${back}${SLUG.test(backTeacher) ? `&teacher=${backTeacher}` : ''}${SLUG.test(backStudent) ? `&student=${backStudent}` : ''}` : ''}`));
 }
 
 /** "Add the link" (archiveEditor.addLink). */
 export async function addLinkAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const values = keepValues(form, ['lineageId', 'slug', 'teacherSlug', 'studentSlug', 'fromYear', 'toYear', 'source', 'certainty', 'publicSource', 'person']);
+  const values = keepValues(form, ['lineageId', 'slug', 'teacherSlug', 'studentSlug', 'fromYear', 'toYear', 'source', 'certainty', 'publicSource', 'person'], ['createMissing']);
   const base = lineagePage(textValue(form, 'slug', 200));
   // The person open in the outline's panel: the page comes back with them selected.
   const person = textValue(form, 'person', 200);
@@ -161,6 +166,7 @@ export async function addLinkAction(_previous: FormState, form: FormData): Promi
       certainty: (textValue(form, 'certainty', 20) || 'documented') as 'documented',
       publicSource: textValue(form, 'publicSource', 600) || null,
       evidenceIds: files(form),
+      createMissing: ticked(form, 'createMissing'),
       idempotencyKey: key(form),
     });
     shown = result.shown;

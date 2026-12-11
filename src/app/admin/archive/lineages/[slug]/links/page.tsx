@@ -378,13 +378,27 @@ export default async function ArchiveLinksPage({ params, searchParams }: { param
                   fromLinks
                 />
               </div>
-            ) : selected.status !== 'revoked' ? (
+            ) : selected.status === 'revoked' ? (
+              // Walkthrough 2026-12-11 (ADR 0093): what the ending recorded, and the way to bring the link back.
+              <div className="grid gap-2 border-t border-border-subtle pt-4 text-ui" data-testid="link-ending">
+                {list.ending ? (
+                  <p>
+                    {t('Ended on {date} by {role}.', { date: list.ending.at.slice(0, 10), role: list.ending.role === 'admin' ? t('an administrator') : t('an archivist') })}
+                    {list.ending.reason ? <span className="block whitespace-pre-line text-fg-muted [overflow-wrap:anywhere]">{t('Reason: {reason}', { reason: list.ending.reason })}</span> : null}
+                  </p>
+                ) : null}
+                <p className="text-sm text-fg-muted">{t('An ended link keeps its history and is not edited. Ended by mistake? Add the link again; the form opens with both names.')}</p>
+                <Link href={`/admin/archive/lineages/${list.lineage.slug}?teacher=${selected.teacher.slug}&student=${selected.student.slug}#add-link`} className="link inline-flex min-h-11 items-center">
+                  {t('Add this link again')}
+                </Link>
+              </div>
+            ) : (
               <p className="border-t border-border-subtle pt-4 text-sm text-fg-muted">
                 {t(
                   "This link was approved by the teacher or involves a member's own record. It is not edited or ended here: the member changes it through their review flow, or dispute it through arbitration from the record's page.",
                 )}
               </p>
-            ) : null}
+            )}
           </aside>
         ) : null}
       </div>

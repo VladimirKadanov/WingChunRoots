@@ -91,6 +91,11 @@ export default async function ArchivePeoplePage({ searchParams }: { searchParams
   };
   const pageNo = Math.min(10_000, Math.max(1, Number.parseInt(one(query.page), 10) || 1));
   const back = SLUG.test(one(query.back)) ? one(query.back) : '';
+  // Walkthrough 2026-12-11 (ADR 0093): the teacher or the student chosen on the lineage page the
+  // editor came from; the way back fills the other one with the new record.
+  const backTeacher = back && SLUG.test(one(query.teacher)) ? one(query.teacher) : '';
+  const backStudent = back && SLUG.test(one(query.student)) ? one(query.student) : '';
+  const backRoles = `${backTeacher ? `&teacher=${backTeacher}` : ''}${backStudent ? `&student=${backStudent}` : ''}`;
   const guard = await guardRoute('/admin/archive/people', peopleHref(filters, pageNo));
   if (guard.redirectTo) return <PageRedirect to={guard.redirectTo} />;
   const t = await getAdminT();
@@ -120,7 +125,7 @@ export default async function ArchivePeoplePage({ searchParams }: { searchParams
   ]);
   if (!list || !similar) return <LoadError words={loadErrorWords(t)} {...archiveLoadError(t)} retryHref="/admin/archive/people" />;
   const filtered = Boolean(filters.q || filters.show !== 'everyone' || filters.lineage);
-  const newHref = `${peopleHref(filters)}${peopleHref(filters).includes('?') ? '&' : '?'}new=record${back ? `&back=${back}` : ''}#new-record`;
+  const newHref = `${peopleHref(filters)}${peopleHref(filters).includes('?') ? '&' : '?'}new=record${back ? `&back=${back}${backRoles}` : ''}#new-record`;
   const chip = (show: Show) => peopleHref({ ...filters, show }, 1, '#people');
   // The outcome sentence around the new record's address (kept whole, so each language orders it its own way).
   const [mergedBefore = '', mergedAfter = ''] = t('Merged. The old address now opens the kept record, {address}.').split('{address}');
@@ -178,7 +183,17 @@ export default async function ArchivePeoplePage({ searchParams }: { searchParams
             {back ? (
               <>
                 {' · '}
-                <Link href={`/admin/archive/lineages/${back}?q=${encodeURIComponent(created)}#add-link`} className="link">
+                <Link
+                  href={
+                    backTeacher && !backStudent
+                      ? `/admin/archive/lineages/${back}?teacher=${backTeacher}&student=${created}#add-link`
+                      : backStudent && !backTeacher
+                        ? `/admin/archive/lineages/${back}?student=${backStudent}&teacher=${created}#add-link`
+                        : `/admin/archive/lineages/${back}?q=${encodeURIComponent(created)}#add-link`
+                  }
+                  className="link"
+                  data-testid="back-to-lineage"
+                >
                   {t('Back to the lineage')}
                 </Link>
               </>
@@ -281,6 +296,7 @@ export default async function ArchivePeoplePage({ searchParams }: { searchParams
                             <span aria-hidden="true">?</span> {t('Possible duplicate')}
                           </Link>
                         ) : null}
+                        {record.dates ? <span className="block text-sm text-fg-muted">{record.dates}</span> : null}
                         <code className="block text-sm text-fg-muted" translate="no">
                           {record.slug}
                         </code>
@@ -288,7 +304,7 @@ export default async function ArchivePeoplePage({ searchParams }: { searchParams
                           <details className="mt-1" open={mergeFrom === record.slug || undefined} data-testid="record-merge">
                             <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold">{t('Merge into…')}</summary>
                             <div className="mt-2 max-w-[28rem]">
-                              <MergeRecordForm t={t} from={record.slug} choices={mergeChoices(record.slug)} initial={mergeFrom === record.slug ? mergeResult : null} />
+                              <MergeRecordForm t={t} from={record.slug} choices={mergeChoices(record.slug)} moving={{ teachers, students }} initial={mergeFrom === record.slug ? mergeResult : null} />
                             </div>
                           </details>
                         ) : null}
@@ -361,6 +377,8 @@ export default async function ArchivePeoplePage({ searchParams }: { searchParams
             <form method="get" action="/admin/archive/people#new-record" className="flex flex-wrap items-end gap-3" role="search" aria-label={t('Similar records')}>
               <input type="hidden" name="new" value="record" />
               {back ? <input type="hidden" name="back" value={back} /> : null}
+              {backTeacher ? <input type="hidden" name="teacher" value={backTeacher} /> : null}
+              {backStudent ? <input type="hidden" name="student" value={backStudent} /> : null}
               <div className="grid min-w-0 flex-1 basis-[14rem] gap-1.5">
                 <label htmlFor="similar-q" className="text-sm font-semibold">
                   {t('Check the name first')}
@@ -396,7 +414,7 @@ export default async function ArchivePeoplePage({ searchParams }: { searchParams
                 </p>
               )
             ) : null}
-            <CreateRecordForm key={draftName} scripts={archiveEditorOptions().scripts.map((script) => ({ lang: script.lang, label: scriptLabel(t, script.label) }))} back={back || undefined} name={draftName || undefined} initial={recordResult} />
+            <CreateRecordForm key={draftName} scripts={archiveEditorOptions().scripts.map((script) => ({ lang: script.lang, label: scriptLabel(t, script.label) }))} back={back || undefined} backTeacher={backTeacher || undefined} backStudent={backStudent || undefined} name={draftName || undefined} initial={recordResult} />
           </section>
         ) : null}
       </div>

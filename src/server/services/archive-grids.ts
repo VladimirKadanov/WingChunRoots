@@ -167,6 +167,11 @@ export interface ArchiveLinkList {
   rows: ArchiveLinkRow[];
   /** The link asked for with `link`, or null. */
   selected: ArchiveLinkRow | null;
+  /**
+   * Walkthrough 2026-12-11 (ADR 0093): for a selected link that was ended, when, by which role and
+   * with what reason (the audit row of the ending); null otherwise.
+   */
+  ending: { at: string; role: string | null; reason: string | null } | null;
   total: number;
   page: number;
   pages: number;
@@ -193,6 +198,13 @@ export interface ArchiveTree {
   top: ArchiveTreeNode[];
   /** How many people are at the top in all (only when there is no root). */
   topTotal: number;
+  /**
+   * Walkthrough 2026-12-11 (ADR 0093): with a root set, the teachers of the lineage who have no
+   * teacher in it and are not the root: branches not connected to the root yet (the first
+   * TREE_CHILDREN_LIMIT), and how many there are.
+   */
+  unconnected: ArchiveTreeNode[];
+  unconnectedTotal: number;
 }
 
 export interface ArchivePersonLink {
@@ -604,10 +616,21 @@ export async function archiveLinks(principal: Principal | null, raw: ArchiveLink
           editedAt: iso(r.updated_at)!,
         };
       });
+  const chosen = view(selected)[0] ?? null;
+  const ended =
+    chosen?.status === 'revoked'
+      ? (
+          await db.execute<{ at: Date | string; role: string | null; reason: string | null }>(sql`
+            SELECT occurred_at AS at, actor_role AS role, reason FROM audit_log
+             WHERE subject_type = 'teaching_relationship' AND subject_id = ${chosen.id} AND action = 'relationship.revoke'
+             ORDER BY occurred_at DESC LIMIT 1`)
+        ).rows[0]
+      : undefined;
   return {
     lineage: await lineageHead(db, line),
     rows: view(result.rows),
-    selected: view(selected)[0] ?? null,
+    selected: chosen,
+    ending: ended ? { at: iso(ended.at)!, role: ended.role, reason: ended.reason } : null,
     total,
     page: input.page,
     pages: pagesOf(total),
@@ -669,34 +692,33 @@ export async function archiveTree(principal: Principal | null, raw: z.input<type
   const input = parse(archiveTreeInput, raw);
   const db = getDb();
   const line = await lineageBySlug(db, input.slug);
-  let topIds: string[];
-  let topTotal: number;
-  if (line.rootPersonId) {
-    topIds = [line.rootPersonId];
-    topTotal = 1;
-  } else {
-    const tops = await db.execute<{ id: string; total: number }>(sql`
-      SELECT r.teacher_person_id::text AS id, count(*) OVER ()::int AS total
-        FROM teaching_relationship r
-        LEFT JOIN person_name n ON n.person_id = r.teacher_person_id AND n.is_primary
-       WHERE r.lineage_id = ${line.id}::uuid AND r.status IN ('verified', 'in_arbitration')
-         AND NOT EXISTS (SELECT 1 FROM teaching_relationship u WHERE u.lineage_id = r.lineage_id AND u.student_person_id = r.teacher_person_id
-                           AND u.status IN ('verified', 'in_arbitration'))
-       GROUP BY r.teacher_person_id, n.value
-       ORDER BY lower(n.value), r.teacher_person_id
-       LIMIT ${TREE_CHILDREN_LIMIT}`);
-    topIds = tops.rows.map((r) => r.id);
-    topTotal = tops.rows[0]?.total ?? 0;
-  }
+  const tops = await db.execute<{ id: string; total: number }>(sql`
+    SELECT r.teacher_person_id::text AS id, count(*) OVER ()::int AS total
+      FROM teaching_relationship r
+      LEFT JOIN person_name n ON n.person_id = r.teacher_person_id AND n.is_primary
+     WHERE r.lineage_id = ${line.id}::uuid AND r.status IN ('verified', 'in_arbitration')
+       AND r.teacher_person_id IS DISTINCT FROM ${line.rootPersonId}::uuid
+       AND NOT EXISTS (SELECT 1 FROM teaching_relationship u WHERE u.lineage_id = r.lineage_id AND u.student_person_id = r.teacher_person_id
+                         AND u.status IN ('verified', 'in_arbitration'))
+     GROUP BY r.teacher_person_id, n.value
+     ORDER BY lower(n.value), r.teacher_person_id
+     LIMIT ${TREE_CHILDREN_LIMIT}`);
+  const looseIds = tops.rows.map((r) => r.id);
+  const looseTotal = tops.rows[0]?.total ?? 0;
+  // With a root, the outline starts there and the other tops are listed apart, as not connected.
+  const topIds = line.rootPersonId ? [line.rootPersonId] : looseIds;
+  const topTotal = line.rootPersonId ? 1 : looseTotal;
+  const unconnectedIds = line.rootPersonId ? looseIds : [];
   const openSlugs = new Set(input.open);
 
   // Level by level: the open people of this level, then their students.
   const slugOf = new Map<string, string>();
-  const refs = await refsOf(db, topIds);
+  const startIds = [...topIds, ...unconnectedIds];
+  const refs = await refsOf(db, startIds);
   for (const [id, ref] of refs) slugOf.set(id, ref.slug);
   const childRows = new Map<string, ChildRow[]>();
-  const seen = new Set<string>(topIds);
-  let level = topIds.filter((id) => openSlugs.has(slugOf.get(id) ?? ''));
+  const seen = new Set<string>(startIds);
+  let level = startIds.filter((id) => openSlugs.has(slugOf.get(id) ?? ''));
   for (let depth = 0; level.length > 0 && depth < MAX_DEPTH; depth += 1) {
     const rows = await childrenOf(db, line.id, level);
     const fresh = [...new Set(rows.map((r) => r.student_person_id))].filter((id) => !refs.has(id));
@@ -735,6 +757,8 @@ export async function archiveTree(principal: Principal | null, raw: z.input<type
     lineage: await lineageHead(db, line),
     top: topIds.map((id) => build(id, 1, null, new Set())).filter((n): n is ArchiveTreeNode => n !== null),
     topTotal,
+    unconnected: unconnectedIds.map((id) => build(id, 1, null, new Set())).filter((n): n is ArchiveTreeNode => n !== null),
+    unconnectedTotal: line.rootPersonId ? looseTotal : 0,
   };
 }
 

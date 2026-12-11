@@ -7,6 +7,7 @@
 // `null` means "no public person with this id"; it is tagged person:<id> as well, so the entry
 // goes when that person becomes public.
 
+import { eraLine } from '@/lib/era-line';
 import { cacheLife } from 'next/cache';
 
 import { lineageTag, personTag, tagCacheEntry } from '../cache';
@@ -25,7 +26,6 @@ import {
   ancestorsGraph,
   claimStateOf,
   egoGraph,
-  eraLine,
   isPublicPerson,
   lineageRefs,
   namesOf,

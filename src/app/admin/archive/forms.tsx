@@ -15,8 +15,7 @@ import type { AdminT } from '@/components/admin/i18n/translate';
 import { CheckboxField, FormMessage, SelectField, SubmitButton, TextField, useFocusOnError, useFormId } from '@/components/account/fields';
 import { TextAreaField } from '@/components/account/textarea-field';
 import { EvidenceUploader } from '@/components/evidence/uploader';
-import { pickWords } from '@/components/admin/pick-words';
-import { SearchPick } from '@/components/ui/search-pick';
+import { ArchivePick } from '@/components/admin/archive-pick';
 import { fieldId, type FormState, IDLE } from '@/lib/form-state';
 import { discardEvidenceAction } from '../../dashboard/teachers/historical/actions';
 import { addLinkAction, createLineageAction, createRecordAction, endLinkAction, updateLineageAction } from './actions';
@@ -38,6 +37,7 @@ const recordLabels = (t: AdminT) => ({
   reason: t('Reason'),
   evidenceIds: t('Evidence'),
   showPublicly: t('Show this record on the public pages now'),
+  allowDuplicate: t('This is another person with the same name'),
 });
 const linkLabels = (t: AdminT) => ({
   lineageId: t('Lineage'),
@@ -48,6 +48,7 @@ const linkLabels = (t: AdminT) => ({
   source: t('Source'),
   certainty: t('How sure the record is'),
   publicSource: t('Public source line'),
+  createMissing: t('Create the record when a name is not in the archive yet'),
   evidenceIds: t('Evidence'),
 });
 const reasonHint = (t: AdminT) => t('Required. Why, and on what basis; kept in the audit log with your name and role.');
@@ -147,7 +148,22 @@ export function EditLineageForm({
 }
 
 /** A new historical record kept by the platform: private until one of its links is verified. */
-export function CreateRecordForm({ scripts, back, name, initial }: { scripts: { lang: string; label: string }[]; back?: string; name?: string; initial?: FormState | null }) {
+export function CreateRecordForm({
+  scripts,
+  back,
+  backTeacher,
+  backStudent,
+  name,
+  initial,
+}: {
+  scripts: { lang: string; label: string }[];
+  back?: string;
+  /** The teacher or the student already chosen on the lineage page the form was opened from. */
+  backTeacher?: string;
+  backStudent?: string;
+  name?: string;
+  initial?: FormState | null;
+}) {
   const t = useAdminT();
   const labels = recordLabels(t);
   const [state, action, pending] = useActionState(createRecordAction, initial ?? IDLE);
@@ -158,7 +174,13 @@ export function CreateRecordForm({ scripts, back, name, initial }: { scripts: { 
     <form id={formId} action={action} noValidate aria-busy={pending || undefined} className="grid gap-5" data-testid="record-create-form">
       <FormMessage form={formId} state={state} labels={labels} />
       {back ? <input type="hidden" name="back" value={back} /> : null}
+      {backTeacher ? <input type="hidden" name="backTeacher" value={backTeacher} /> : null}
+      {backStudent ? <input type="hidden" name="backStudent" value={backStudent} /> : null}
       <TextField form={formId} name="primaryName" label={labels.primaryName} autoComplete="off" maxLength={120} defaultValue={name} hint={t("The everyday spelling, shown as the person's name.")} state={state} className="max-w-[34rem]" />
+      {/* Walkthrough 2026-12-11 (ADR 0093): offered once the service found a record with this name. */}
+      {state.status === 'error' && (state.fields?.allowDuplicate || state.values?.allowDuplicate === 'on') ? (
+        <CheckboxField form={formId} name="allowDuplicate" label={labels.allowDuplicate} hint={t('Tick only when you are sure: two records of one person have to be merged later.')} state={state} />
+      ) : null}
       <div className="grid gap-3 sm:max-w-[34rem]">
         <TextField form={formId} name="originalName" label={labels.originalName} optional autoComplete="off" maxLength={120} state={state} />
         <SelectField form={formId} name="originalLang" label={labels.originalLang} optional autoComplete="off" state={state} defaultValue="">
@@ -266,11 +288,11 @@ export function AddLinkForm({
       <div className="grid gap-3 sm:max-w-[40rem] sm:grid-cols-2">
         <div className="grid content-start gap-2">
           <TextField form={formId} name="teacherSlug" label={labels.teacherSlug} {...slugField} defaultValue={teacherSlug} hint={t("The teacher's name in any spelling, or the record's address.")} state={state} />
-          <SearchPick inputId={fieldId(formId, 'teacherSlug')} words={pickWords(t, t('Choose the teacher'))} />
+          <ArchivePick inputId={fieldId(formId, 'teacherSlug')} label={t('Choose the teacher')} />
         </div>
         <div className="grid content-start gap-2">
           <TextField form={formId} name="studentSlug" label={labels.studentSlug} {...slugField} defaultValue={studentSlug} hint={t("The student's name in any spelling, or the record's address.")} state={state} />
-          <SearchPick inputId={fieldId(formId, 'studentSlug')} words={pickWords(t, t('Choose the student'))} />
+          <ArchivePick inputId={fieldId(formId, 'studentSlug')} label={t('Choose the student')} />
         </div>
       </div>
       <div className="grid gap-3 sm:max-w-[34rem] sm:grid-cols-2">
@@ -289,6 +311,14 @@ export function AddLinkForm({
         className="max-w-[40rem]"
       />
       <CertaintyFields formId={formId} state={state} t={t} labels={labels} />
+      {/* Walkthrough 2026-12-11 (ADR 0093): a name that has no record yet gets one in the same step. */}
+      <CheckboxField
+        form={formId}
+        name="createMissing"
+        label={labels.createMissing}
+        hint={t('For a name in Latin letters that no record has. The new record is of a person who has died; add the name in its own script, the years and the rest on its record page afterwards.')}
+        state={state}
+      />
       <EvidenceUploader
         label={t('Evidence')}
         hint={t('Optional. JPEG, PNG, WebP or PDF, up to 20 MB each: a scan of the page, a photo of the certificate. Staff only.')}

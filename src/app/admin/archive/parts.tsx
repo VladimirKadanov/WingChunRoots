@@ -21,6 +21,8 @@ export function RecordLine({ t, record, children }: { t: AdminT; record: Archive
       <span className="flex flex-wrap items-baseline gap-x-3">
         <NameText name={record.name} className="font-semibold" />
         {record.original ? <NameText name={record.original} /> : null}
+        {/* Walkthrough 2026-12-11 (ADR 0093): the years tell two people of one name apart. */}
+        {record.dates ? <span className="text-sm text-fg-muted">{record.dates}</span> : null}
         <code className="text-sm text-fg-muted" translate="no">
           {record.slug}
         </code>

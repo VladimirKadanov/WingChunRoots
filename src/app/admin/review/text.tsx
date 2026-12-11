@@ -68,6 +68,10 @@ export function waited(t: AdminT, since: string, now: number): string {
 export function serviceMessage(t: AdminT, message: string): string {
   const script = /^This name is not written in (.+)\.$/.exec(message);
   if (script) return t('This name is not written in {script}.', { script: t(script[1]!) });
+  const most = /^Use at most (\d+) characters\.$/.exec(message);
+  if (most) return t('Use at most {max} characters.', { max: most[1]! });
+  const year = /^Write a year from (\d+) to (\d+), or leave it empty\.$/.exec(message);
+  if (year) return t('Write a year from {from} to {to}, or leave it empty.', { from: year[1]!, to: year[2]! });
   return t(message);
 }
 

@@ -33,6 +33,7 @@
 // (plan §6.4). The reason of a lineage or record change is kept in the audit row, as for the
 // archival edit.
 
+import { eraLine } from '@/lib/era-line';
 import { randomBytes } from 'node:crypto';
 
 import { and, asc, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
@@ -58,7 +59,7 @@ import { cleanName, isJyutping, isLatinName, isPinyin, matchesScript, NAME_MAX_L
 import { ARCHIVE_BIO_MAX_LENGTH } from './profile';
 import { queueRecomputeForPerson } from './lineage-membership';
 import { bothPublic, publishPeople } from './publication';
-import { closesCycle, CYCLE_MESSAGE, idempotencyKey, isKeyConflict, keyReused, markVerified, publicTags, recordEvent, replayOf, rowById, VERIFY_LOCK, writePeriods } from './relationships';
+import { closesCycle, idempotencyKey, isKeyConflict, keyReused, markVerified, publicTags, recordEvent, replayOf, rowById, VERIFY_LOCK, writePeriods } from './relationships';
 
 /** M26 (owner decision): the roles that keep the archive: create, link and edit records. */
 export const ARCHIVE_EDITOR_ROLES: readonly StaffRole[] = ['archivist', 'admin'];
@@ -72,6 +73,7 @@ export const ARCHIVE_REASON_MAX = 2000;
 export const ARCHIVE_EARLIEST_YEAR = 1600;
 /** ADR 0093: the audit reason of a record created without one. */
 export const CREATED_REASON = 'New archive record.';
+const CREATED_WITH_LINK_REASON = 'New archive record, created with its first link.';
 const SEARCH_LIMIT = 20;
 const LINKS_LIMIT = 500;
 
@@ -84,6 +86,11 @@ const MEMBER_LINK = 'This is a member’s own record. Their teachers confirm the
 const NO_LINEAGE = 'No such lineage.';
 const NO_RECORD = 'No record has this name or address. Check the spelling, or create the record first.';
 const NOT_DECEASED_PUBLISH = 'Only the record of a person who has died is shown on the public pages before a link. A record whose life status is not known is treated as living and stays hidden.';
+export const DUPLICATE_NAME = 'A record with this name exists already, at the address {address}. Open it from People & records, or tick “This is another person with the same name” to create a second record.';
+const NEW_NAME_NOT_LATIN = 'A new record is created from a name in Latin letters. Write the name in Latin letters here, or create the record first.';
+/** The cycle refusal in the editor's words (relationships.ts words it for a member, as "you"). */
+export const ARCHIVE_CYCLE_MESSAGE =
+  'This would create a cycle: the teacher is already recorded below the student in this lineage, as their student or their student’s student. A person can’t be their own teacher’s teacher.';
 const SAME_NAME = 'More than one record has this name. Enter the address of the one you mean: People & records shows it under the name.';
 const CHECK = 'Check the highlighted fields.';
 export const COMMON_ROOTS_LINK = 'This link is kept in the common roots already. Every lineage shares it from there; it is not recorded twice.';
@@ -244,6 +251,11 @@ export const createRecordInput = z
      * whatever this says, and the outcome tells the editor so.
      */
     showPublicly: z.boolean().default(false),
+    /**
+     * Walkthrough 2026-12-11 (ADR 0093): a record with this name exists already, and the editor says
+     * this is another person. Without it the create is refused with the existing record's address.
+     */
+    allowDuplicate: z.boolean().default(false),
   })
   .superRefine((input, ctx) => {
     const issue = issues(ctx);
@@ -280,6 +292,12 @@ export const addLinkInput = z
     /** P1-3: a short public source line ("According to …"); optional. The source above stays staff-only. */
     publicSource: text(PUBLIC_SOURCE_MAX),
     evidenceIds: z.array(z.uuid({ error: ARCHIVAL_EVIDENCE_MESSAGE })).max(EVIDENCE_MAX_FILES_PER_CASE).default([]),
+    /**
+     * Walkthrough 2026-12-11 (ADR 0093): a teacher or a student named here who has no record yet gets
+     * one, in the same step: a historical record of a person who has died, with this name in Latin
+     * letters. The editor adds the other details on its record page.
+     */
+    createMissing: z.boolean().default(false),
     idempotencyKey,
   })
   .superRefine((input, ctx) => {
@@ -350,6 +368,8 @@ export interface ArchiveRecordRef {
   stewardship: 'self' | 'platform' | 'unclaimed';
   /** Shown on the public pages now (public and not taken down). */
   shown: boolean;
+  /** ADR 0093: the years and the era of a historical record ("1820–1890 · …"), to tell namesakes apart; null without any. */
+  dates: string | null;
 }
 
 export interface ArchiveLineageSummary {
@@ -447,6 +467,9 @@ export async function refsOf(db: Executor, ids: readonly string[]): Promise<Map<
       stewardship: person.stewardship,
       visibility: person.visibility,
       takenDownAt: person.takenDownAt,
+      eraText: person.eraText,
+      birthYear: person.birthYear,
+      deathYear: person.deathYear,
     })
     .from(person)
     .where(and(inArray(person.id, unique), isNull(person.deletedAt)));
@@ -469,6 +492,7 @@ export async function refsOf(db: Executor, ids: readonly string[]): Promise<Map<
       lifeStatus: p.lifeStatus,
       stewardship: p.stewardship,
       shown: p.visibility === 'public' && p.takenDownAt === null,
+      dates: p.kind === 'historical' ? eraLine(p.birthYear, p.deathYear, p.eraText) : null,
     });
   }
   return out;
@@ -805,17 +829,20 @@ export async function updateArchiveLineage(principal: Principal | null, raw: Upd
 
 // --- Records -----------------------------------------------------------------------------------
 
-/**
- * archiveEditor.createRecord: a historical record kept by the platform, private until one of its
- * links is verified (DEFAULT D03). Names in Latin letters (required), in their own script, Jyutping
- * and pinyin; the search keys are written for every spelling (M07).
- */
-export async function createArchiveRecord(principal: Principal | null, raw: CreateRecordInput, meta: RequestMeta): Promise<{ id: string; slug: string; shown: boolean }> {
-  const p = editor(principal);
-  const parsed = createRecordInput.safeParse(raw);
-  if (!parsed.success) throw fieldErrors(parsed.error);
-  const input = parsed.data;
-  const created = await getDb().transaction(async (tx) => {
+/** Records that carry this name as written (any case), for the duplicate warning: their addresses. */
+async function sameNameSlugs(tx: Executor, name: string): Promise<string[]> {
+  const found = await tx.execute<{ slug: string }>(sql`
+    SELECT DISTINCT p.slug FROM person p
+      JOIN person_name n ON n.person_id = p.id AND n.is_primary
+     WHERE p.deleted_at IS NULL AND lower(n.value) = lower(${name})
+     ORDER BY p.slug LIMIT 3`);
+  return found.rows.map((r) => r.slug);
+}
+
+type RecordFieldsInput = Pick<z.output<typeof createRecordInput>, 'primaryName' | 'originalName' | 'originalLang' | 'jyutping' | 'pinyin' | 'lifeStatus' | 'bio' | 'era' | 'aliases' | 'birthYear' | 'deathYear' | 'reason' | 'evidenceIds' | 'showPublicly'>;
+
+/** Writes a new archive record and its audit row in the caller's transaction (createRecord, and addLink for a new name). */
+async function insertRecord(tx: Transaction, p: Principal, input: RecordFieldsInput, meta: RequestMeta, via: 'record' | 'link'): Promise<{ id: string; slug: string; shown: boolean }> {
     const id = uuidv7();
     const slug = slugFromName(input.primaryName!, randomBytes(4).toString('hex'));
     // DEFAULT D03: involved_only until a link is verified, or (ADR 0092) until staff show it; publication.ts decides.
@@ -840,6 +867,7 @@ export async function createArchiveRecord(principal: Principal | null, raw: Crea
       subjectId: id,
       after: {
         archiveEditor: true,
+        ...(via === 'link' ? { withLink: true } : {}),
         kind: 'historical',
         lifeStatus: input.lifeStatus,
         stewardship: 'platform',
@@ -850,12 +878,30 @@ export async function createArchiveRecord(principal: Principal | null, raw: Crea
         searchKeys: keys,
         evidence_ids: [...new Set(input.evidenceIds)],
       },
-      reason: input.reason ?? CREATED_REASON,
+      reason: input.reason ?? (via === 'link' ? CREATED_WITH_LINK_REASON : CREATED_REASON),
       evidenceIds: input.evidenceIds,
       requestId: meta.requestId,
       ipHmac: meta.ipHmac,
     });
     return { id, slug, shown };
+}
+
+/**
+ * archiveEditor.createRecord: a historical record kept by the platform, private until one of its
+ * links is verified (DEFAULT D03). Names in Latin letters (required), in their own script, Jyutping
+ * and pinyin; the search keys are written for every spelling (M07).
+ */
+export async function createArchiveRecord(principal: Principal | null, raw: CreateRecordInput, meta: RequestMeta): Promise<{ id: string; slug: string; shown: boolean }> {
+  const p = editor(principal);
+  const parsed = createRecordInput.safeParse(raw);
+  if (!parsed.success) throw fieldErrors(parsed.error);
+  const input = parsed.data;
+  const created = await getDb().transaction(async (tx) => {
+    if (!input.allowDuplicate) {
+      const [existing] = await sameNameSlugs(tx, input.primaryName!);
+      if (existing) throw new ServiceError('CONFLICT', CHECK, { allowDuplicate: DUPLICATE_NAME.replace('{address}', existing) });
+    }
+    return insertRecord(tx, p, input, meta, 'record');
   });
   if (created.shown) invalidatePublic([personTag(created.id), EXPLORE_START_TAG], 'procedure');
   return created;
@@ -941,13 +987,31 @@ export async function addArchiveLink(principal: Principal | null, raw: AddLinkIn
         .for('update');
       const teacherRef = await resolveRecord(tx, input.teacherSlug!, true);
       const studentRef = await resolveRecord(tx, input.studentSlug!, true);
-      const teacher = teacherRef.record;
-      const student = studentRef.record;
+      let teacher = teacherRef.record;
+      let student = studentRef.record;
       const fields: Record<string, string> = {};
+      // ADR 0093: a name with no record yet becomes one here, when the editor asked for it. Only a
+      // name nobody has: two records with it, or an address, are never guessed.
+      const fresh = { teacher: null as string | null, student: null as string | null };
+      for (const [role, ref, typed] of [
+        ['teacher', teacherRef, input.teacherSlug!],
+        ['student', studentRef, input.studentSlug!],
+      ] as const) {
+        if (ref.record || ref.error !== NO_RECORD || !input.createMissing) continue;
+        const name = cleanName(typed);
+        if (name.length > NAME_MAX_LENGTH || !isLatinName(name) || /\/people\//.test(name)) fields[`${role}Slug`] = NEW_NAME_NOT_LATIN;
+        else fresh[role] = name;
+      }
+      if (fresh.teacher && fresh.student && fresh.teacher.toLowerCase() === fresh.student.toLowerCase()) fields.studentSlug = 'A person can’t be their own teacher.';
+      if (line && Object.keys(fields).length === 0) {
+        const blank = { originalName: null, originalLang: null, jyutping: null, pinyin: null, lifeStatus: 'deceased' as const, bio: null, era: null, aliases: [], birthYear: null, deathYear: null, reason: null, evidenceIds: [], showPublicly: false };
+        if (fresh.teacher) teacher = { ...(await insertRecord(tx, p, { ...blank, primaryName: fresh.teacher }, meta, 'link')), stewardship: 'platform' };
+        if (fresh.student) student = { ...(await insertRecord(tx, p, { ...blank, primaryName: fresh.student }, meta, 'link')), stewardship: 'platform' };
+      }
       if (!line) fields.lineageId = 'Choose the lineage.';
-      if (!teacher) fields.teacherSlug = teacherRef.error ?? NO_RECORD;
+      if (!teacher) fields.teacherSlug ??= teacherRef.error ?? NO_RECORD;
       else if (teacher.stewardship === 'self') fields.teacherSlug = MEMBER_LINK;
-      if (!student) fields.studentSlug = studentRef.error ?? NO_RECORD;
+      if (!student) fields.studentSlug ??= studentRef.error ?? NO_RECORD;
       else if (student.stewardship === 'self') fields.studentSlug = MEMBER_LINK;
       if (Object.keys(fields).length > 0 || !teacher || !student || !line) throw new ServiceError('BAD_REQUEST', CHECK, fields);
       if (teacher.id === student.id) throw new ServiceError('BAD_REQUEST', CHECK, { studentSlug: 'A person can’t be their own teacher.' });
@@ -976,7 +1040,7 @@ export async function addArchiveLink(principal: Principal | null, raw: AddLinkIn
           ),
         );
       if (shared) throw new ServiceError('CONFLICT', COMMON_ROOTS_LINK, { studentSlug: COMMON_ROOTS_LINK });
-      if (await closesCycle(tx, teacher.id, student.id)) throw new ServiceError('CONFLICT', CYCLE_MESSAGE, { studentSlug: CYCLE_MESSAGE });
+      if (await closesCycle(tx, teacher.id, student.id)) throw new ServiceError('CONFLICT', ARCHIVE_CYCLE_MESSAGE, { studentSlug: ARCHIVE_CYCLE_MESSAGE });
 
       const id = uuidv7();
       await tx.insert(teachingRelationship).values({

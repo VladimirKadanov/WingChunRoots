@@ -4310,6 +4310,18 @@
                         "null"
                       ]
                     },
+                    "deathYear": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "instructor": {
                       "anyOf": [
                         {
@@ -12294,6 +12306,62 @@
                       }
                     ]
                   },
+                  "jyutping": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 240
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "pinyin": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 240
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "aliases": {
+                    "default": [],
+                    "maxItems": 24,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 240
+                    }
+                  },
+                  "era": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "birthYear": {
+                    "type": [
+                      "number",
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "deathYear": {
+                    "type": [
+                      "number",
+                      "string",
+                      "null"
+                    ]
+                  },
                   "lifeStatus": {
                     "type": "string",
                     "enum": [
@@ -12767,6 +12835,29 @@
                       }
                     ]
                   },
+                  "aliases": {
+                    "default": [],
+                    "maxItems": 24,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 240
+                    }
+                  },
+                  "birthYear": {
+                    "type": [
+                      "number",
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "deathYear": {
+                    "type": [
+                      "number",
+                      "string",
+                      "null"
+                    ]
+                  },
                   "reason": {
                     "anyOf": [
                       {
@@ -12789,6 +12880,10 @@
                     }
                   },
                   "showPublicly": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "allowDuplicate": {
                     "default": false,
                     "type": "boolean"
                   }
@@ -12921,6 +13016,10 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     }
+                  },
+                  "createMissing": {
+                    "default": false,
+                    "type": "boolean"
                   },
                   "idempotencyKey": {
                     "type": "string",

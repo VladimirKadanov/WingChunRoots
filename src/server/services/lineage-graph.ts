@@ -985,13 +985,6 @@ export interface ProfileRow {
   death_year: number | null;
 }
 
-/** ADR 0093: "1820–1890", "b. 1820" or "d. 1890" first, then the era as the archive words it. */
-export function eraLine(birthYear: number | null, deathYear: number | null, era: string | null): string | null {
-  const years = birthYear !== null && deathYear !== null ? `${birthYear}–${deathYear}` : birthYear !== null ? `b. ${birthYear}` : deathYear !== null ? `d. ${deathYear}` : null;
-  const parts = [years, era].filter((part): part is string => !!part);
-  return parts.length > 0 ? parts.join(' · ') : null;
-}
-
 export async function publicProfileRow(ex: Executor, personId: string): Promise<ProfileRow | null> {
   const list = await rows<ProfileRow>(
     ex,
