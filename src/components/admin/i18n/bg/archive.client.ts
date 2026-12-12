@@ -2,6 +2,7 @@
 // Keys are the English text exactly as the components pass it to t(); {name} placeholders stay as they are.
 
 import type { AdminDict } from '../translate';
+import { BIO_MARKS_HINT } from '@/lib/bio-hint';
 
 export const BG_ARCHIVE_CLIENT: AdminDict = {
   // The error state (error.tsx; the pages' own state uses the same words)
@@ -20,6 +21,7 @@ export const BG_ARCHIVE_CLIENT: AdminDict = {
   Pinyin: 'Пинин',
   'Life status': "Жив или починал",
   'Biography (English)': 'Биография (на английски)',
+  [BIO_MARKS_HINT]: 'Празен ред: нов абзац. **удебелен**, *курсив*, ## заглавие, - списък, [текст](https://…)',
   Evidence: 'Доказателства',
   Lineage: 'Линия',
   Teacher: 'Учител',

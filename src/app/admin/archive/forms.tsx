@@ -20,6 +20,7 @@ import { fieldId, type FormState, IDLE } from '@/lib/form-state';
 import { discardEvidenceAction } from '../../dashboard/teachers/historical/actions';
 import { addLinkAction, createLineageAction, createRecordAction, endLinkAction, updateLineageAction } from './actions';
 import { LINEAGE_CREATE_FORM, LINEAGE_EDIT_FORM, LINK_ADD_FORM, LINK_END_FORM, RECORD_CREATE_FORM } from './form-ids';
+import { BIO_MARKS_HINT } from '@/lib/bio-hint';
 
 const lineageLabels = (t: AdminT) => ({ name: t('Name of the lineage'), description: t('Description'), rootSlug: t('Root record'), reason: t('Reason') });
 const recordLabels = (t: AdminT) => ({
@@ -227,7 +228,7 @@ export function CreateRecordForm({
       </SelectField>
       {/* Journey review 2026-11-26 (P1-3, ADR 0077): the era the public pages show. */}
       <TextField form={formId} name="era" label={labels.era} optional autoComplete="off" maxLength={60} hint={t('In English, shown after the years: "active 1850s to 1880s".')} state={state} className="max-w-[34rem]" />
-      <TextAreaField form={formId} name="bio" label={labels.bio} optional maxLength={20000} rows={8} lang="en" state={state} className="max-w-[40rem]" />
+      <TextAreaField form={formId} name="bio" label={labels.bio} hint={t(BIO_MARKS_HINT)} optional maxLength={20000} rows={8} lang="en" state={state} className="max-w-[40rem]" />
       {/* Owner feedback 2026-12-11 (ADR 0092): public at once, before its links. */}
       <CheckboxField
         form={formId}

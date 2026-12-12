@@ -25,6 +25,7 @@ import { discardEvidenceAction } from '../../dashboard/teachers/historical/actio
 import { addNoteAction, arbitrateAction, askTeacherAction, archiveUpdateAction, assignCaseAction, checkIdentityCodeAction, decideCaseAction, removeGalleryPhotoAction, removePhotoAction, removeSchoolPhotoAction, restoreAction, takeDownAction, triageIdentityAction } from './actions';
 import type { LifeStatusChoiceText } from './life-status-choice';
 import { ARBITRATE_FORM, ARCHIVE_FORM, askTeacherForm, assignForm, checkCodeForm, DECIDE_FORM, GALLERY_REMOVE_FORM, NOTE_FORM, PHOTO_REMOVE_FORM, RESTORE_FORM, SCHOOL_PHOTO_REMOVE_FORM, TAKEDOWN_FORM, triageForm } from './form-ids';
+import { BIO_MARKS_HINT } from '@/lib/bio-hint';
 
 function Button({ pending, label, pendingLabel, variant = 'secondary' }: { pending: boolean; label: string; pendingLabel: string; variant?: 'secondary' | 'ink' | 'danger' | 'primary' }) {
   return (
@@ -546,7 +547,7 @@ export function ArchiveForm({ record, initial }: { record: ArchiveRecordView; in
       {historical ? (
         <TextField form={formId} name="era" label={labels.era} optional autoComplete="off" maxLength={60} defaultValue={record.era ?? undefined} hint={t('In English, shown after the years: "active 1850s to 1880s".')} state={state} className="max-w-[34rem]" />
       ) : null}
-      <TextAreaField form={formId} name="bio" label={t('Biography (English)')} optional maxLength={20000} rows={10} lang="en" defaultValue={record.bio ?? undefined} state={state} className="max-w-[40rem]" />
+      <TextAreaField form={formId} name="bio" label={t('Biography (English)')} hint={t(BIO_MARKS_HINT)} optional maxLength={20000} rows={10} lang="en" defaultValue={record.bio ?? undefined} state={state} className="max-w-[40rem]" />
       <EvidenceUploader
         label={t('Link evidence')}
         hint={t('Optional. JPEG, PNG, WebP or PDF, up to 20 MB each. Linked files stay with the record.')}

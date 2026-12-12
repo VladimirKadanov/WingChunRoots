@@ -25,6 +25,8 @@
 // of a living person (claimProfileHref), to /people/<slug>/claim. Plain words: the eyebrow says
 // "Profile"; an unclaimed record and a teacher row marked "Cross-lineage" get a one-line hint.
 
+import { BioText } from '@/components/people/bio-text';
+import { bioPlainText } from '@/lib/bio-format';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -468,27 +470,30 @@ function KeeperHint({ claimState }: { claimState: PersonProfileDto['claimState']
 }
 
 function About({ bio }: { bio: string }) {
+  // ADR 0097: the biography keeps its paragraphs, line breaks and simple marks; the three-line
+  // preview is its plain words.
+  const preview = bioPlainText(bio);
   return (
     <section aria-labelledby="about-heading" className="grid gap-3 border-t border-border-subtle pt-6">
       <h2 id="about-heading" className="font-display text-2xl">
         About
       </h2>
-      {bio.length > BIO_CLAMP ? (
+      {preview.length > BIO_CLAMP ? (
         // Clamped to three lines until "Read all" is opened (a <details>, no JavaScript needed).
         <div className="group/bio grid gap-1">
           <p aria-hidden="true" className="line-clamp-3 max-w-[62ch] text-base text-fg-muted group-has-[details[open]]/bio:hidden">
-            {bio}
+            {preview}
           </p>
           <details>
             <summary className="link inline-flex min-h-11 cursor-pointer list-none items-center text-ui [&::-webkit-details-marker]:hidden">
               <span className="group-has-[details[open]]/bio:hidden">Read all</span>
               <span className="hidden group-has-[details[open]]/bio:inline">Show less</span>
             </summary>
-            <p className="max-w-[62ch] text-base text-fg-muted">{bio}</p>
+            <BioText bio={bio} />
           </details>
         </div>
       ) : (
-        <p className="max-w-[62ch] text-base text-fg-muted">{bio}</p>
+        <BioText bio={bio} />
       )}
     </section>
   );

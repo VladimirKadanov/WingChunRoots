@@ -13,6 +13,7 @@ import { fieldId, type FormState, IDLE } from '@/lib/form-state';
 import { discardEvidenceAction } from '@/app/dashboard/teachers/historical/actions';
 import { proposeRecordAction } from './actions';
 import { PROPOSE_FORM } from './form-ids';
+import { BIO_MARKS_HINT } from '@/lib/bio-hint';
 
 export interface ProposeRecord {
   personId: string;
@@ -77,7 +78,7 @@ export function ProposeForm({ record, idempotencyKey, initial }: { record: Propo
         <option value="deceased">Deceased</option>
         <option value="living">Living</option>
       </SelectField>
-      <TextAreaField form={formId} name="bio" label="Biography (English)" optional maxLength={20000} rows={8} lang="en" defaultValue={record.bio ?? undefined} state={state} className="max-w-[40rem]" />
+      <TextAreaField form={formId} name="bio" label="Biography (English)" hint={BIO_MARKS_HINT} optional maxLength={20000} rows={8} lang="en" defaultValue={record.bio ?? undefined} state={state} className="max-w-[40rem]" />
       <TextAreaField
         form={formId}
         name="reason"

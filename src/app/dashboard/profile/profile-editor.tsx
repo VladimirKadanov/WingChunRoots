@@ -51,6 +51,7 @@ import {
   writingValue,
 } from '@/lib/profile-form';
 import { saveProfileAction } from './actions';
+import { BIO_MARKS_HINT } from '@/lib/bio-hint';
 
 const FORM_NAME = 'profile';
 
@@ -653,7 +654,9 @@ export function ProfileEditor({
             className={cx(fieldClassName, 'min-h-32 py-3 leading-relaxed')}
           />
           <p id={`${bioId}-hint`} className="flex flex-wrap justify-between gap-x-4 text-sm text-fg-muted">
-            <span>A few sentences about your training, for your public profile. Write it in English for now.</span>
+            <span>
+              A few sentences about your training, for your public profile. Write it in English for now. {BIO_MARKS_HINT}
+            </span>
             <span className="tabular-nums">
               {values.bio.length} of {options.bioMaxLength}
             </span>
