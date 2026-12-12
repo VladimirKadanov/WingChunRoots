@@ -37,6 +37,7 @@ import {
   studentPage,
   type StudentOrder,
   subtreeGraph,
+  type SubtreeArgs,
   withoutRouteIds,
 } from './lineage-graph';
 import { photoOf, publicPhotoRefs } from './photo-refs';
@@ -65,7 +66,7 @@ export async function cachedAncestors(input: { focusId: string }): Promise<Linea
   return graph ? toPublicGraph(graph) : null;
 }
 
-export async function cachedSubtree(input: { rootId: string; lineageId: string | null; depth: number }): Promise<LineageGraphDto | null> {
+export async function cachedSubtree(input: SubtreeArgs): Promise<LineageGraphDto | null> {
   'use cache';
   cacheLife('hours');
   const graph = await readTransaction(getPublicDb(), async (tx) =>

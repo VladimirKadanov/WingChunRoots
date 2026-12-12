@@ -698,7 +698,7 @@ describe('cache: only public DTOs, tagged by person and lineage', () => {
   });
 
   it('a subtree carries lineage:<rootId>; a profile lineage:<personId>; a hidden id still person:<id>', async () => {
-    await cachedSubtree({ rootId: ids['demo-root-a']!, lineageId: null, depth: 1 });
+    await cachedSubtree({ rootId: ids['demo-root-a']!, lineageId: null, depth: 1, scope: 'lineage' });
     expect(cache.tags).toContain(`lineage:${ids['demo-root-a']}`);
     cache.tags.length = 0;
     await cachedProfile(ids['demo-hub-a']!);
