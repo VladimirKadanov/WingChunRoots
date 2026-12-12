@@ -54,6 +54,10 @@ describe('parseBioInline', () => {
     }
   });
 
+  it('keeps brackets inside an address', () => {
+    expect(parseBioInline('[Foo](https://example.test/wiki/Foo_(bar))')).toEqual([{ kind: 'link', text: 'Foo', href: 'https://example.test/wiki/Foo_(bar)' }]);
+  });
+
   it('never keeps a link that is not http(s)', () => {
     for (const text of ['[x](javascript:alert(1))', '[x](data:text/html,hi)', '[x](/admin)', '[x](//evil.test)', '[x](JAVASCRIPT:alert(1))']) {
       expect(parseBioInline(text).every((part) => part.kind === 'text')).toBe(true);
