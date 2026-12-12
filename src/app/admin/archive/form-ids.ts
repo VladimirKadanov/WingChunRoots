@@ -22,3 +22,6 @@ export const RECORD_PHOTO_MAX_MB = 5;
 
 /** ADR 0095: "End this part" on a record's page, one form per part (`${RECORD_PART_END_FORM}-<id>`). */
 export const RECORD_PART_END_FORM = 'archive-record-part-end';
+/** Tester feedback 2026-12-12 (ADR 0094): the record page's ranks, and how many rows the form offers. */
+export const RECORD_RANKS_FORM = 'archive-record-ranks';
+export const RECORD_RANK_ROWS = 10;

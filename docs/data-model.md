@@ -108,7 +108,7 @@
 
 | Таблица | Предназначение и важни колони |
 |---|---|
-| `passport_rank` | Степен: `rank` (текст), `awarded_on` с точност, `organization_id` (одобрена организация, по избор), `teacher_person_id`, предложената поправка `correction_note`, `correction_at` (изчиства се при промяна) |
+| `passport_rank` | Степен: `rank` (текст), `awarded_on` с точност, `organization_id` (одобрена организация, по избор), `teacher_person_id`, предложената поправка `correction_note`, `correction_at` (изчиства се при промяна); ADR 0094: `description` (до 500 знака, публично с ранга) и `by_archive` (записан от архива на запис без собственик; тогава без учител и организация) |
 | `passport_exam` | Изпит: `exam_on`, `awarded_rank`, `examiner_person_id` (личност от архива, по избор), организация, учител, поправка |
 | `rank_ladder_step` | Стълбата от степени на учителя (ADR 0072): `user_id` (`CASCADE`), `position` (0–29), `name` (до 120 знака); ключ (`user_id`, `position`). Само подсказка за полето за степен в **Grading day**; не е публична |
 | `passport_skill` | Форма или умение: `name`, `progress` (`learning`, `approved`), `since_on`, учител, организация, поправка |

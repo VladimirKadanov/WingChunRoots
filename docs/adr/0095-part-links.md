@@ -18,7 +18,7 @@
 
 ## Последствия
 
-- Миграция `20261212101849_part_links` (таблица, проверки, индекси, права само за `app_rw`); работи на PostgreSQL 16+.
+- Миграция `20261212104808_part_links` (таблица, проверки, индекси, права само за `app_rw`); работи на PostgreSQL 16+.
 - OpenAPI: `taughtPart` и `part` в `archiveEditor.addLink`, нови `archiveEditor.parts`, `archiveEditor.endPart` и публичният `people.parts`.
 - `part_teaching` е в списъците на задържането (жива връзка на записа), изтриването на акаунт (изчиства `created_by_user_id`, `ended_by_user_id`), семето (без демо редове) и матрицата за оторизация.
 - Съобщението за цикъл в редактора подсказва „Part taught“.

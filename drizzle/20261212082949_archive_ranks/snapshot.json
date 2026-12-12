@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "034e568e-c47f-4464-ab7c-9eb23b0a5a1b",
+  "id": "125aa8ba-7598-4cfd-a3cc-9259592919d3",
   "prevIds": [
     "5123f8bc-65c4-448d-a808-63466658290f"
   ],
@@ -213,12 +213,6 @@
     {
       "isRlsEnabled": false,
       "name": "lineage_membership",
-      "entityType": "tables",
-      "schema": "public"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "part_teaching",
       "entityType": "tables",
       "schema": "public"
     },
@@ -5956,214 +5950,6 @@
       "name": "id",
       "entityType": "columns",
       "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "teacher_person_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "student_person_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "part",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "from_year",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "to_year",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "'documented'",
-      "generated": null,
-      "identity": null,
-      "name": "certainty",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "public_source",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "source_note",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "created_by_user_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "idempotency_key",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "ended_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "ended_by_user_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "end_reason",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "updated_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "gen_random_uuid()",
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "public",
       "table": "relationship_event"
     },
     {
@@ -9399,6 +9185,32 @@
       "generated": null,
       "identity": null,
       "name": "correction_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "passport_rank"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "description",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "passport_rank"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "name": "by_archive",
       "entityType": "columns",
       "schema": "public",
       "table": "passport_rank"
@@ -16297,132 +16109,6 @@
       "nameExplicit": true,
       "columns": [
         {
-          "value": "teacher_person_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "student_person_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "lower(\"part\")",
-          "isExpression": true,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": true,
-      "where": "\"ended_at\" IS NULL",
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "part_teaching_active_key",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "created_by_user_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "idempotency_key",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": true,
-      "where": "\"idempotency_key\" IS NOT NULL",
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "part_teaching_idempotency_key",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "student_person_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "part_teaching_student_person_id_idx",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "created_by_user_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "part_teaching_created_by_user_id_idx",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "ended_by_user_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "part_teaching_ended_by_user_id_idx",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
           "value": "relationship_id",
           "isExpression": false,
           "asc": true,
@@ -21990,74 +21676,6 @@
     {
       "nameExplicit": false,
       "columns": [
-        "teacher_person_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "person",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "RESTRICT",
-      "name": "part_teaching_teacher_person_id_person_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "student_person_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "person",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "RESTRICT",
-      "name": "part_teaching_student_person_id_person_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "created_by_user_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "auth_user",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "RESTRICT",
-      "name": "part_teaching_created_by_user_id_auth_user_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "ended_by_user_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "auth_user",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "RESTRICT",
-      "name": "part_teaching_ended_by_user_id_auth_user_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
         "relationship_id"
       ],
       "schemaTo": "public",
@@ -24558,16 +24176,6 @@
         "id"
       ],
       "nameExplicit": false,
-      "name": "part_teaching_pkey",
-      "schema": "public",
-      "table": "part_teaching",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
       "name": "relationship_event_pkey",
       "schema": "public",
       "table": "relationship_event",
@@ -25898,69 +25506,6 @@
       "table": "lineage_membership"
     },
     {
-      "value": "\"teacher_person_id\" <> \"student_person_id\"",
-      "name": "part_teaching_not_self",
-      "entityType": "checks",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "value": "char_length(\"part\") BETWEEN 1 AND 80",
-      "name": "part_teaching_part_length",
-      "entityType": "checks",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "value": "\"certainty\" IN ('documented', 'traditional', 'disputed')",
-      "name": "part_teaching_certainty_check",
-      "entityType": "checks",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "value": "\"public_source\" IS NULL OR char_length(\"public_source\") BETWEEN 1 AND 300",
-      "name": "part_teaching_public_source_length",
-      "entityType": "checks",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "value": "char_length(\"source_note\") BETWEEN 1 AND 2000",
-      "name": "part_teaching_source_note_length",
-      "entityType": "checks",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "value": "\"end_reason\" IS NULL OR char_length(\"end_reason\") BETWEEN 1 AND 2000",
-      "name": "part_teaching_end_reason_length",
-      "entityType": "checks",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "value": "\"to_year\" IS NULL OR (\"from_year\" IS NOT NULL AND \"to_year\" >= \"from_year\")",
-      "name": "part_teaching_years",
-      "entityType": "checks",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "value": "(\"ended_at\" IS NULL) = (\"end_reason\" IS NULL)",
-      "name": "part_teaching_ended",
-      "entityType": "checks",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
-      "value": "\"idempotency_key\" IS NULL OR \"idempotency_key\" ~ '^[A-Za-z0-9_-]{8,64}$'",
-      "name": "part_teaching_idempotency_key_format",
-      "entityType": "checks",
-      "schema": "public",
-      "table": "part_teaching"
-    },
-    {
       "value": "\"idempotency_key\" IS NULL OR \"idempotency_key\" ~ '^[A-Za-z0-9_-]{8,64}$'",
       "name": "relationship_event_idempotency_key_format",
       "entityType": "checks",
@@ -26593,6 +26138,20 @@
     {
       "value": "char_length(\"rank\") BETWEEN 1 AND 120",
       "name": "passport_rank_rank_length",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "passport_rank"
+    },
+    {
+      "value": "\"description\" IS NULL OR char_length(\"description\") BETWEEN 1 AND 500",
+      "name": "passport_rank_description_length",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "passport_rank"
+    },
+    {
+      "value": "NOT \"by_archive\" OR (\"teacher_person_id\" IS NULL AND \"organization_id\" IS NULL)",
+      "name": "passport_rank_archive_has_no_writer",
       "entityType": "checks",
       "schema": "public",
       "table": "passport_rank"

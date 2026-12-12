@@ -138,3 +138,50 @@ test('@M26 an administrator records two historical teachers, a lineage and a ver
 
   await Promise.all([context.close(), visitor.close(), moderator.context.close()]);
 });
+
+test('@M26 an archivist records the ranks of a historical record with their descriptions; its public profile shows them as recorded by the archive', async ({ browser }) => {
+  // Tester feedback 2026-12-12 (docs/adr/0094-archive-ranks.md).
+  const tag = capital(letters(8));
+  const { context, page } = await signedIn(browser, 'archivist');
+  const name = `Demo Ranked Teacher ${tag}`;
+  const slug = await createRecord(page, name);
+
+  // The creation form shows a deceased record on the public pages at once (ADR 0092).
+  await page.goto(`/admin/review/records/${slug}`);
+  await expect(visible(page.getByTestId('record-facts'))).toContainText('Public');
+
+  const ranks = visible(page.getByTestId('record-ranks-form'));
+  await ranks.getByLabel('Rank 1', { exact: true }).fill(`Demo first grade ${tag}`);
+  await ranks.getByLabel(/^Date/).first().fill('1950');
+  await ranks.getByLabel('Rank 2', { exact: true }).fill(`Demo inheritor ${tag}`);
+  await ranks.getByLabel(/^Date/).nth(1).fill('20 May 1962');
+  await ranks.getByLabel(/^Description/).nth(1).fill('A fictional title from a demo register.');
+  await ranks.getByRole('button', { name: 'Save the ranks' }).click();
+  // A date in words is refused at its own field; the rows keep what was typed.
+  await expect(visible(page.getByTestId('record-ranks')).getByText('Enter a year (1950), a month (1950-05) or a day (1950-05-12), or leave it empty.')).toBeVisible();
+  await expect(visible(page.getByTestId('record-ranks-form')).getByLabel('Rank 2', { exact: true })).toHaveValue(`Demo inheritor ${tag}`);
+  await visible(page.getByTestId('record-ranks-form')).getByLabel(/^Date/).nth(1).fill('1962-05');
+  await visible(page.getByTestId('record-ranks-form')).getByRole('button', { name: 'Save the ranks' }).click();
+  await page.waitForURL(/[?&]done=ranks-saved/);
+  await expect(visible(page.getByTestId('record-outcome'))).toContainText('The ranks are saved.');
+  // The latest first, and one empty row for the next rank.
+  const saved = visible(page.getByTestId('record-ranks-form'));
+  await expect(saved.getByLabel('Rank 1', { exact: true })).toHaveValue(`Demo inheritor ${tag}`);
+  await expect(saved.getByTestId('record-rank-row')).toHaveCount(3);
+  await expectNoAxeViolations(page, 'the record page with its ranks');
+
+  // A historical record of someone who has died shows its ranks, not a passport.
+  const visitor = await browser.newContext({ baseURL: BASE_URL });
+  const anonymous = await visitor.newPage();
+  expect((await anonymous.goto(`/people/${slug}`))?.status()).toBe(200);
+  const section = anonymous.getByTestId('profile-passport');
+  await expect(section).toHaveAttribute('data-level', 'ranks');
+  await expect(section.getByRole('heading', { name: 'Ranks' })).toBeVisible();
+  await expect(section.getByTestId('passport-entry')).toHaveCount(2);
+  await expect(section.getByTestId('passport-entry').first()).toContainText(`Demo inheritor ${tag}`);
+  await expect(section.getByTestId('rank-description')).toHaveText('A fictional title from a demo register.');
+  await expect(section).toContainText('Recorded by the archive');
+  await expect(section).not.toContainText('No rank on the record.');
+
+  await Promise.all([context.close(), visitor.close()]);
+});

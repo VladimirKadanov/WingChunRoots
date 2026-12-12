@@ -26,8 +26,8 @@ import { readFormResult } from '@/server/forms/flash';
 import { pageRead, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
 import { ARCHIVE_FORM, RESTORE_FORM, TAKEDOWN_FORM } from '../../form-ids';
-import { RECORD_PART_END_FORM, RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_VIDEOS_FORM } from '../../../archive/form-ids';
-import { PhotosSection, PublishSection, VideosSection } from './record-extras';
+import { RECORD_PART_END_FORM, RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_RANKS_FORM, RECORD_VIDEOS_FORM } from '../../../archive/form-ids';
+import { PhotosSection, PublishSection, RanksSection, VideosSection } from './record-extras';
 import { PartsSection } from './record-parts';
 import { ArchiveForm, TakeDownForm } from '../../forms';
 import { translateState } from '../../text';
@@ -127,12 +127,18 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
                     ? t('The photo is removed. Your reason is in the audit log.')
                     : query.done === 'videos-saved'
                       ? t('The videos are saved.')
-                      : query.done === 'part-ended'
-                        ? t('The part is ended and off both profiles. Your reason is kept.')
+                      : query.done === 'ranks-saved'
+                        ? t('The ranks are saved.')
+                        : query.done === 'part-ended'
+                          ? t('The part is ended and off both profiles. Your reason is kept.')
                         : null;
   // Owner feedback 2026-12-11 (ADR 0092): the archive's own parts of the record, for its editors.
   const media = record.editable ? await pageRead(orMissing(serverClient(await headers(), guard.principal).archiveEditor.media({ slug: record.slug }))) : null;
   const archiveMedia = media && media !== 'missing' && media.editable ? media : null;
+  // Tester feedback 2026-12-12 (ADR 0094): the ranks the archive records on it.
+  const ranks = archiveMedia ? await pageRead(orMissing(serverClient(await headers(), guard.principal).archiveEditor.ranks({ slug: record.slug }))) : null;
+  const archiveRanks = ranks && ranks !== 'missing' && ranks.editable ? ranks : null;
+  const ranksResult = await readFormResult(RECORD_RANKS_FORM, query.outcome);
   const publishResult = translated(await readFormResult(RECORD_PUBLISH_FORM, query.outcome));
   const photoResults = {
     add: translated(await readFormResult(RECORD_PHOTO_ADD_FORM, query.outcome)),
@@ -184,6 +190,7 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
             {record.refusal ? t(record.refusal) : null}
           </p>
         )}
+        {archiveRanks ? <RanksSection t={t} ranks={archiveRanks} state={ranksResult} /> : null}
         {archiveMedia ? <PhotosSection t={t} media={archiveMedia} results={photoResults} /> : null}
         {archiveMedia ? <VideosSection t={t} media={archiveMedia} state={videosResult} /> : null}
         {record.files.length > 0 ? (

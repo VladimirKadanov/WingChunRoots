@@ -41,6 +41,7 @@ export type AuditAction =
   | 'person.videos'
   | 'person.part_add'
   | 'person.part_end'
+  | 'person.ranks'
   | 'person.video_remove'
   | 'consent.withdraw'
   | 'account.deletion_request'

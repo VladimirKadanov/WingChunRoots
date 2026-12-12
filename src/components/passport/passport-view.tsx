@@ -89,6 +89,7 @@ export function EntryDetails({ entry }: { entry: PassportEntryDto }) {
       </span>,
     );
   }
+  if (entry.byArchive) parts.push(<span key="archive">Recorded by the archive</span>);
   if (entry.organization) {
     parts.push(
       <span key="organization">
@@ -145,6 +146,11 @@ export function EntryLine({ entry, children }: { entry: PassportEntryDto; childr
           <span className="text-sm text-fg-muted tabular">{entry.dateText}</span>
         </p>
         <p className="font-display text-lg [overflow-wrap:anywhere]">{entry.title}</p>
+        {entry.description ? (
+          <p className="max-w-[60ch] whitespace-pre-line text-ui [overflow-wrap:anywhere]" data-testid="rank-description">
+            {entry.description}
+          </p>
+        ) : null}
         {entry.progress && entry.progressLabel ? <ProgressMark progress={entry.progress} label={entry.progressLabel} /> : null}
         <EntryDetails entry={entry} />
         {entry.photos.length > 0 ? (
@@ -198,8 +204,42 @@ function TeacherList({ teachers }: { teachers: PassportTeacherDto[] }) {
   );
 }
 
-/** The "Training passport" section of a profile; nothing at all when there is nothing to show. */
-export function PassportView({ passport, own, footer }: { passport: PassportDto; own: boolean; footer?: ReactNode }) {
+/** The ranks of a record without an account (ADR 0094), the latest first. */
+function RankList({ ranks }: { ranks: PassportEntryDto[] }) {
+  return (
+    <ol className="grid gap-4 border-l border-border-subtle pl-4" data-testid="passport-ranks">
+      {ranks.map((entry) => (
+        <li key={entry.id} data-testid="passport-entry" data-kind="rank">
+          <EntryLine entry={entry} />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
+ * The "Training passport" section of a profile; nothing at all when there is nothing to show.
+ * `ranksOnly` (ADR 0094): the archive record of someone who has died shows only its ranks, under
+ * "Ranks" (no current rank, no years of training; its teachers are in the section above).
+ */
+export function PassportView({ passport, own, footer, ranksOnly = false }: { passport: PassportDto; own: boolean; footer?: ReactNode; ranksOnly?: boolean }) {
+  const byArchive = passport.ranks.some((r) => r.byArchive);
+  const source = byArchive
+    ? 'Ranks marked “Recorded by the archive” were entered by the archive’s keepers from the sources they hold, not by the person’s teachers.'
+    : 'Recorded by the person’s teachers and organizations. A scanned certificate is a document they uploaded, not one this platform issues.';
+  if (ranksOnly) {
+    if (passport.ranks.length === 0) return null;
+    return (
+      <section aria-labelledby="passport-heading" className="grid scroll-mt-24 gap-5 border-t border-border-subtle pt-6" data-testid="profile-passport" data-level="ranks">
+        <h2 id="passport-heading" tabIndex={-1} className="font-display text-2xl outline-none">
+          {passport.ranks.length === 1 ? 'Rank' : 'Ranks'}
+        </h2>
+        <RankList ranks={passport.ranks} />
+        <p className="text-sm text-fg-muted">{source}</p>
+        {footer}
+      </section>
+    );
+  }
   const hasContent = passport.currentRank !== null || passport.timeline.length > 0 || passport.experience !== null;
   if (!hasContent && !own) return null;
   // The timeline lists the current rank too, where it happened; the block on top repeats it.
@@ -219,7 +259,13 @@ export function PassportView({ passport, own, footer }: { passport: PassportDto;
                 <span className="text-sm text-fg-muted tabular">
                   {passport.currentRank.dateText}
                   {passport.currentRank.organization ? ` · ${passport.currentRank.organization.name}` : ''}
+                  {passport.currentRank.byArchive ? ' · Recorded by the archive' : ''}
                 </span>
+                {passport.currentRank.description && passport.ranks.length <= 1 ? (
+                  <span className="whitespace-pre-line text-ui [overflow-wrap:anywhere]" data-testid="rank-description">
+                    {passport.currentRank.description}
+                  </span>
+                ) : null}
               </dd>
             ) : (
               <dd className="text-fg-muted">No rank on the record.</dd>
@@ -233,6 +279,13 @@ export function PassportView({ passport, own, footer }: { passport: PassportDto;
       ) : (
         <p className="text-fg-muted">Nothing in your passport is shown on your profile yet.</p>
       )}
+
+      {passport.ranks.length > 1 ? (
+        <div className="grid gap-2">
+          <h3 className="font-display text-lg">Ranks</h3>
+          <RankList ranks={passport.ranks} />
+        </div>
+      ) : null}
 
       {passport.teachers.length > 0 ? (
         <div className="grid gap-2">
@@ -261,7 +314,7 @@ export function PassportView({ passport, own, footer }: { passport: PassportDto;
         </div>
       ) : null}
 
-      <p className="text-sm text-fg-muted">Recorded by the person’s teachers and organizations. A scanned certificate is a document they uploaded, not one this platform issues.</p>
+      <p className="text-sm text-fg-muted">{source}</p>
       {footer}
     </section>
   );
