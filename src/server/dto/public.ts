@@ -289,6 +289,27 @@ export function toPublicProfileVideos(value: ProfileVideosDto): ProfileVideosDto
   return profileVideosSchema.parse(value);
 }
 
+/**
+ * ADR 0095: the parts of the system a public person learned from or taught to another public person
+ * (the long pole), kept apart from the lineage. The other person by address and Latin name only;
+ * never the staff source, who entered it or why a part ended.
+ */
+const partRowSchema = z.object({
+  id: z.uuid(),
+  part: z.string(),
+  person: z.object({ slug: z.string(), displayName: z.string() }),
+  fromYear: z.number().int().nullable(),
+  toYear: z.number().int().nullable(),
+  certainty: z.enum(['documented', 'traditional', 'disputed']),
+  publicSource: z.string().nullable(),
+});
+export const profilePartsSchema = z.object({ learned: z.array(partRowSchema), taught: z.array(partRowSchema) });
+export type ProfilePartsDto = z.infer<typeof profilePartsSchema>;
+
+export function toPublicProfileParts(value: ProfilePartsDto): ProfilePartsDto {
+  return profilePartsSchema.parse(value);
+}
+
 /** ADR 0049: whether a public person shows the Supporter badge. */
 export const supporterSchema = z.object({ supporter: z.boolean() });
 export type SupporterDto = z.infer<typeof supporterSchema>;

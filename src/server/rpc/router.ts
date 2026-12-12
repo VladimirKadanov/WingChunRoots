@@ -121,6 +121,7 @@ import {
   sendInvitationInput,
 } from '../services/invitations';
 import { claimGetInput, claimRequestInput, getClaimOption, requestProfileClaim } from '../services/profile-claims';
+import { archiveParts, archivePartsInput, endArchivePart, endPartInput, profileParts, profilePartsInput } from '../services/archive-parts';
 import { archiveRanks, archiveRanksInput, archiveSetRanksInput, setArchiveRanks } from '../services/archive-ranks';
 import { addArchivePhoto, archiveAddPhotoInput, archiveMedia, archiveMediaInput, archiveSetProfilePhotoInput, archiveSetVideosInput, setArchiveProfilePhoto, setArchiveVideos } from '../services/archive-media';
 import { getPhoto, photoGetInput, photoRemoveInput, photoUploadInput, removePhoto, uploadPhoto } from '../services/photos';
@@ -341,7 +342,7 @@ import {
   testPayInput,
 } from '../services/billing';
 import { adminFederationTrial, adminTrialInput, endFederationTrial, endTrialInput, startFederationTrial, startTrialInput } from '../services/federation-trials';
-import { lineageCardSchema, lineageGraphSchema, lineagePathsSchema, personProfileSchema, profileLinksSchema, studentsPageSchema, supporterSchema, profileVideosSchema } from '../dto/public';
+import { lineageCardSchema, lineageGraphSchema, lineagePathsSchema, personProfileSchema, profileLinksSchema, profilePartsSchema, studentsPageSchema, supporterSchema, profileVideosSchema } from '../dto/public';
 import { organizationListSchema, organizationPageSchema } from '../dto/organizations';
 import { commitImport, discardImport, getImport, importIdInput, importListInput, importPreviewInput, listImports, previewImport } from '../services/organization-import';
 import { insightsInput, organizationAnalytics, organizationHeatmap } from '../services/organization-insights';
@@ -700,6 +701,12 @@ export const router = {
       .input(profileVideosInput)
       .output(profileVideosSchema)
       .handler(({ context, input }) => profileVideos(context.principal, input)),
+    // ADR 0095: the parts of the system (the long pole) between a public person and other public people.
+    parts: base
+      .route({ method: 'GET', path: '/people/{slug}/parts', summary: 'The parts of the system (a weapon, a form) a person learned from or taught to other public people, apart from the lineage (404 unless public)' })
+      .input(profilePartsInput)
+      .output(profilePartsSchema)
+      .handler(({ context, input }) => profileParts(context.principal, input)),
     // ADR 0049: whether a member shows the Supporter badge (their choice, on a plan that includes it).
     supporter: base
       .route({ method: 'GET', path: '/people/{slug}/supporter', summary: "Whether a member shows the Supporter badge (their own choice, on a plan that includes it; 404 unless public)" })
@@ -1279,7 +1286,7 @@ export const router = {
         method: 'POST',
         path: '/archive-editor/links/add',
         summary:
-          'Record a verified teacher-student link between two records kept by the platform, with the years, a required source and optional evidence; cycle and duplicate checks; public once both people are; audited',
+          'Record a verified teacher-student link between two records kept by the platform, with the years, a required source and optional evidence; cycle and duplicate checks; public once both people are; audited. With taughtPart (a part of the system only, such as the long pole), records that part apart from the lineage instead: no cycle check, never in the tree',
       })
       .input(addLinkInput)
       .handler(({ context, input }) => addArchiveLink(context.principal, input, context.meta)),
@@ -1327,6 +1334,15 @@ export const router = {
       .route({ method: 'POST', path: '/archive-editor/records/videos', summary: 'Replace the videos of a record kept by the archive, in order (a title and a YouTube or Vimeo address each, at most 20); audited' })
       .input(archiveSetVideosInput)
       .handler(({ context, input }) => setArchiveVideos(context.principal, input, context.meta)),
+    // ADR 0095: the parts of the system a record learned and taught, apart from the lineage.
+    parts: staffWithSecondFactor
+      .route({ method: 'GET', path: '/archive-editor/records/{slug}/parts', summary: 'The parts of the system (a weapon, a form) a record learned and taught, and whether this staff member may end each (an archivist or an administrator)' })
+      .input(archivePartsInput)
+      .handler(({ context, input }) => archiveParts(context.principal, input)),
+    endPart: staffWithSecondFactor
+      .route({ method: 'POST', path: '/archive-editor/parts/end', summary: 'End a part of the system entered in the archive by mistake, with a reason (kept, never deleted); audited' })
+      .input(endPartInput)
+      .handler(({ context, input }) => endArchivePart(context.principal, input, context.meta)),
     // Tester feedback 2026-12-12 (docs/adr/0094-archive-ranks.md): the ranks of a record without an owner.
     ranks: staffWithSecondFactor
       .route({ method: 'GET', path: '/archive-editor/records/{slug}/ranks', summary: 'The ranks the archive recorded on a record, the latest first, and whether this staff member may change them (an archivist or an administrator)' })

@@ -15,6 +15,8 @@
 //   - its links move to the kept record. A link the kept record already has (same other person, same
 //     lineage) is ended instead (revoked, reason 'merge'), with its history. The cycle check runs on
 //     the result (plan §6.3) and the global verify lock is held, as for any verified link;
+//   - its parts of the system (ADR 0095) move too; a part the kept record already has, or one between
+//     the two records, is ended (reason 'merge');
 //   - its names become other spellings of the kept record (the primary one an alias), except the ones
 //     it already has; the search keys of both are written again (M07);
 //   - a biography moves in a language the kept record has none in; the kept record's own stays;
@@ -33,7 +35,7 @@ import { writeAudit } from '../audit';
 import type { Principal } from '../auth/principal';
 import { EXPLORE_START_TAG, invalidatePublic, lineageTag, personTag } from '../cache';
 import { getDb } from '../db';
-import { evidenceLink, lineage, lineageMembership, person, personBio, personName, personRedirect, teachingRelationship } from '../db/schema';
+import { evidenceLink, lineage, lineageMembership, partTeaching, person, personBio, personName, personRedirect, teachingRelationship } from '../db/schema';
 import { ACTIVE_RELATIONSHIP_STATUSES, PUBLIC_RELATIONSHIP_STATUSES } from '../db/schema/common';
 import { enqueue } from '../jobs/outbox';
 import { QUEUE } from '../jobs/queues';
@@ -63,6 +65,8 @@ const HANDLED = new Set([
   'lineage',
   'lineage_membership',
   'person_redirect',
+  // ADR 0095: parts of the system (the long pole) move like links.
+  'part_teaching',
   // History of the record itself: it stays with the removed record.
   'record_revision',
   'review_case',
@@ -198,6 +202,34 @@ export async function mergeArchiveRecord(principal: Principal | null, raw: Merge
       SELECT EXISTS (SELECT 1 FROM (SELECT id FROM up LIMIT 10000) a WHERE a.id = ${into.id}::uuid) AS cycle`);
     if (cycle.rows[0]?.cycle) throw new ServiceError('CONFLICT', CYCLE_MESSAGE, { intoSlug: CYCLE_MESSAGE });
 
+    // ADR 0095: the parts of the system move like links. One between the two records, or one the kept
+    // record already has (same people, same part), ends instead, with the reason 'merge'.
+    const parts = await tx
+      .select({ id: partTeaching.id, teacherPersonId: partTeaching.teacherPersonId, studentPersonId: partTeaching.studentPersonId, part: partTeaching.part })
+      .from(partTeaching)
+      .where(and(isNull(partTeaching.endedAt), or(eq(partTeaching.teacherPersonId, from.id), eq(partTeaching.studentPersonId, from.id))))
+      .for('update');
+    const intoParts = await tx
+      .select({ teacherPersonId: partTeaching.teacherPersonId, studentPersonId: partTeaching.studentPersonId, part: partTeaching.part })
+      .from(partTeaching)
+      .where(and(isNull(partTeaching.endedAt), or(eq(partTeaching.teacherPersonId, into.id), eq(partTeaching.studentPersonId, into.id))));
+    const partKey = (t: string, s: string, part: string) => `${t}|${s}|${part.toLowerCase()}`;
+    const keptParts = new Set(intoParts.map((x) => partKey(x.teacherPersonId, x.studentPersonId, x.part)));
+    let movedParts = 0;
+    for (const x of parts) {
+      const teacherId = x.teacherPersonId === from.id ? into.id : x.teacherPersonId;
+      const studentId = x.studentPersonId === from.id ? into.id : x.studentPersonId;
+      const k = partKey(teacherId, studentId, x.part);
+      if (teacherId === studentId || keptParts.has(k)) {
+        await tx.update(partTeaching).set({ endedAt: now, endedByUserId: p.user.id, endReason: 'merge', updatedAt: now }).where(eq(partTeaching.id, x.id));
+        continue;
+      }
+      await tx.update(partTeaching).set({ teacherPersonId: teacherId, studentPersonId: studentId, updatedAt: now }).where(eq(partTeaching.id, x.id));
+      keptParts.add(k);
+      movedParts += 1;
+      tags.add(personTag(teacherId === into.id ? studentId : teacherId));
+    }
+
     // Names: other spellings of the kept record, unless it has them already.
     const names = await tx.select().from(personName).where(inArray(personName.personId, [from.id, into.id]));
     const own = new Set(names.filter((n) => n.personId === into.id).map((n) => `${n.lang}|${n.value.trim().toLowerCase()}`));
@@ -243,7 +275,7 @@ export async function mergeArchiveRecord(principal: Principal | null, raw: Merge
       actorRole: p.user.role,
       subjectType: 'person',
       subjectId: from.id,
-      after: { archiveEditor: true, intoPersonId: into.id, movedLinks, endedLinks, movedNames, bios: bios.length, evidence: evidence.length, rootedLineages: rooted.length, searchKeys: keys },
+      after: { archiveEditor: true, intoPersonId: into.id, movedLinks, endedLinks, movedParts, movedNames, bios: bios.length, evidence: evidence.length, rootedLineages: rooted.length, searchKeys: keys },
       reason: input.reason,
       requestId: meta.requestId,
       ipHmac: meta.ipHmac,

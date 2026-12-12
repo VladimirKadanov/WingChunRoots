@@ -1,7 +1,8 @@
 // M26 (docs/plan/M26-archive-editor.md): the archive editor end to end, in the exclusive run (it
 // writes public data: PUBLIC_WRITE_SPECS). An administrator creates two historical records, a lineage
 // whose root is the first, and a verified link with its source; the teacher's public profile appears
-// and never shows the source; the explorer offers the lineage. A moderator is refused. Fictional data
+// and never shows the source; the explorer offers the lineage. The long pole taught back is recorded
+// as a part of the system (ADR 0095). A moderator is refused. Fictional data
 // only (D20): every name is "Demo …" with random letters.
 
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
@@ -93,6 +94,25 @@ test('@M26 an administrator records two historical teachers, a lineage and a ver
   await expect(links).toContainText(source);
   await expectNoAxeViolations(page, 'the links grid');
 
+  // ADR 0095: the student taught the teacher the long pole back. The whole system back is a cycle;
+  // "Part taught" records the part apart from the lineage, on both records and both profiles.
+  await page.goto(`${lineagePath}?teacher=${student}&student=${teacher}#add-link`);
+  const backForm = visible(page.getByTestId('link-add-form'));
+  await backForm.getByLabel(/^Source/).fill(source);
+  await backForm.getByRole('button', { name: 'Add the link' }).click();
+  await expect(visible(page.getByText(/This would create a cycle.*Part taught/)).first()).toBeVisible();
+  await visible(page.getByTestId('link-add-form')).getByLabel(/^Part taught/).fill('Long pole');
+  await visible(page.getByTestId('link-add-form')).getByRole('button', { name: 'Add the link' }).click();
+  await page.waitForURL(/[?&]done=part/);
+  await expect(visible(page.getByTestId('archive-outcome'))).toContainText('the tree does not show it');
+  await expect(visible(page.getByTestId('lineage-tree')).locator(`[data-node="${teacher}"]`)).toContainText('1 student');
+  await page.goto(`/admin/review/records/${teacher}`);
+  const parts = visible(page.getByTestId('record-parts'));
+  await expect(parts).toContainText('Long pole');
+  await expect(parts).toContainText('Learned from');
+  await expect(parts).toContainText(studentName);
+  await expectNoAxeViolations(page, 'the record with a part');
+
   const rows = await getDb().execute<{ status: string; path: string; event: string | null }>(sql`
     SELECT r.status, r.verification_path AS path,
            (SELECT e.reason FROM relationship_event e WHERE e.relationship_id = r.id ORDER BY e.created_at LIMIT 1) AS event
@@ -109,6 +129,7 @@ test('@M26 an administrator records two historical teachers, a lineage and a ver
   expect(response?.status()).toBe(200);
   await expect(anonymous.locator('main')).toContainText(teacherName);
   expect(await anonymous.content()).not.toContain(source);
+  await expect(anonymous.getByTestId('profile-parts')).toContainText(`Long pole from ${studentName}`);
 
   // A moderator is told plainly that the editor is not theirs.
   const moderator = await signedIn(browser, 'moderator');
