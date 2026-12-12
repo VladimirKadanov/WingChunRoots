@@ -107,10 +107,11 @@ check "every lineage read sets SET LOCAL statement_timeout = '2s' in its transac
   grep -q "readTransaction" src/server/services/lineage-public.ts && grep -q "readTransaction" src/server/services/lineage.ts'
 check "the node cap is 500 and the rest goes to hiddenCounts" bash -c '
   grep -qE "export const NODE_CAP = 500;" src/server/services/lineage-graph.ts && grep -q "hiddenCounts" src/server/dto/public.ts'
+# ADR 0096: subtree depth is bounded by MAX_CONNECTED_DEPTH, and by MAX_SUBTREE_DEPTH unless scope is connected.
 check "every numeric input is bounded (ego up/down/fanoutLimit, subtree depth, paths limit, students page)" bash -c '
   f=src/server/services/lineage.ts
   grep -qE "up: bounded\(0, MAX_UP" "$f" && grep -qE "down: bounded\(0, MAX_DOWN" "$f" && grep -qE "fanoutLimit: bounded\(1, MAX_FANOUT" "$f" &&
-  grep -qE "depth: bounded\(1, MAX_SUBTREE_DEPTH" "$f" && grep -qE "limit: bounded\(1, MAX_PATHS" "$f" && grep -qE "page: bounded\(1, 1000" "$f" &&
+  { grep -qE "depth: bounded\(1, MAX_SUBTREE_DEPTH" "$f" || { grep -qE "depth: bounded\(1, MAX_CONNECTED_DEPTH" "$f" && grep -qE "input\.scope === .connected. \|\| input\.depth <= MAX_SUBTREE_DEPTH" "$f"; }; } && grep -qE "limit: bounded\(1, MAX_PATHS" "$f" && grep -qE "page: bounded\(1, 1000" "$f" &&
   grep -q "\.max(max" "$f"'
 
 # 5. Privacy (In scope 2, 3; plan §6.2, §6.4) ---------------------------------------------------------

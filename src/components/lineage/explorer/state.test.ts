@@ -69,8 +69,11 @@ describe('paramsFrom and viewKind', () => {
     expect(explorerRead({ ...base, up: 3, down: 99 }, null, false)).toEqual({ procedure: 'ego', input: { focusId: id(1), up: 3, down: 4 } });
     expect(explorerRead({ ...base, lineage: id(900) }, id(7), false)).toEqual({
       procedure: 'subtree',
-      input: { rootId: id(7), lineageId: id(900), depth: 3 },
+      input: { rootId: id(7), lineageId: id(900), depth: 32, scope: 'connected' },
     });
+    // ADR 0096: the lineage view crosses lineages, every generation by default, within the API cap.
+    expect(explorerRead({ ...base, lineage: id(900), down: 99 }, id(7), false).input).toMatchObject({ depth: 32, scope: 'connected' });
+    expect(explorerRead({ ...base, lineage: id(900), down: 2 }, id(7), false).input).toMatchObject({ depth: 2 });
     // DEFAULT D22: an unknown root starts the lineage at the focus.
     expect(explorerRead({ ...base, lineage: id(900) }, null, false).input).toMatchObject({ rootId: id(1) });
   });

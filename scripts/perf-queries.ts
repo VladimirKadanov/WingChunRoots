@@ -313,6 +313,8 @@ async function main() {
       { procedure: 'lineage.ancestors', input: 'същата личност (всички предци)', run: async (ex) => shape(await ancestorsGraph(ex, leaf, NO_EXTRAS)) },
       { procedure: 'lineage.subtree', input: 'коренът на линия 1; depth 3', run: async (ex) => shape(await subtreeGraph(ex, { rootId: root!, lineageId: null, depth: 3 }, NO_EXTRAS)) },
       { procedure: 'lineage.subtree', input: 'коренът на линия 1; depth 6 (горната граница)', run: async (ex) => shape(await subtreeGraph(ex, { rootId: root!, lineageId: null, depth: 6 }, NO_EXTRAS)) },
+      // ADR 0096: the lineage view's read, from the last generation (the longest way up, then down to the 500 cap).
+      { procedure: 'lineage.subtree', input: 'личността от последното поколение; scope connected, depth 32 (изгледът „Линия“)', run: async (ex) => shape(await subtreeGraph(ex, { rootId: leaf, lineageId: null, depth: 32, scope: 'connected' }, NO_EXTRAS)) },
       { procedure: 'lineage.paths', input: 'личността от последното поколение; limit 50', run: async (ex) => shape(await pathsGraph(ex, { focusId: leaf, limit: 50 }, NO_EXTRAS)) },
       { procedure: 'people.get', input: 'коренът на линия 1 (броят на потомците до тавана)', run: (ex) => profile(ex, root!) },
       { procedure: 'people.get', input: 'хъбът', run: (ex) => profile(ex, hub!) },
