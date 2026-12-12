@@ -815,6 +815,8 @@ const ROWS: Row[] = [
     expect: staffOnly({ moderator: 'ok', archivist: 'ok', admin: 'ok' }),
   },
   { path: 'people.videos', make: async () => ({ input: { slug: (await verifiedLink()).teacher.slug! } }), expect: everyone },
+  // ADR 0095: the parts of the system of a public person (the same answer for everyone).
+  { path: 'people.parts', make: async () => ({ input: { slug: (await verifiedLink()).teacher.slug! } }), expect: everyone },
   // ADR 0049: the Supporter badge. The own choice for every account with a profile; showing it needs the plan.
   { path: 'profile.supporter', make: async () => ({ owner: await actor('supporter-own'), input: undefined }), expect: { ...signedInOnly, owner: 'ok', member: 'ok' } },
   {
@@ -1604,6 +1606,28 @@ const ROWS: Row[] = [
       const p = await archivePair();
       const link = await addArchiveLink(world.archivist.principal, { lineageId: p.lineage.id, teacherSlug: p.teacher.slug, studentSlug: p.student.slug, source: 'A fictional register.', idempotencyKey: key() }, meta);
       return { input: { relationshipId: link.relationshipId, reason: 'M26 matrix (fictional)', idempotencyKey: key() } };
+    },
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
+  // ADR 0095: a part of the system, apart from the lineage.
+  {
+    path: 'archiveEditor.parts',
+    make: async () => {
+      const p = await archivePair();
+      return { input: { slug: p.teacher.slug } };
+    },
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
+  {
+    path: 'archiveEditor.endPart',
+    make: async () => {
+      const p = await archivePair();
+      const part = await addArchiveLink(
+        world.archivist.principal,
+        { lineageId: p.lineage.id, teacherSlug: p.teacher.slug, studentSlug: p.student.slug, taughtPart: 'Long pole', source: 'A fictional register.', idempotencyKey: key() },
+        meta,
+      );
+      return { input: { id: part.relationshipId, reason: 'Matrix (fictional)' } };
     },
     expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
   },
@@ -3109,6 +3133,12 @@ const ACTIONS: { action: string; row: string; form: FormFrom; roles: Who[]; call
     action: 'src/app/admin/archive/record-actions.ts#saveRecordVideosAction',
     row: 'archiveEditor.setVideos',
     form: (i) => ({ personId: String(i.personId), 'videos.0.title': 'Demo form', 'videos.0.url': 'https://vimeo.com/123456789' }),
+    roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'],
+  },
+  {
+    action: 'src/app/admin/archive/record-actions.ts#endRecordPartAction',
+    row: 'archiveEditor.endPart',
+    form: (i) => ({ partId: String(i.id), reason: String(i.reason) }),
     roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'],
   },
   { action: 'src/app/admin/archive/record-actions.ts#removeRecordPhotoAction', row: "gallery.remove (another account's photo, with a reason)", form: same, roles: ['anonymous', 'member', 'owner', 'moderator', 'adminNo2fa', 'archivist'] },

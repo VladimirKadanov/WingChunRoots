@@ -148,13 +148,14 @@ export async function createRecordAction(_previous: FormState, form: FormData): 
 
 /** "Add the link" (archiveEditor.addLink). */
 export async function addLinkAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const values = keepValues(form, ['lineageId', 'slug', 'teacherSlug', 'studentSlug', 'fromYear', 'toYear', 'source', 'certainty', 'publicSource', 'person'], ['createMissing']);
+  const values = keepValues(form, ['lineageId', 'slug', 'teacherSlug', 'studentSlug', 'fromYear', 'toYear', 'source', 'certainty', 'publicSource', 'person', 'taughtPart'], ['createMissing']);
   const base = lineagePage(textValue(form, 'slug', 200));
   // The person open in the outline's panel: the page comes back with them selected.
   const person = textValue(form, 'person', 200);
   const extra = SLUG.test(person) ? `&person=${person}` : '';
   const page = extra ? `${base}?${extra.slice(1)}` : base;
   let shown = false;
+  let part = false;
   let made: string[] = [];
   try {
     const result = await (await client()).archiveEditor.addLink({
@@ -168,9 +169,11 @@ export async function addLinkAction(_previous: FormState, form: FormData): Promi
       publicSource: textValue(form, 'publicSource', 600) || null,
       evidenceIds: files(form),
       createMissing: ticked(form, 'createMissing'),
+      taughtPart: textValue(form, 'taughtPart', 200) || null,
       idempotencyKey: key(form),
     });
     shown = result.shown;
+    part = result.part;
     made = result.created.filter((s) => SLUG.test(s));
   } catch (error) {
     unstable_rethrow(error);
@@ -179,7 +182,7 @@ export async function addLinkAction(_previous: FormState, form: FormData): Promi
     return formResult({ form: LINK_ADD_FORM, page, anchor: outcomeTarget(LINK_ADD_FORM, state, false) }, state);
   }
   // ADR 0093: the records this step created are named in the outcome note, with their pages.
-  redirect(doneAt(base, shown ? 'linked' : 'linked-hidden', `${extra}${made.length > 0 ? `&made=${made.join(',')}` : ''}`));
+  redirect(doneAt(base, part ? (shown ? 'part' : 'part-hidden') : shown ? 'linked' : 'linked-hidden', `${extra}${made.length > 0 ? `&made=${made.join(',')}` : ''}`));
 }
 
 /** "End this link" (archiveEditor.endLink). */

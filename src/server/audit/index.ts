@@ -39,6 +39,8 @@ export type AuditAction =
   | 'person.link_remove'
   | 'person.supporter_badge'
   | 'person.videos'
+  | 'person.part_add'
+  | 'person.part_end'
   | 'person.video_remove'
   | 'consent.withdraw'
   | 'account.deletion_request'

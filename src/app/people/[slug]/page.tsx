@@ -57,7 +57,7 @@ import { asStudentEdges, kindsOf, sameNameNotes, startYear } from '@/components/
 import { buttonVariants } from '@/components/ui/button-variants';
 import type { EventListDto } from '@/server/dto/events';
 import { PASSPORT_KIND_LABELS, type PassportDto } from '@/server/dto/passport';
-import type { LineageGraphDto, PersonProfileDto, StudentsPageDto } from '@/server/dto/public';
+import type { LineageGraphDto, PersonProfileDto, ProfilePartsDto, StudentsPageDto } from '@/server/dto/public';
 import { hasStaff2FA } from '@/server/auth/guards';
 import { getRequestPrincipal } from '@/server/auth/web';
 import { readFormResult } from '@/server/forms/flash';
@@ -69,6 +69,7 @@ import { claimProfileHref } from './claim-href';
 import { PassportRemoveForm } from './passport-remove-form';
 import { ProfileLinks, type PublicProfileLink } from './profile-links';
 import { ProfileVideos, type PublicProfileVideo } from './profile-videos';
+import { ProfileParts } from './profile-parts';
 import { SupporterBadge } from '@/components/lineage/supporter-badge';
 
 export const instant = false;
@@ -386,6 +387,20 @@ async function readVideos(profile: PersonProfileDto): Promise<PublicProfileVideo
 }
 
 /**
+ * ADR 0095: the parts of the system (the long pole) between a public person and other public people
+ * (people.parts). Any failure only leaves them out.
+ */
+async function readParts(profile: PersonProfileDto): Promise<ProfilePartsDto | null> {
+  if (profile.limited || profile.visibility !== 'public') return null;
+  try {
+    return await (await lineageClient()).people.parts({ slug: profile.slug });
+  } catch (error) {
+    if (failure(error) !== 'NOT_FOUND') console.error(`[person-page] the parts could not be loaded: ${failure(error)}`);
+    return null;
+  }
+}
+
+/**
  * ADR 0049: whether the person shows the Supporter badge (people.supporter: their own choice, on a
  * plan that includes it). Any failure only leaves it out.
  */
@@ -487,7 +502,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
   if (read.state === 'none') return <PersonNotFound />;
   if (read.state === 'failed') return <ProfileError retryHref={`/people/${encodeURIComponent(read.slug)}`} />;
   const { profile } = read;
-  const [relations, gallery, events, passport, hasCard, links, supporter, videos] = await Promise.all([
+  const [relations, gallery, events, passport, hasCard, links, supporter, videos, parts] = await Promise.all([
     readRelations(profile),
     readGallery(profile),
     readEvents(profile),
@@ -496,6 +511,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
     readLinks(profile),
     readSupporter(profile),
     readVideos(profile),
+    readParts(profile),
   ]);
   const here = `/people/${profile.slug}`;
   const query = await searchParams;
@@ -606,6 +622,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
           </Suspense>
         )}
       </LineageBoundary>
+      {parts ? <ProfileParts parts={parts} name={profile.displayName} /> : null}
       {profile.bio ? <About bio={profile.bio} /> : null}
       <ProfileLinks slug={profile.slug} links={links} staff={linksStaff} removed={linksStaff && query['link-removed'] === '1'} initial={linkOutcome} />
       <ProfileVideos slug={profile.slug} videos={videos} playing={playing} staff={linksStaff} removed={linksStaff && query['video-removed'] === '1'} initial={videoOutcome} />

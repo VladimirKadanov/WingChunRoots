@@ -26,8 +26,9 @@ import { readFormResult } from '@/server/forms/flash';
 import { pageRead, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
 import { ARCHIVE_FORM, RESTORE_FORM, TAKEDOWN_FORM } from '../../form-ids';
-import { RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_VIDEOS_FORM } from '../../../archive/form-ids';
+import { RECORD_PART_END_FORM, RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_VIDEOS_FORM } from '../../../archive/form-ids';
 import { PhotosSection, PublishSection, VideosSection } from './record-extras';
+import { PartsSection } from './record-parts';
 import { ArchiveForm, TakeDownForm } from '../../forms';
 import { translateState } from '../../text';
 import { loadErrorWords } from '@/components/admin/i18n/load-error-words';
@@ -126,7 +127,9 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
                     ? t('The photo is removed. Your reason is in the audit log.')
                     : query.done === 'videos-saved'
                       ? t('The videos are saved.')
-                      : null;
+                      : query.done === 'part-ended'
+                        ? t('The part is ended and off both profiles. Your reason is kept.')
+                        : null;
   // Owner feedback 2026-12-11 (ADR 0092): the archive's own parts of the record, for its editors.
   const media = record.editable ? await pageRead(orMissing(serverClient(await headers(), guard.principal).archiveEditor.media({ slug: record.slug }))) : null;
   const archiveMedia = media && media !== 'missing' && media.editable ? media : null;
@@ -145,6 +148,14 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
     }
   }
   const videosResult = await readFormResult(RECORD_VIDEOS_FORM, query.outcome);
+  // ADR 0095: the parts of the system the record learned and taught, apart from the lineage.
+  const partsRead = record.editable ? await pageRead(orMissing(serverClient(await headers(), guard.principal).archiveEditor.parts({ slug: record.slug }))) : null;
+  const parts = partsRead && partsRead !== 'missing' ? partsRead.parts : [];
+  const partResults = new Map<string, NonNullable<Awaited<ReturnType<typeof readFormResult>>>>();
+  for (const part of parts) {
+    const result = translated(await readFormResult(`${RECORD_PART_END_FORM}-${part.id}`, query.outcome));
+    if (result) partResults.set(part.id, result);
+  }
   const showPublish = archiveMedia !== null && record.visibility !== 'public' && !record.takeDown.held;
 
   return (
@@ -221,6 +232,7 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
             </ul>
           </section>
         ) : null}
+        {parts.length > 0 ? <PartsSection t={t} slug={record.slug} parts={parts} results={partResults} /> : null}
         {/* Walkthrough 2026-12-11 (ADR 0093): last, and only for a record that is shown or held. */}
         {record.takeDown.held || (record.takeDown.allowed && record.visibility === 'public') ? (
           <section aria-labelledby="record-public" className="grid gap-2">

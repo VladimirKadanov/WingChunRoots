@@ -65,6 +65,11 @@ function doneText(t: AdminT, done: string): string | null {
       return t(
         'The link is verified. It stays off the public pages until both records are public: a record whose life status is not known is shown once a death is established.',
       );
+    // ADR 0095: a part of the system only, kept apart from the lineage.
+    case 'part':
+      return t('The part is recorded and shown on both profiles. It is not a link of the lineage, so the tree does not show it.');
+    case 'part-hidden':
+      return t('The part is recorded. It is shown on both profiles once both records are public; the tree does not show it.');
     case 'ended':
       return t('The link is ended and off the public pages. Its history and your reason are kept.');
     default:
@@ -564,6 +569,7 @@ export default async function ArchiveLineagePage({ params, searchParams }: { par
               initial={addResult}
               person={person || undefined}
               pick={{ teacher: archivePickWords(t, t('Choose the teacher')), student: archivePickWords(t, t('Choose the student')) }}
+              part={{ label: t('Part taught'), hint: t('Empty: the whole system. For one part only, such as Long pole: shown on both profiles, not in the tree.') }}
             />
           </div>
         </Section>

@@ -19,3 +19,6 @@ export const RECORD_VIDEO_ROWS = 20;
 
 /** The largest photo of a record, in MB (as a member's gallery photo, src/components/gallery/rpc.tsx MAX_MB). */
 export const RECORD_PHOTO_MAX_MB = 5;
+
+/** ADR 0095: "End this part" on a record's page, one form per part (`${RECORD_PART_END_FORM}-<id>`). */
+export const RECORD_PART_END_FORM = 'archive-record-part-end';

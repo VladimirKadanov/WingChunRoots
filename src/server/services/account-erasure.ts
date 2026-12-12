@@ -232,6 +232,9 @@ export const USER_REFERENCES: readonly UserReference[] = [
   // ADR 0074: a claim link stays with the organization and the record.
   { table: 'organization_claim_link', column: 'created_by_user_id', action: 'clear', why: 'a claim link an organization’s admin made' },
   { table: 'organization_claim_link', column: 'used_by_user_id', action: 'clear', why: 'a claim link the account used (its claim is erased with it)' },
+  // ADR 0095: a part of the system the account entered or ended in the archive stays with the records.
+  { table: 'part_teaching', column: 'created_by_user_id', action: 'clear', why: 'a part of the system the account recorded in the archive' },
+  { table: 'part_teaching', column: 'ended_by_user_id', action: 'clear', why: 'as above' },
   { table: 'passport_certificate', column: 'created_by_user_id', action: 'clear', why: 'passport entries the account wrote' },
   { table: 'passport_certificate', column: 'withdrawn_by_user_id', action: 'clear', why: 'as above' },
   { table: 'passport_certificate', column: 'removed_by_user_id', action: 'clear', why: 'as above' },

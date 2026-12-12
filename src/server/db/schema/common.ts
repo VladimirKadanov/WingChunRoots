@@ -81,6 +81,8 @@ export const DATE_PRECISIONS = ['year', 'month', 'day', 'unknown'] as const;
  */
 export const LINK_CERTAINTIES = ['documented', 'traditional', 'disputed'] as const;
 export const PUBLIC_SOURCE_MAX = 300;
+/** ADR 0095: the longest name of a part of the system one person taught another ("Long pole"). */
+export const PART_TAUGHT_MAX = 80;
 export const PERSON_ERA_MAX = 60;
 /** Walkthrough 2026-12-11 (ADR 0093): the years of birth and death of a historical record. */
 export const PERSON_YEAR_MIN = 1000;

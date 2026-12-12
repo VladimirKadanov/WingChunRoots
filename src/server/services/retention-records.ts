@@ -81,6 +81,8 @@ export const PERSON_LIVE_TIES: readonly (readonly [table: string, ...columns: st
   ['organization_import_row', 'person_id'],
   ['organization_membership', 'person_id'],
   ['organization_teacher_claim', 'student_person_id', 'teacher_person_id'],
+  // ADR 0095: a part of the system the archive recorded (the long pole) is a tie of both people.
+  ['part_teaching', 'teacher_person_id', 'student_person_id'],
   ['passport_certificate', 'person_id'],
   ['passport_exam', 'person_id', 'teacher_person_id', 'examiner_person_id'],
   ['passport_rank', 'person_id', 'teacher_person_id'],
