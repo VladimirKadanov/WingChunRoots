@@ -24,7 +24,7 @@ import { serverClient } from '@/server/rpc/server';
 import { archiveEditorOptions, type ArchiveRecordRef } from '@/server/services/archive-editor';
 import { PEOPLE_FILTERS } from '@/server/services/archive-grids';
 import { RECORD_CREATE_FORM, RECORD_MERGE_FORM } from '../form-ids';
-import { CreateRecordForm } from '../forms';
+import { CreateRecordForm } from '../record-create-form';
 import { CardLabel, cell, Chip, Chips, Column, CountLine, fieldClass, Header, Missing, Pager, rowClass, tableClass, theadClass } from '../grid-parts';
 import { archiveLoadError, scriptLabel } from '../labels';
 import { MergeRecordForm } from '../merge-record-form';

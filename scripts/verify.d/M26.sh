@@ -97,7 +97,7 @@ check "openapi.json has the archive editor's paths" bash -c "grep -q '/archive-e
 check "both pages are in e2e/routes.ts (axe in both themes)" bash -c "grep -qF \"path: '/admin/archive'\" e2e/routes.ts && grep -qF \"path: '/admin/archive/lineages/\" e2e/routes.ts"
 check "/admin links to the editor for archivists and administrators" grep -q 'href="/admin/archive"' src/app/admin/page.tsx
 check "status is said in words, never only by colour" bash -c "grep -q \"'Not public'\" src/app/admin/archive/parts.tsx && grep -q \"'Ended'\" '$LINEAGE_PAGE' && grep -q 'Not in the explorer yet' '$HOME_PAGE'"
-refute "no 100vh, window.open or Radix asChild in the new pages" grep -nE "100vh|window\.open|asChild" "$HOME_PAGE" "$LINEAGE_PAGE" "$FORMS"
+refute "no 100vh, window.open or Radix asChild in the new pages" grep -nE "100vh|window\.open|asChild" "$HOME_PAGE" "$LINEAGE_PAGE" "$FORMS" src/app/admin/archive/record-create-form.tsx
 
 # 8. Tests -------------------------------------------------------------------------------------------
 check "E2E test: the editor end to end" grep -qF '@M26 an administrator records two historical teachers, a lineage and a verified link with its source' "$SPEC"

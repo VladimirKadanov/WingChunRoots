@@ -5,6 +5,7 @@
 // the JavaScript of every account and dashboard form and those routes sit at their 170 kB budget
 // (scripts/check-bundle-budget.mjs); only the forms that use it pay for it.
 
+import type { ClipboardEventHandler } from 'react';
 import { useFormStatus } from 'react-dom';
 
 import { type BaseFieldProps, describedBy, FieldError, fieldClassName, FieldLabel, Hint } from '@/components/account/fields';
@@ -29,7 +30,8 @@ export function TextAreaField({
   lang,
   defaultValue,
   className,
-}: BaseFieldProps & { maxLength: number; rows?: number; lang?: string; defaultValue?: string; className?: string }) {
+  onPaste,
+}: BaseFieldProps & { maxLength: number; rows?: number; lang?: string; defaultValue?: string; className?: string; onPaste?: ClipboardEventHandler<HTMLTextAreaElement> }) {
   const id = fieldId(form, name);
   const error = state.status === 'error' ? state.fields?.[name] : undefined;
   const hintId = hint ? `${id}-hint` : undefined;
@@ -48,6 +50,7 @@ export function TextAreaField({
         defaultValue={state.values?.[name] ?? defaultValue}
         autoFocus={autoFocus}
         readOnly={pending}
+        onPaste={onPaste}
         aria-invalid={error ? true : undefined}
         aria-errormessage={error ? errorId : undefined}
         aria-describedby={describedBy(hintId, error && errorId)}

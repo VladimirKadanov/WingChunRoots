@@ -52,6 +52,7 @@ import {
 } from '@/lib/profile-form';
 import { saveProfileAction } from './actions';
 import { BIO_MARKS_HINT } from '@/lib/bio-hint';
+import { pasteBio } from '@/lib/bio-paste-handler';
 
 const FORM_NAME = 'profile';
 
@@ -647,6 +648,7 @@ export function ProfileEditor({
             rows={5}
             maxLength={options.bioMaxLength}
             readOnly={pending}
+            onPaste={pasteBio}
             lang={values.bioLang}
             aria-invalid={error('bio') ? true : undefined}
             aria-errormessage={error('bio') ? `${bioId}-error` : undefined}

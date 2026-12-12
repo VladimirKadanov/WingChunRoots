@@ -60,3 +60,31 @@ test('@M04 a public biography keeps its paragraphs, line breaks and simple marks
   await about.getByText('Show less').click();
   await expect(about.locator('p[aria-hidden="true"]')).toContainText('Trained every evening in a made-up hall. Teachers Demo Teacher One;');
 });
+
+// A paste from Word: the clipboard's HTML (Word's own list paragraphs, <b>, <i>, a heading and a
+// link) becomes the marks in the field; a script in it is never run or kept.
+const WORD_HTML = `<html xmlns:o="urn:schemas-microsoft-com:office:office"><head><style>p.MsoNormal{margin:0}</style></head><body>
+<h1>Early years</h1>
+<p class=MsoNormal>Trained <b>every evening</b> in a <i>made-up</i> hall.<o:p></o:p></p>
+<p class=MsoNormal>A second paragraph with <a href="https://example.test/demo">the demo site</a>.<script>window.__pasted = true</script></p>
+<p class=MsoListParagraphCxSpFirst style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>·<span>&nbsp;&nbsp;</span></span>Demo Teacher One</p>
+<p class=MsoListParagraphCxSpLast style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>·<span>&nbsp;&nbsp;</span></span>Demo Teacher Two</p>
+</body></html>`;
+
+test('@M04 pasting formatted text from Word into the biography keeps its formatting as marks', async ({ page }) => {
+  await freshAccount(page, { name: 'Demo Pasting Example' });
+  await page.goto('/dashboard/profile');
+  const field = page.locator('textarea[name="bio"]').filter({ visible: true });
+  await field.fill('');
+  await field.focus();
+  await field.evaluate((el, html) => {
+    const data = new DataTransfer();
+    data.setData('text/html', html);
+    data.setData('text/plain', 'plain fallback');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, WORD_HTML);
+  await expect(field).toHaveValue(
+    ['## Early years', 'Trained **every evening** in a *made-up* hall.', 'A second paragraph with [the demo site](https://example.test/demo).', '- Demo Teacher One\n- Demo Teacher Two'].join('\n\n'),
+  );
+  expect(await page.evaluate(() => (window as { __pasted?: boolean }).__pasted)).toBeUndefined();
+});
