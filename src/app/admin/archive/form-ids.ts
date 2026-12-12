@@ -19,3 +19,7 @@ export const RECORD_VIDEO_ROWS = 20;
 
 /** The largest photo of a record, in MB (as a member's gallery photo, src/components/gallery/rpc.tsx MAX_MB). */
 export const RECORD_PHOTO_MAX_MB = 5;
+
+/** Tester feedback 2026-12-12 (ADR 0094): the record page's ranks, and how many rows the form offers. */
+export const RECORD_RANKS_FORM = 'archive-record-ranks';
+export const RECORD_RANK_ROWS = 10;

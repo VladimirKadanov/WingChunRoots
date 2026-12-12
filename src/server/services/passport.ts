@@ -433,6 +433,9 @@ interface EntrySource extends Record<string, unknown> {
   certificate_width: number | null;
   certificate_height: number | null;
   created_at: string | Date;
+  /** ADR 0094: a rank's description and whether the archive recorded it. */
+  description?: string | null;
+  by_archive?: boolean | null;
 }
 
 function entryOf(r: EntrySource): PassportEntryDto {
@@ -454,6 +457,8 @@ function entryOf(r: EntrySource): PassportEntryDto {
     photos: [],
     school: null,
     createdAt: iso(r.created_at),
+    description: r.kind === 'rank' ? (r.description ?? null) : null,
+    byArchive: r.kind === 'rank' && r.by_archive === true,
   };
 }
 
@@ -598,6 +603,8 @@ async function trainingEntries(db: Executor, personId: string): Promise<Passport
       image: null,
       photos: [],
       createdAt: iso(r.created_at),
+      description: null,
+      byArchive: false,
     };
   });
 }
@@ -605,7 +612,7 @@ async function trainingEntries(db: Executor, personId: string): Promise<Passport
 // --- passport.get ----------------------------------------------------------------------------------
 
 const PUBLIC_ENTRY_COLUMNS = sql.raw(`kind, id, on_date, precision, title, progress, organization_slug, organization_name, examiner_slug, examiner_name, examiner_lang,
-  teacher_slug, teacher_name, teacher_lang, event_slug, event_kind, certificate_sha256, certificate_width, certificate_height, created_at`);
+  teacher_slug, teacher_name, teacher_lang, event_slug, event_kind, certificate_sha256, certificate_width, certificate_height, created_at, description, by_archive`);
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -621,7 +628,7 @@ export async function passportGet(_principal: Principal | null, raw: z.input<typ
   const found = await db.execute<{ id: string; slug: string }>(sql`SELECT id, slug FROM v_public_person WHERE slug = ${wanted}`);
   const row = found.rows[0];
   if (!row) throw notFound(NO_PASSPORT);
-  const { plan, level } = await planOf(db, row.id);
+  const { plan, level, userId } = await planOf(db, row.id);
   const [entries, teachers, startYear, training] = await Promise.all([
     db
       .execute<EntrySource>(sql`SELECT ${PUBLIC_ENTRY_COLUMNS} FROM v_public_passport WHERE person_id = ${row.id}::uuid`)
@@ -633,7 +640,8 @@ export async function passportGet(_principal: Principal | null, raw: z.input<typ
     // ADR 0047: the training periods join the timeline of a featured profile.
     level === 'full' && featuredIncluded(plan) ? trainingEntries(db, row.id) : Promise.resolve([]),
   ]);
-  const currentRank = currentOf(entries.filter((e) => e.kind === 'rank'));
+  const ranks = entries.filter((e) => e.kind === 'rank');
+  const currentRank = currentOf(ranks);
   return toPublicPassport({
     slug: row.slug,
     level,
@@ -643,6 +651,8 @@ export async function passportGet(_principal: Principal | null, raw: z.input<typ
     // DEFAULT M19 (question 3): the basic passport is the current rank, the teachers and the start
     // year; the examinations, skills, certificates and events wait, kept, for a plan that shows them.
     timeline: level === 'full' ? timelineByYear([...entries, ...training]) : [],
+    // ADR 0094: a record without an account shows all its ranks (the archive's history of them).
+    ranks: userId === null ? timelineByYear(ranks).flatMap((y) => y.items) : [],
   });
 }
 
@@ -676,7 +686,7 @@ async function ownEntries(db: Executor, personId: string, organizationIds: reado
            NULL AS examiner_slug, NULL AS examiner_name, NULL AS examiner_lang, tp.slug AS teacher_slug, ${name('tp')} AS teacher_name, ${lang('tp')} AS teacher_lang,
            NULL AS event_slug, NULL AS event_kind, NULL AS certificate_sha256, NULL::int AS certificate_width, NULL::int AS certificate_height, r.created_at,
            r.visibility, r.created_by_user_id, r.correction_note, r.correction_at, (r.teacher_person_id IS NULL) AS writer_organization, r.organization_id, r.teacher_person_id,
-           false AS waiting, EXISTS (SELECT 1 FROM naming_request nr WHERE nr.rank_id = r.id) AS naming_waiting
+           false AS waiting, EXISTS (SELECT 1 FROM naming_request nr WHERE nr.rank_id = r.id) AS naming_waiting, r.description, r.by_archive
       FROM passport_rank r LEFT JOIN v_public_organization o ON o.id = r.organization_id LEFT JOIN person tp ON tp.id = r.teacher_person_id AND tp.deleted_at IS NULL
      WHERE r.person_id = ${personId}::uuid AND r.status = 'active'
     UNION ALL
@@ -684,7 +694,7 @@ async function ownEntries(db: Executor, personId: string, organizationIds: reado
            ep.slug, ep.display_name, ${lang('ep')}, tp.slug, ${name('tp')}, ${lang('tp')},
            NULL, NULL, NULL, NULL::int, NULL::int, x.created_at,
            x.visibility, x.created_by_user_id, x.correction_note, x.correction_at, (x.teacher_person_id IS NULL), x.organization_id, x.teacher_person_id,
-           false, EXISTS (SELECT 1 FROM naming_request nr WHERE nr.exam_id = x.id)
+           false, EXISTS (SELECT 1 FROM naming_request nr WHERE nr.exam_id = x.id), NULL, false
       FROM passport_exam x LEFT JOIN v_public_organization o ON o.id = x.organization_id LEFT JOIN v_public_person ep ON ep.id = x.examiner_person_id
            LEFT JOIN person tp ON tp.id = x.teacher_person_id AND tp.deleted_at IS NULL
      WHERE x.person_id = ${personId}::uuid AND x.status = 'active'
@@ -693,7 +703,7 @@ async function ownEntries(db: Executor, personId: string, organizationIds: reado
            NULL, NULL, NULL, tp.slug, ${name('tp')}, ${lang('tp')},
            NULL, NULL, NULL, NULL::int, NULL::int, k.created_at,
            k.visibility, k.created_by_user_id, k.correction_note, k.correction_at, (k.teacher_person_id IS NULL), k.organization_id, k.teacher_person_id,
-           false, EXISTS (SELECT 1 FROM naming_request nr WHERE nr.skill_id = k.id)
+           false, EXISTS (SELECT 1 FROM naming_request nr WHERE nr.skill_id = k.id), NULL, false
       FROM passport_skill k LEFT JOIN v_public_organization o ON o.id = k.organization_id LEFT JOIN person tp ON tp.id = k.teacher_person_id AND tp.deleted_at IS NULL
      WHERE k.person_id = ${personId}::uuid AND k.status = 'active'
     UNION ALL
@@ -701,7 +711,7 @@ async function ownEntries(db: Executor, personId: string, organizationIds: reado
            NULL, NULL, NULL, NULL, NULL, NULL,
            NULL, NULL, c.sha256, c.width, c.height, c.created_at,
            c.visibility, c.created_by_user_id, NULL, NULL, false, NULL, NULL::uuid,
-           false, false
+           false, false, NULL, false
       FROM passport_certificate c
      WHERE c.person_id = ${personId}::uuid AND c.status = 'active'
     UNION ALL
@@ -709,7 +719,7 @@ async function ownEntries(db: Executor, personId: string, organizationIds: reado
            NULL, NULL, NULL, tp.slug, ${name('tp')}, ${lang('tp')},
            e.slug, e.kind, NULL, NULL::int, NULL::int, a.created_at,
            a.visibility, a.created_by_user_id, NULL, NULL, false, NULL, a.teacher_person_id,
-           (a.status = 'pending'), false
+           (a.status = 'pending'), false, NULL, false
       FROM event_attendance a JOIN event e ON e.id = a.event_id AND e.status <> 'removed' LEFT JOIN person tp ON tp.id = a.teacher_person_id AND tp.deleted_at IS NULL
      WHERE a.person_id = ${personId}::uuid AND ${includeClaims ? sql`a.status IN ('active', 'pending')` : sql`a.status = 'active'`}`);
   const rows = result.rows as OwnRow[];

@@ -345,6 +345,10 @@ export const PASSPORT_TEXT_MAX = 120;
 export const RANK_LADDER_MAX = 30;
 /** M19: the longest proposed correction and the longest reason of staff. */
 export const PASSPORT_NOTE_MAX = 1000;
+/** ADR 0094: the longest description of a rank (what it means, where it is recorded). */
+export const PASSPORT_RANK_DESCRIPTION_MAX = 500;
+/** ADR 0094: the most ranks the archive keeps on one record. */
+export const ARCHIVE_RANKS_MAX = 10;
 /** M19: the longest title of a certificate. */
 export const PASSPORT_TITLE_MAX = 200;
 /** DEFAULT M19 (question 4): at most this many certificates kept on one passport (removed ones apart). */

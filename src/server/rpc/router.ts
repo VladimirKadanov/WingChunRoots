@@ -121,6 +121,7 @@ import {
   sendInvitationInput,
 } from '../services/invitations';
 import { claimGetInput, claimRequestInput, getClaimOption, requestProfileClaim } from '../services/profile-claims';
+import { archiveRanks, archiveRanksInput, archiveSetRanksInput, setArchiveRanks } from '../services/archive-ranks';
 import { addArchivePhoto, archiveAddPhotoInput, archiveMedia, archiveMediaInput, archiveSetProfilePhotoInput, archiveSetVideosInput, setArchiveProfilePhoto, setArchiveVideos } from '../services/archive-media';
 import { getPhoto, photoGetInput, photoRemoveInput, photoUploadInput, removePhoto, uploadPhoto } from '../services/photos';
 import {
@@ -1326,6 +1327,20 @@ export const router = {
       .route({ method: 'POST', path: '/archive-editor/records/videos', summary: 'Replace the videos of a record kept by the archive, in order (a title and a YouTube or Vimeo address each, at most 20); audited' })
       .input(archiveSetVideosInput)
       .handler(({ context, input }) => setArchiveVideos(context.principal, input, context.meta)),
+    // Tester feedback 2026-12-12 (docs/adr/0094-archive-ranks.md): the ranks of a record without an owner.
+    ranks: staffWithSecondFactor
+      .route({ method: 'GET', path: '/archive-editor/records/{slug}/ranks', summary: 'The ranks the archive recorded on a record, the latest first, and whether this staff member may change them (an archivist or an administrator)' })
+      .input(archiveRanksInput)
+      .handler(({ context, input }) => archiveRanks(context.principal, input)),
+    setRanks: staffWithSecondFactor
+      .route({
+        method: 'POST',
+        path: '/archive-editor/records/ranks',
+        summary:
+          'Replace the ranks the archive records on a record without an owner (a rank, an optional date and description each, at most 10): a row with an id changes that rank, one without adds a rank, a saved rank left out is withdrawn; public on the profile as “Recorded by the archive”; audited',
+      })
+      .input(archiveSetRanksInput)
+      .handler(({ context, input }) => setArchiveRanks(context.principal, input, context.meta)),
     // Journey review P2-10 (docs/adr/0086-archive-duplicates.md): one record entered twice becomes one.
     mergeRecord: staffWithSecondFactor
       .route({

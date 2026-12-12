@@ -2,7 +2,8 @@
 
 // The Server Actions of a record's page for the staff who keep the archive (owner feedback
 // 2026-12-11, docs/adr/0092-archive-records-public.md): thin wrappers over archiveEditor.publishRecord,
-// archiveEditor.addPhoto, archiveEditor.setProfilePhoto, gallery.remove and archiveEditor.setVideos
+// archiveEditor.addPhoto, archiveEditor.setProfilePhoto, gallery.remove, archiveEditor.setVideos and
+// archiveEditor.setRanks (ADR 0094)
 // (src/server/rpc/parity.ts), called in-process with this request's session, so the forms and
 // /api/v1 run the same checks. The forms are Server Components: every answer goes back through the
 // page (keepFormResult), opened at the form's message or, on success, at the outcome note.
@@ -19,7 +20,7 @@ import { getRequestPrincipal } from '@/server/auth/web';
 import { keepFormResult } from '@/server/forms/flash';
 import { formStateFromFailure, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
-import { RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM } from './form-ids';
+import { RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_RANK_ROWS, RECORD_RANKS_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM } from './form-ids';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-z0-9-]{1,120}$/;
@@ -129,4 +130,50 @@ export async function saveRecordVideosAction(_previous: FormState, form: FormDat
     return;
   }
   redirect(doneAt(page, 'videos-saved'));
+}
+
+/**
+ * "Save the ranks" (archiveEditor.setRanks, ADR 0094): the rows with a rank, in order. A saved rank
+ * whose row is emptied is left out, so the service withdraws it.
+ */
+export async function saveRecordRanksAction(_previous: FormState, form: FormData): Promise<void> {
+  const values: Record<string, string> = {};
+  const rows: { id: string | null; rank: string; date: string; description: string; row: number }[] = [];
+  for (let i = 0; i < RECORD_RANK_ROWS; i++) {
+    const id = uuid(form, `ranks.${i}.id`);
+    const rank = String(form.get(`ranks.${i}.rank`) ?? '').slice(0, 480);
+    const date = String(form.get(`ranks.${i}.date`) ?? '').slice(0, 40);
+    const description = String(form.get(`ranks.${i}.description`) ?? '').slice(0, 2000);
+    values[`ranks.${i}.id`] = id;
+    values[`ranks.${i}.rank`] = rank;
+    values[`ranks.${i}.date`] = date;
+    values[`ranks.${i}.description`] = description;
+    // A row is kept when it names a rank, or has a date or a description (then the rank is missing).
+    if (rank.trim() || date.trim() || description.trim()) rows.push({ id: id || null, rank, date, description, row: i });
+  }
+  const page = recordPage(form);
+  try {
+    await (await client()).archiveEditor.setRanks({
+      personId: uuid(form, 'personId'),
+      ranks: rows.map(({ id, rank, date, description }) => ({ id, rank, date: date || null, description: description || null })),
+    });
+  } catch (error) {
+    unstable_rethrow(error);
+    if (rpcErrorCode(error) === 'UNAUTHORIZED') redirect(`/sign-in?next=${encodeURIComponent(page)}`);
+    if (rpcErrorCode(error) === 'SECOND_FACTOR_REQUIRED') redirect(`/account/security?next=${encodeURIComponent(page)}`);
+    const state = formStateFromFailure(error, values);
+    // The service names the rows it was sent; the form names the rows on the page.
+    if (state.fields) {
+      state.fields = Object.fromEntries(
+        Object.entries(state.fields).map(([key, message]) => {
+          const match = /^ranks\.(\d+)\.(rank|date|description)$/.exec(key);
+          const row = match ? rows[Number(match[1])]?.row : undefined;
+          return [row === undefined ? key : `ranks.${row}.${match![2]}`, message];
+        }),
+      );
+    }
+    await keepFormResult({ form: RECORD_RANKS_FORM, page, anchor: outcomeTarget(RECORD_RANKS_FORM, state, true) }, state);
+    return;
+  }
+  redirect(doneAt(page, 'ranks-saved'));
 }

@@ -195,7 +195,7 @@ export const vPublicEvent = pgView('v_public_event', {
  * An examiner or a teacher appears only while v_public_person shows them, an organization only
  * while v_public_organization does, an event only while v_public_event shows it published. Never an
  * account, a storage key (a certificate by id and content hash only), a proposed correction or a
- * reason of staff. Only app_rw reads it: the passport service filters it by the plan of the
+ * reason of staff. ADR 0094 appended `description` and `by_archive` (ranks only). Only app_rw reads it: the passport service filters it by the plan of the
  * passport's account (In scope 4), so app_public_ro keeps exactly its views.
  */
 export const vPublicPassport = pgView('v_public_passport', {
@@ -222,4 +222,8 @@ export const vPublicPassport = pgView('v_public_passport', {
   certificateWidth: integer('certificate_width'),
   certificateHeight: integer('certificate_height'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  /** ADR 0094: a rank's description (null for every other kind). */
+  description: text('description'),
+  /** ADR 0094: a rank the archive's staff recorded on a record without an owner. */
+  byArchive: boolean('by_archive').notNull(),
 }).existing();
