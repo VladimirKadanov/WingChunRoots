@@ -11,5 +11,12 @@ export function pasteBio(event: ClipboardEvent<HTMLTextAreaElement>) {
   event.preventDefault();
   const html = data.getData('text/html');
   const plain = data.getData('text/plain');
-  void import('./bio-paste').then((m) => m.pasteInto(field, html, plain));
+  // Never blocks a paste (WCAG 3.3.8): if the converter cannot load, the plain text goes in.
+  void import('./bio-paste').then(
+    (m) => m.pasteInto(field, html, plain),
+    () => {
+      field.focus();
+      document.execCommand('insertText', false, plain);
+    },
+  );
 }
