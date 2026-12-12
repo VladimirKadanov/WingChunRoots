@@ -1612,18 +1612,40 @@ test.describe('focus and selection (ADR 0054)', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Demo Lineage A');
     await expect(page.locator('[data-focus-tag]')).toHaveCount(0);
     await settledView(page);
-    // A person on screen who is neither the root nor the focus.
+    // ADR 0096: the Lineage view also draws the root's own teachers, its top row, where a shorter
+    // pane puts the zoom buttons (the next heading can take two lines on a phone), and the view then
+    // rightly moves a person there out from under them. So the person is chosen below the root, and
+    // the graph is dragged to bring them to the left of the pane, clear of every overlay.
+    const above = await getDb().execute<{ id: string }>(
+      sql`WITH RECURSIVE up(id) AS (SELECT ${root}::uuid UNION SELECT e.teacher_person_id FROM v_public_edge e JOIN up ON e.student_person_id = up.id) SELECT id::text AS id FROM up`,
+    );
+    // A person drawn below the root who is neither the root nor the focus.
     const chosen = await page.evaluate(
-      ({ skip }) => {
+      ({ skip, root }) => {
         const pane = document.querySelector('.react-flow')!.getBoundingClientRect();
+        const rootBox = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${root}"]`)!.getBoundingClientRect();
         const nodes = [...document.querySelectorAll<HTMLElement>('.react-flow__node[data-id]')].filter((el) => {
           const box = el.getBoundingClientRect();
-          return !skip.includes(el.dataset.id!) && !el.dataset.id!.startsWith('more:') && box.top > pane.top && box.bottom < pane.top + pane.height / 2 && box.left > pane.left && box.right < pane.right - 80;
+          return !skip.includes(el.dataset.id!) && !el.dataset.id!.startsWith('more:') && box.top > rootBox.bottom && box.top > pane.top && box.bottom < pane.bottom && box.left > pane.left && box.right < pane.right;
         });
         return nodes[0]!.dataset.id!;
       },
-      { skip: [start, root] },
+      { skip: [start, ...above.rows.map((r) => r.id)], root },
     );
+    await page.locator('.react-flow__pane').evaluate((pane, id) => {
+      const node = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)!.getBoundingClientRect();
+      const box = pane.getBoundingClientRect();
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      const dx = box.x + 24 - node.x;
+      const dy = box.y + box.height * 0.4 - node.y;
+      const fire = (el: EventTarget, type: string, cx: number, cy: number) =>
+        el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, button: 0, buttons: type === 'mouseup' ? 0 : 1, clientX: cx, clientY: cy }));
+      fire(pane, 'mousedown', x, y);
+      for (let step = 1; step <= 8; step++) fire(window, 'mousemove', x + (dx * step) / 8, y + (dy * step) / 8);
+      fire(window, 'mouseup', x + dx, y + dy);
+    }, chosen);
+    await settledView(page);
     await nodeOf(page, chosen).click();
     const panel = page.getByTestId('explorer-panel');
     await expect(panel).toBeVisible();
