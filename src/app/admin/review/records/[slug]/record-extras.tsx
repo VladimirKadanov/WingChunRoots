@@ -283,6 +283,8 @@ export function RanksSection({ t, ranks, state }: { t: AdminT; ranks: ArchiveRan
     description: current.values?.[`ranks.${i}.description`] ?? ranks.ranks[i]?.description ?? '',
   }));
   const fields = current.status === 'error' ? (current.fields ?? {}) : {};
+  // TextAreaField shows its error as given: the words of the panel's language.
+  const translatedState: FormState = current.status === 'error' ? { ...current, fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, t(v)])) } : IDLE;
   const formError = current.status === 'error' ? (fields.ranks ?? (Object.keys(fields).length === 0 ? current.message : null)) : null;
   const error = (key: string, id: string) =>
     fields[key] ? (
@@ -324,7 +326,7 @@ export function RanksSection({ t, ranks, state }: { t: AdminT; ranks: ArchiveRan
                   </div>
                   <div className="grid gap-1.5">
                     <label htmlFor={id('date')} className="text-sm font-semibold">
-                      {t('Date (optional)')}
+                      {t('Date')} <span className="font-normal text-fg-muted">{t('(optional)')}</span>
                     </label>
                     <input
                       id={id('date')}
@@ -342,22 +344,7 @@ export function RanksSection({ t, ranks, state }: { t: AdminT; ranks: ArchiveRan
                     {error(`ranks.${i}.date`, `${id('date')}-error`)}
                   </div>
                 </div>
-                <div className="grid gap-1.5">
-                  <label htmlFor={id('description')} className="text-sm font-semibold">
-                    {t('Description (optional)')}
-                  </label>
-                  <textarea
-                    id={id('description')}
-                    name={`ranks.${i}.description`}
-                    defaultValue={row.description}
-                    maxLength={500}
-                    rows={2}
-                    aria-invalid={invalid('description')}
-                    aria-describedby={describedBy('description')}
-                    className={`${fieldClassName} py-3`}
-                  />
-                  {error(`ranks.${i}.description`, `${id('description')}-error`)}
-                </div>
+                <TextAreaField form={form} name={`ranks.${i}.description`} label={t('Description')} optional maxLength={500} rows={2} defaultValue={row.description} state={translatedState} />
               </li>
             );
           })}
