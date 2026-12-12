@@ -43,6 +43,11 @@ export const MAX_FANOUT = 100;
 export const MAX_SUBTREE_DEPTH = 6;
 /** Bound of the ancestor and route walks; a deeper record is not expected in Wing Chun. */
 export const ANCESTOR_DEPTH = 32;
+/**
+ * Connected lineages (ADR 0096): generations below the lineage's root a connected subtree may
+ * reach. The walk stops at NODE_CAP people first in any real record.
+ */
+export const MAX_CONNECTED_DEPTH = ANCESTOR_DEPTH;
 export const MAX_PATHS = 200;
 /** Complete routes counted for "N more routes". */
 export const PATHS_COUNT_CAP = 1000;
@@ -347,12 +352,12 @@ SELECT id::text AS id FROM up GROUP BY id ORDER BY min(depth), id LIMIT ${NODE_C
  */
 export async function subtreeNodeIds(
   ex: Executor,
-  input: { rootId: string; lineageId: string | null; depth: number },
+  input: { rootId: string; lineageId: string | null; depth: number; starts?: readonly string[] },
   extras: ViewerExtras,
 ): Promise<string[]> {
   const lineage = input.lineageId;
-  const seen = [input.rootId];
-  let frontier = [input.rootId];
+  const seen = [...(input.starts ?? [input.rootId])];
+  let frontier = [...seen];
   for (let generation = 1; generation <= input.depth && frontier.length > 0 && seen.length <= NODE_CAP; generation += 1) {
     const next = await rows<{ id: string }>(
       ex,
@@ -876,11 +881,65 @@ export async function ancestorsGraph(ex: Executor, focusId: string, extras: View
   return assembleGraph(ex, ids, extras, { focusId });
 }
 
-export async function subtreeGraph(
-  ex: Executor,
-  input: { rootId: string; lineageId: string | null; depth: number },
-  extras: ViewerExtras,
-): Promise<LineageGraphDto> {
+/** The input of a subtree read (lineage.subtree, lineage.ts subtreeInput). */
+export interface SubtreeArgs {
+  rootId: string;
+  lineageId: string | null;
+  depth: number;
+  /** 'lineage' when left out. */
+  scope?: 'lineage' | 'connected';
+}
+
+/**
+ * Connected lineages (ADR 0096): the earliest recorded teachers above `rootId`, in any lineage
+ * (the people of its ancestor walk who have no teacher themselves; `rootId` itself when it has
+ * none), each with how many generations above `rootId` it is (the longest way down when there
+ * are several). A record whose ancestors loop back without an earliest teacher starts at `rootId`.
+ */
+export async function familyTops(ex: Executor, rootId: string, extras: ViewerExtras): Promise<{ id: string; above: number }[]> {
+  const list = await rows<{ id: string; above: number }>(
+    ex,
+    sql`
+WITH RECURSIVE ${extraCte(extras)},
+up(id, depth) AS (
+  SELECT ${rootId}::uuid, 0
+  UNION
+  SELECT e.teacher_id, up.depth + 1
+    FROM up
+    CROSS JOIN LATERAL (
+      SELECT pe.teacher_person_id AS teacher_id FROM v_public_edge pe WHERE pe.student_person_id = up.id
+      UNION ALL
+      SELECT x.teacher_id FROM extra x WHERE x.student_id = up.id
+    ) e
+   WHERE up.depth < ${ANCESTOR_DEPTH}::int
+),
+people AS (SELECT id, max(depth) AS above FROM up GROUP BY id ORDER BY min(depth), id LIMIT ${NODE_CAP})
+SELECT p.id::text AS id, p.above::int AS above
+  FROM people p
+ WHERE NOT EXISTS (SELECT 1 FROM v_public_edge pe WHERE pe.student_person_id = p.id)
+   AND NOT EXISTS (SELECT 1 FROM extra x WHERE x.student_id = p.id)
+ ORDER BY p.id`,
+  );
+  return list.length > 0 ? list : [{ id: rootId, above: 0 }];
+}
+
+export async function subtreeGraph(ex: Executor, input: SubtreeArgs, extras: ViewerExtras): Promise<LineageGraphDto> {
+  if (input.scope === 'connected') {
+    // The whole family (ADR 0096): from the earliest teachers above the root down through every
+    // lineage, to `depth` generations below the root.
+    // Under the 500-person cap the lineage itself comes first: the way up from the root (nearest
+    // first), then the root's own descendants in every lineage, then the rest of the family (the
+    // other students of the people above the root and their descendants), while there is room.
+    const upward = await ancestorNodeIds(ex, input.rootId, extras);
+    const below = await subtreeNodeIds(ex, { rootId: input.rootId, lineageId: null, depth: input.depth }, extras);
+    const ordered = new Set([...upward.slice(0, NODE_CAP), ...below]);
+    if (ordered.size <= NODE_CAP) {
+      const tops = await familyTops(ex, input.rootId, extras);
+      const above = Math.max(...tops.map((t) => t.above));
+      for (const id of await subtreeNodeIds(ex, { rootId: input.rootId, lineageId: null, depth: above + input.depth, starts: tops.map((t) => t.id) }, extras)) ordered.add(id);
+    }
+    return assembleGraph(ex, [...ordered], extras, { focusId: input.rootId });
+  }
   const ids = await subtreeNodeIds(ex, input, extras);
   return assembleGraph(ex, ids, extras, { focusId: input.rootId, lineageId: input.lineageId });
 }

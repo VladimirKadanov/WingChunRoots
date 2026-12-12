@@ -32,7 +32,7 @@
 |---|---|---|---|
 | `lineage.ego` | `GET /lineage/ego` | `focusId` (uuid); `up` 0–16, по подразбиране 16 (поколения учители); `down` 0–4, по подразбиране 2 (поколения ученици); `fanoutLimit` 1–100, по подразбиране 50 (ученици на човек) | граф |
 | `lineage.ancestors` | `GET /lineage/ancestors` | `focusId` | граф: всички записани предци |
-| `lineage.subtree` | `GET /lineage/subtree` | `rootId`; `lineageId` (по избор: само тази линия); `depth` 1–6, по подразбиране 3 | граф: наследниците |
+| `lineage.subtree` | `GET /lineage/subtree` | `rootId`; `lineageId` (по избор: само тази линия); `scope` `lineage` (по подразбиране) или `connected` (ADR 0096: цялото свързано родословие на корена по всички линии — предците му, техните наследници и неговите, `lineageId` не филтрира); `depth` 1–6 (при `connected` 1–32 поколения под корена), по подразбиране 3 | граф: наследниците (при `connected`: първо пътят нагоре и наследниците на корена, после останалите до тавана) |
 | `lineage.paths` | `GET /lineage/paths` | `focusId`; `limit` 1–200, по подразбиране 50 | граф с `paths`: пътищата от най-ранните записани учители до личността |
 | `lineage.start` | `GET /lineage/start` | — | началните точки на изследователя (M05): всяка линия с публичен основател, с `id`, `slug`, `name`, броя публични хора (`people`) и основателя (`root`: `id`, `slug`, `displayName`); кеширан публичен DTO с тагове `explore-start`, `lineage:<id>` и `person:<основател>` (кои записи ги изчистват — §6.1) |
 | `people.get` | `GET /people/{slug}` | `slug` (адресът на профила, до 120 знака) | профил |
