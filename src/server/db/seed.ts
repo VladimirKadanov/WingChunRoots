@@ -87,6 +87,7 @@ import {
   personPhoto,
   personRedirect,
   personVideo,
+  partTeaching,
   pilotAccessRequest,
   place,
   rankLadderStep,
@@ -184,6 +185,8 @@ export const RESETTABLE_TABLES: readonly PgTable[] = [
   personPhoto,
   // ADR 0050: the videos of a profile (no demo rows).
   personVideo,
+  // ADR 0095: the parts of the system the archive recorded (no demo rows).
+  partTeaching,
   pilotAccessRequest,
   place,
   // ADR 0072: an account's rank ladder (no demo rows).

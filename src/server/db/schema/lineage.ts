@@ -181,6 +181,64 @@ export const trainingPeriod = pgTable(
 );
 
 /**
+ * Owner decision 2026-12-12 (docs/adr/0095-part-links.md): a part of the system one person taught
+ * another (the long pole, the butterfly knives), apart from the lineage. It is never an edge of the
+ * lineage graph: the tree, v_public_edge, the ancestor paths, the counts and the cycle check read
+ * teaching_relationship only, so two masters can each have taught the other (Wing Chun one way, the
+ * pole the other) without a cycle. Entered by the archive's staff for records kept by the platform,
+ * on a source like a link; ended with a reason, never deleted. Public on both profiles while both
+ * people are public.
+ */
+export const partTeaching = pgTable(
+  'part_teaching',
+  {
+    id: idColumn(),
+    teacherPersonId: uuid('teacher_person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'restrict' }),
+    studentPersonId: uuid('student_person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'restrict' }),
+    /** What was taught, in English: "Long pole", "Butterfly knives". */
+    part: text('part').notNull(),
+    fromYear: integer('from_year'),
+    toYear: integer('to_year'),
+    certainty: text('certainty', { enum: LINK_CERTAINTIES }).notNull().default('documented'),
+    publicSource: text('public_source'),
+    /** Where the archive found it; staff only, never public. */
+    sourceNote: text('source_note').notNull(),
+    createdByUserId: uuid('created_by_user_id').references(() => authUser.id, { onDelete: 'restrict' }),
+    /** The key of the form that added it: a second post with it finds this row and adds nothing. */
+    idempotencyKey: text('idempotency_key'),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    endedByUserId: uuid('ended_by_user_id').references(() => authUser.id, { onDelete: 'restrict' }),
+    endReason: text('end_reason'),
+    ...timestamps(),
+  },
+  (t) => [
+    check('part_teaching_not_self', sql`${t.teacherPersonId} <> ${t.studentPersonId}`),
+    check('part_teaching_part_length', sql`char_length(${t.part}) BETWEEN 1 AND 80`),
+    check('part_teaching_certainty_check', inList(t.certainty.name, LINK_CERTAINTIES)),
+    check('part_teaching_public_source_length', sql`${t.publicSource} IS NULL OR char_length(${t.publicSource}) BETWEEN 1 AND ${sql.raw(String(PUBLIC_SOURCE_MAX))}`),
+    check('part_teaching_source_note_length', sql`char_length(${t.sourceNote}) BETWEEN 1 AND 2000`),
+    check('part_teaching_end_reason_length', sql`${t.endReason} IS NULL OR char_length(${t.endReason}) BETWEEN 1 AND 2000`),
+    check('part_teaching_years', sql`${t.toYear} IS NULL OR (${t.fromYear} IS NOT NULL AND ${t.toYear} >= ${t.fromYear})`),
+    check('part_teaching_ended', sql`(${t.endedAt} IS NULL) = (${t.endReason} IS NULL)`),
+    check('part_teaching_idempotency_key_format', sql`${t.idempotencyKey} IS NULL OR ${t.idempotencyKey} ~ '^[A-Za-z0-9_-]{8,64}$'`),
+    // One active row per teacher, student and part (in any letter case); ended rows may repeat.
+    uniqueIndex('part_teaching_active_key')
+      .on(t.teacherPersonId, t.studentPersonId, sql`lower(${t.part})`)
+      .where(sql`${t.endedAt} IS NULL`),
+    uniqueIndex('part_teaching_idempotency_key')
+      .on(t.createdByUserId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} IS NOT NULL`),
+    index('part_teaching_student_person_id_idx').on(t.studentPersonId),
+    index('part_teaching_created_by_user_id_idx').on(t.createdByUserId),
+    index('part_teaching_ended_by_user_id_idx').on(t.endedByUserId),
+  ],
+);
+
+/**
  * The full status history of every relationship. Append-only: app_rw has SELECT and INSERT, and
  * the foreign key is RESTRICT, so deleting a relationship cannot remove its history through a
  * cascade (referential actions run with the table owner's rights). Relationships are never

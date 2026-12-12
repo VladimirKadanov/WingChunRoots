@@ -196,7 +196,8 @@ test('@pilot register → onboarding → find a teacher with the palette → req
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(visible(page.locator('[data-home-search]')).first()).toBeVisible();
   await expect(visible(page.getByRole('link', { name: 'Explore the lineages' }))).toHaveAttribute('href', '/explore');
-  await expect(visible(page.getByRole('link', { name: 'Find a school' }))).toHaveAttribute('href', '/schools');
+  // The hero's school link (P1-4, ADR 0078); 'Find a school on the map' in the start section also matches the bare name.
+  await expect(visible(page.getByTestId('home-hero-schools'))).toHaveAttribute('href', '/schools');
   await visible(page.getByRole('link', { name: 'Create an account' })).click();
   await page.waitForURL((url) => url.pathname === '/sign-up');
 

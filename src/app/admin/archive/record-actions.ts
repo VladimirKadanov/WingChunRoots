@@ -2,8 +2,8 @@
 
 // The Server Actions of a record's page for the staff who keep the archive (owner feedback
 // 2026-12-11, docs/adr/0092-archive-records-public.md): thin wrappers over archiveEditor.publishRecord,
-// archiveEditor.addPhoto, archiveEditor.setProfilePhoto, gallery.remove, archiveEditor.setVideos and
-// archiveEditor.setRanks (ADR 0094)
+// archiveEditor.addPhoto, archiveEditor.setProfilePhoto, gallery.remove, archiveEditor.setVideos,
+// archiveEditor.setRanks (ADR 0094) and archiveEditor.endPart (ADR 0095)
 // (src/server/rpc/parity.ts), called in-process with this request's session, so the forms and
 // /api/v1 run the same checks. The forms are Server Components: every answer goes back through the
 // page (keepFormResult), opened at the form's message or, on success, at the outcome note.
@@ -20,7 +20,7 @@ import { getRequestPrincipal } from '@/server/auth/web';
 import { keepFormResult } from '@/server/forms/flash';
 import { formStateFromFailure, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
-import { RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_RANK_ROWS, RECORD_RANKS_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM } from './form-ids';
+import { RECORD_PART_END_FORM, RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_RANK_ROWS, RECORD_RANKS_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM } from './form-ids';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-z0-9-]{1,120}$/;
@@ -130,6 +130,16 @@ export async function saveRecordVideosAction(_previous: FormState, form: FormDat
     return;
   }
   redirect(doneAt(page, 'videos-saved'));
+}
+
+/** "End this part" (archiveEditor.endPart, ADR 0095): a part of the system entered by mistake. */
+export async function endRecordPartAction(_previous: FormState, form: FormData): Promise<void> {
+  const reason = textValue(form, 'reason', 4000);
+  const id = uuid(form, 'partId');
+  await run(form, `${RECORD_PART_END_FORM}-${id}`, { reason }, async (c) => {
+    await c.archiveEditor.endPart({ id, reason });
+    return 'part-ended';
+  });
 }
 
 /**

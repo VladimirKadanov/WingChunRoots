@@ -45,8 +45,8 @@ import type { Principal, StaffRole } from '../auth/principal';
 import { EXPLORE_START_TAG, invalidatePublic, lineageTag, personTag } from '../cache';
 import { getDb } from '../db';
 import { uuidv7 } from '../db/ids';
-import { evidenceLink, lineage, person, personBio, personName, teachingRelationship, trainingPeriod } from '../db/schema';
-import { EVIDENCE_MAX_FILES_PER_CASE, LINK_CERTAINTIES, PERSON_ERA_MAX, PUBLIC_RELATIONSHIP_STATUSES, PUBLIC_SOURCE_MAX } from '../db/schema/common';
+import { evidenceLink, lineage, partTeaching, person, personBio, personName, teachingRelationship, trainingPeriod } from '../db/schema';
+import { EVIDENCE_MAX_FILES_PER_CASE, LINK_CERTAINTIES, PART_TAUGHT_MAX, PERSON_ERA_MAX, PUBLIC_RELATIONSHIP_STATUSES, PUBLIC_SOURCE_MAX } from '../db/schema/common';
 import type { Executor } from '../entitlements/access';
 import { enqueue, type Transaction } from '../jobs/outbox';
 import { QUEUE } from '../jobs/queues';
@@ -93,7 +93,10 @@ const NO_RECORD_ADDRESS = 'This reads as a record address, and no record has it.
 const NEW_NAME_NOT_LATIN = 'A new record is created from a name in Latin letters. Write the name in Latin letters here, or create the record first.';
 /** The cycle refusal in the editor's words (relationships.ts words it for a member, as "you"). */
 export const ARCHIVE_CYCLE_MESSAGE =
-  'This would create a cycle: the teacher is already recorded below the student in this lineage, as their student or their student’s student. A person can’t be their own teacher’s teacher.';
+  'This would create a cycle: the teacher is already recorded below the student in this lineage, as their student or their student’s student. If they taught only a part, such as the long pole, name it in Part taught.';
+/** ADR 0095: a part of the system is recorded on a source alone; files stay with whole-system links. */
+export const PART_NO_EVIDENCE = 'A part of the system is recorded with its source only. Remove the files, or leave Part taught empty.';
+export const PART_DUPLICATE = 'This part is already recorded for these two people.';
 const SAME_NAME = 'More than one record has this name. Enter the address of the one you mean: People & records shows it under the name.';
 const CHECK = 'Check the highlighted fields.';
 export const COMMON_ROOTS_LINK = 'This link is kept in the common roots already. Every lineage shares it from there; it is not recorded twice.';
@@ -302,10 +305,17 @@ export const addLinkInput = z
      * letters. The editor adds the other details on its record page.
      */
     createMissing: z.boolean().default(false),
+    /**
+     * Owner decision 2026-12-12 (ADR 0095): what was taught, when it was one part of the system only
+     * ("Long pole"). Empty: the whole system, a link of the lineage. A part is kept apart from the
+     * lineage (part_teaching): shown on both profiles, never in the tree, so it never closes a cycle.
+     */
+    taughtPart: oneLine(PART_TAUGHT_MAX),
     idempotencyKey,
   })
   .superRefine((input, ctx) => {
     const issue = issues(ctx);
+    if (input.taughtPart && input.taughtPart.length > PART_TAUGHT_MAX) issue('taughtPart', `Use at most ${PART_TAUGHT_MAX} characters.`);
     if (!input.teacherSlug) issue('teacherSlug', 'Choose the teacher.');
     if (!input.studentSlug) issue('studentSlug', 'Choose the student.');
     if (input.teacherSlug && input.teacherSlug === input.studentSlug) issue('studentSlug', 'A person can’t be their own teacher.');
@@ -969,7 +979,11 @@ export async function publishArchiveRecord(principal: Principal | null, raw: Pub
  * archiveEditor.addLink: teacher → student in a lineage, verified on the staff member's source (see
  * the top of this file). A second call with the same key returns the first link and writes nothing.
  */
-export async function addArchiveLink(principal: Principal | null, raw: AddLinkInput, meta: RequestMeta): Promise<{ relationshipId: string; shown: boolean; replayed: boolean; created: string[] }> {
+export async function addArchiveLink(
+  principal: Principal | null,
+  raw: AddLinkInput,
+  meta: RequestMeta,
+): Promise<{ relationshipId: string; shown: boolean; replayed: boolean; created: string[]; part: boolean }> {
   const p = editor(principal);
   const parsed = addLinkInput.safeParse(raw);
   if (!parsed.success) throw fieldErrors(parsed.error);
@@ -981,8 +995,17 @@ export async function addArchiveLink(principal: Principal | null, raw: AddLinkIn
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${VERIFY_LOCK}))`);
       const replay = await replayOf(tx, p.user.id, input.idempotencyKey);
       if (replay) {
-        if (replay.fromStatus !== null || replay.toStatus !== 'verified' || replay.reason !== 'archive') throw keyReused();
-        return { id: replay.relationshipId, shown: false, replayed: true, tags: [] as string[], created: [] as string[] };
+        if (input.taughtPart || replay.fromStatus !== null || replay.toStatus !== 'verified' || replay.reason !== 'archive') throw keyReused();
+        return { id: replay.relationshipId, shown: false, replayed: true, tags: [] as string[], created: [] as string[], part: false };
+      }
+      // ADR 0095: a part this key added already.
+      const [again] = await tx
+        .select({ id: partTeaching.id })
+        .from(partTeaching)
+        .where(and(eq(partTeaching.createdByUserId, p.user.id), eq(partTeaching.idempotencyKey, input.idempotencyKey)));
+      if (again) {
+        if (!input.taughtPart) throw keyReused();
+        return { id: again.id, shown: false, replayed: true, tags: [] as string[], created: [] as string[], part: true };
       }
       const [line] = await tx
         .select({ id: lineage.id, rootPersonId: lineage.rootPersonId })
@@ -1024,6 +1047,12 @@ export async function addArchiveLink(principal: Principal | null, raw: AddLinkIn
       } else if (student.stewardship === 'self') fields.studentSlug = MEMBER_LINK;
       if (Object.keys(fields).length > 0 || !teacher || !student || !line) throw new ServiceError('BAD_REQUEST', CHECK, fields);
       if (teacher.id === student.id) throw new ServiceError('BAD_REQUEST', CHECK, { studentSlug: 'A person can’t be their own teacher.' });
+      // ADR 0093: the addresses of the records this step created, for the outcome note.
+      const created = [fresh.teacher ? teacher.slug : null, fresh.student ? student.slug : null].filter((s): s is string => s !== null);
+      if (input.taughtPart) {
+        const part = await addPart(tx, p, { teacherId: teacher.id, studentId: student.id, part: input.taughtPart, input, meta });
+        return { ...part, replayed: false, created, part: true };
+      }
       const [duplicate] = await tx
         .select({ id: teachingRelationship.id })
         .from(teachingRelationship)
@@ -1127,16 +1156,75 @@ export async function addArchiveLink(principal: Principal | null, raw: AddLinkIn
       }
       await enqueue(tx, QUEUE.lineageRecompute, { lineageIds: [line.id] });
       const rootTags = newRoot ? [personTag(newRoot), ...(line.rootPersonId ? [personTag(line.rootPersonId)] : [])] : [];
-      // ADR 0093: the addresses of the records this step created, for the outcome note.
-      const created = [fresh.teacher ? teacher.slug : null, fresh.student ? student.slug : null].filter((s): s is string => s !== null);
-      return { id, shown, replayed: false, tags: [...(await publicTags(tx, row)), lineageTag(line.id), EXPLORE_START_TAG, ...rootTags], created };
+      return { id, shown, replayed: false, tags: [...(await publicTags(tx, row)), lineageTag(line.id), EXPLORE_START_TAG, ...rootTags], created, part: false };
     });
     if (outcome.tags.length > 0) invalidatePublic(outcome.tags, 'procedure');
-    return { relationshipId: outcome.id, shown: outcome.shown, replayed: outcome.replayed, created: outcome.created };
+    return { relationshipId: outcome.id, shown: outcome.shown, replayed: outcome.replayed, created: outcome.created, part: outcome.part };
   } catch (error) {
     if (isKeyConflict(error)) throw keyReused();
     throw error;
   }
+}
+
+/**
+ * ADR 0095: one part of the system (the long pole) teacher → student, kept apart from the lineage:
+ * no lineage edge, no cycle check (the tree never reads it), no evidence files. Shown on both
+ * profiles while both records are public.
+ */
+async function addPart(
+  tx: Transaction,
+  p: ReturnType<typeof editor>,
+  { teacherId, studentId, part, input, meta }: { teacherId: string; studentId: string; part: string; input: z.output<typeof addLinkInput>; meta: RequestMeta },
+): Promise<{ id: string; shown: boolean; tags: string[] }> {
+  if (input.evidenceIds.length > 0) throw new ServiceError('BAD_REQUEST', CHECK, { evidenceIds: PART_NO_EVIDENCE });
+  const [same] = await tx
+    .select({ id: partTeaching.id })
+    .from(partTeaching)
+    .where(
+      and(
+        eq(partTeaching.teacherPersonId, teacherId),
+        eq(partTeaching.studentPersonId, studentId),
+        sql`lower(${partTeaching.part}) = lower(${part})`,
+        isNull(partTeaching.endedAt),
+      ),
+    );
+  if (same) throw new ServiceError('CONFLICT', PART_DUPLICATE, { taughtPart: PART_DUPLICATE });
+  const id = uuidv7();
+  await tx.insert(partTeaching).values({
+    id,
+    teacherPersonId: teacherId,
+    studentPersonId: studentId,
+    part,
+    fromYear: input.fromYear,
+    toYear: input.toYear,
+    certainty: input.certainty,
+    publicSource: input.publicSource,
+    sourceNote: input.source!,
+    createdByUserId: p.user.id,
+    idempotencyKey: input.idempotencyKey,
+  });
+  const shown = await bothPublic(tx, teacherId, studentId);
+  await writeAudit(tx, {
+    action: 'person.part_add',
+    actorUserId: p.user.id,
+    actorRole: p.user.role,
+    subjectType: 'part_teaching',
+    subjectId: id,
+    after: {
+      archiveEditor: true,
+      teacherPersonId: teacherId,
+      studentPersonId: studentId,
+      part: { length: part.length },
+      years: { from: input.fromYear, to: input.toYear },
+      certainty: input.certainty,
+      publicSource: input.publicSource ? { length: input.publicSource.length } : null,
+      source: { length: input.source!.length },
+      shown,
+    },
+    requestId: meta.requestId,
+    ipHmac: meta.ipHmac,
+  });
+  return { id, shown, tags: [personTag(teacherId), personTag(studentId)] };
 }
 
 /**

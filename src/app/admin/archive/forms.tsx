@@ -263,7 +263,10 @@ export function AddLinkForm({
   initial,
   person,
   pick,
+  part,
 }: {
+  /** ADR 0095: the label and hint of "Part taught", in words from the server page (the page's JS stays small). */
+  part: { label: string; hint: string };
   /** The words of "Find by name" for each field, from the server page (archivePickWords). */
   pick: { teacher: ArchivePickWords; student: ArchivePickWords };
   lineage: { id: string; slug: string };
@@ -283,7 +286,7 @@ export function AddLinkForm({
   const slugField = { autoComplete: 'off', spellCheck: false, autoCapitalize: 'none', translate: 'no' as const, maxLength: 200 };
   return (
     <form id={formId} action={action} noValidate aria-busy={pending || undefined} className="grid gap-5" data-testid="link-add-form">
-      <FormMessage form={formId} state={state} labels={labels} />
+      <FormMessage form={formId} state={state} labels={{ ...labels, taughtPart: part.label }} />
       <input type="hidden" name="lineageId" value={lineage.id} />
       <input type="hidden" name="slug" value={lineage.slug} />
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
@@ -298,6 +301,18 @@ export function AddLinkForm({
           <ArchivePick inputId={fieldId(formId, 'studentSlug')} words={pick.student} />
         </div>
       </div>
+      {/* ADR 0095: a part only (the long pole) is kept apart from the lineage, so it may go either way. */}
+      <TextField
+        form={formId}
+        name="taughtPart"
+        label={part.label}
+        optional
+        autoComplete="off"
+        maxLength={80}
+        hint={part.hint}
+        state={state}
+        className="max-w-[34rem]"
+      />
       <div className="grid gap-3 sm:max-w-[34rem] sm:grid-cols-2">
         <TextField form={formId} name="fromYear" label={labels.fromYear} optional autoComplete="off" inputMode="numeric" maxLength={4} state={state} />
         <TextField form={formId} name="toYear" label={labels.toYear} optional autoComplete="off" inputMode="numeric" maxLength={4} state={state} />
