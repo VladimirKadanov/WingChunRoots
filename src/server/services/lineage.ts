@@ -37,6 +37,7 @@ import {
   MAX_DOWN,
   MAX_FANOUT,
   MAX_PATHS,
+  MAX_CONNECTED_DEPTH,
   MAX_SUBTREE_DEPTH,
   MAX_UP,
   pathsGraph,
@@ -83,12 +84,25 @@ export type EgoInput = z.infer<typeof egoInput>;
 export const ancestorsInput = z.object({ focusId: personId });
 export type AncestorsInput = z.infer<typeof ancestorsInput>;
 
-export const subtreeInput = z.object({
-  rootId: personId,
-  lineageId: z.uuid({ error: 'Must be a lineage id (a UUID).' }).optional(),
-  depth: bounded(1, MAX_SUBTREE_DEPTH, 3),
-});
-export type SubtreeInput = z.infer<typeof subtreeInput>;
+export const subtreeInput = z
+  .object({
+    rootId: personId,
+    lineageId: z.uuid({ error: 'Must be a lineage id (a UUID).' }).optional(),
+    /**
+     * Connected lineages (ADR 0096): 'lineage' (the default) walks down from the root, along
+     * `lineageId` only when it is given; 'connected' draws the whole family the root belongs to:
+     * everyone above the root, in any lineage, and everyone below those people, in any lineage,
+     * down to `depth` generations below the root.
+     */
+    scope: z.enum(['lineage', 'connected'], { error: "Must be 'lineage' or 'connected'." }).default('lineage'),
+    depth: bounded(1, MAX_CONNECTED_DEPTH, 3),
+  })
+  .refine((input) => input.scope === 'connected' || input.depth <= MAX_SUBTREE_DEPTH, {
+    path: ['depth'],
+    error: `Must be a whole number from 1 to ${MAX_SUBTREE_DEPTH}.`,
+  });
+/** The parsed input; `scope` may be left out by a caller in the code ('lineage'). */
+export type SubtreeInput = Omit<z.infer<typeof subtreeInput>, 'scope'> & { scope?: z.infer<typeof subtreeInput>['scope'] };
 
 export const pathsInput = z.object({
   focusId: personId,
@@ -170,7 +184,7 @@ export async function lineageAncestors(principal: Principal | null, input: Ances
 
 export async function lineageSubtree(principal: Principal | null, input: SubtreeInput, meta?: RequestMeta): Promise<LineageGraphDto> {
   failOnce(meta?.testFault, 'lineage-once');
-  const args = { rootId: input.rootId, lineageId: input.lineageId ?? null, depth: input.depth };
+  const args = { rootId: input.rootId, lineageId: input.lineageId ?? null, depth: input.depth, scope: input.scope ?? 'lineage' };
   const deadline = readDeadline();
   const viewer = await loadViewer(principal, deadline, { id: args.rootId });
   const graph = isPersonalised(viewer)

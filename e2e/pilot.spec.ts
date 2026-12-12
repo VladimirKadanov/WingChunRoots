@@ -639,6 +639,7 @@ test('@pilot leak scan: an anonymous crawl of all public routes, the sitemap, Op
   await rpc('lineage/subtree', { rootId: teacher.personId, depth: 3 });
   await rpc('lineage/subtree', { rootId: teacher.personId, lineageId: lineageA, depth: 3 });
   await rpc('lineage/subtree', { rootId: await rootOf(LINEAGE_A), lineageId: lineageA, depth: 3 });
+  await rpc('lineage/subtree', { rootId: await rootOf(LINEAGE_A), lineageId: lineageA, depth: 32, scope: 'connected' });
   await rpc('lineage/ancestors', { focusId: pendingStudent.personId });
   await rpc('lineage/paths', { focusId: pendingStudent.personId });
   await rpc('people/students', { slug: teacher.slug });

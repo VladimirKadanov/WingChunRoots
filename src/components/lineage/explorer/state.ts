@@ -7,8 +7,9 @@
 //   - person (the default): every ancestor (up=all) and 2 generations of students; under 640 px
 //     it starts at up=2, down=1;
 //   - generations: `up` and `down` set, changed with step buttons;
-//   - lineage: `lineage` set: the lineage's root (DEFAULT D22: the focus when the root is unknown)
-//     and 3 generations below it.
+//   - lineage: `lineage` set: the whole family of the lineage's root (DEFAULT D22: the focus when
+//     the root is unknown), across lineages (ADR 0096): everyone above the root, in any lineage,
+//     and everyone below them, every generation (to the 500-person cap).
 
 import type { LineageGraphDto } from '@/server/dto/public';
 import type { AltName, Box, LineageGraph, Point } from '@/lib/lineage-layout/types';
@@ -18,12 +19,14 @@ import { formerLinkIn } from '../status';
 /** The caps of the lineage API (src/server/services/lineage-graph.ts). */
 export const MAX_UP = 16;
 export const MAX_DOWN = 4;
-export const MAX_LINEAGE_DEPTH = 6;
+/** Connected lineages (ADR 0096): generations below the root, MAX_CONNECTED_DEPTH of the API. */
+export const MAX_LINEAGE_DEPTH = 32;
 /** Plan §4.3: the person view's defaults, and on a narrow screen. */
 export const PERSON_DEFAULTS = { up: MAX_UP, down: 2 } as const;
 export const NARROW_DEFAULTS = { up: 2, down: 1 } as const;
 export const GENERATIONS_DEFAULT = 2;
-export const LINEAGE_DEFAULT_DEPTH = 3;
+/** Every recorded generation: the lineage view draws the whole connected tree (ADR 0096). */
+export const LINEAGE_DEFAULT_DEPTH = MAX_LINEAGE_DEPTH;
 /** Below this width (CSS px) the explorer starts small (plan §4.3). */
 export const NARROW_QUERY = '(max-width: 639px)';
 
@@ -76,7 +79,7 @@ export function viewKind(params: Pick<ExplorerParams, 'up' | 'down' | 'lineage'>
 /** The read a view needs: lineage.ego for a person or N generations, lineage.subtree for a lineage. */
 export type ExplorerRead =
   | { procedure: 'ego'; input: { focusId: string; up: number; down: number } }
-  | { procedure: 'subtree'; input: { rootId: string; lineageId: string; depth: number } };
+  | { procedure: 'subtree'; input: { rootId: string; lineageId: string; depth: number; scope: 'connected' } };
 
 /**
  * The read of `params` (with a focus). `lineageRoot` is the lineage's public root, when known;
@@ -87,7 +90,7 @@ export function explorerRead(params: ExplorerParams & { focus: string }, lineage
   if (kind === 'lineage') {
     return {
       procedure: 'subtree',
-      input: { rootId: lineageRoot ?? params.focus, lineageId: params.lineage!, depth: clamp(params.down ?? LINEAGE_DEFAULT_DEPTH, 1, MAX_LINEAGE_DEPTH) },
+      input: { rootId: lineageRoot ?? params.focus, lineageId: params.lineage!, depth: clamp(params.down ?? LINEAGE_DEFAULT_DEPTH, 1, MAX_LINEAGE_DEPTH), scope: 'connected' },
     };
   }
   if (kind === 'generations') {

@@ -1718,6 +1718,26 @@ test.describe('every student in the big picture (ADR 0055)', () => {
       await page.getByRole('button', { name: 'Fit the whole view' }).click();
       await settledView(page);
     }
+    if ((await summary.count()) === 0) {
+      // ADR 0096: the Lineage view draws the whole connected family, wider than a phone fitted at
+      // the smallest zoom; the graph is dragged until the hub's "and N more" is on the pane.
+      const center = before.nodes.find((n) => n.id === summaryIdOf(hub))!.center;
+      await page.locator('.react-flow__pane').evaluate((pane, target) => {
+        const viewport = document.querySelector<HTMLElement>('.react-flow__viewport')!;
+        const m = new DOMMatrixReadOnly(getComputedStyle(viewport).transform);
+        const box = pane.getBoundingClientRect();
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        const dx = x - (box.x + m.e + target.x * m.a);
+        const dy = y - (box.y + m.f + target.y * m.d);
+        const fire = (el: EventTarget, type: string, cx: number, cy: number) =>
+          el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, button: 0, buttons: type === 'mouseup' ? 0 : 1, clientX: cx, clientY: cy }));
+        fire(pane, 'mousedown', x, y);
+        for (let step = 1; step <= 8; step++) fire(window, 'mousemove', x + (dx * step) / 8, y + (dy * step) / 8);
+        fire(window, 'mouseup', x + dx, y + dy);
+      }, center);
+      await settledView(page);
+    }
     await expect(summary).toHaveAccessibleDescription(`Draws the other students of ${hubName} here.`);
     const scenes = (await scenesFor(page, root)).length;
     // Focused as a key move would (no scroll of the graph's box), then Enter: the graph's keys.
