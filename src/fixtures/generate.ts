@@ -2132,11 +2132,13 @@ function demoPassport(
     };
   };
   const correction = { correctionNote: null, correctionAt: null };
+  // ADR 0094: no demo rank has a description or comes from the archive.
+  const rankExtra = { description: null, byArchive: false };
   const passportRanks: PassportRankRow[] = [
-    { ...shared(r.premium, sifu, 1), ...correction, rank: 'First level', organizationId: null, on: '2023-05-01', precision: 'month', teacherPersonId: r.premiumTeacher },
-    { ...shared(r.premium, sifu, 2), ...correction, rank: 'Second level', organizationId: r.federation, on: '2025-09-14', precision: 'day', teacherPersonId: r.premiumTeacher },
-    { ...shared(r.free, null, 3), ...correction, rank: 'Beginner level', organizationId: null, on: '2021-01-01', precision: 'year', teacherPersonId: r.freeTeacher },
-    { ...shared(r.free, null, 4), ...correction, rank: 'First level', organizationId: null, on: '2024-03-01', precision: 'month', teacherPersonId: r.freeTeacher },
+    { ...shared(r.premium, sifu, 1), ...correction, ...rankExtra, rank: 'First level', organizationId: null, on: '2023-05-01', precision: 'month', teacherPersonId: r.premiumTeacher },
+    { ...shared(r.premium, sifu, 2), ...correction, ...rankExtra, rank: 'Second level', organizationId: r.federation, on: '2025-09-14', precision: 'day', teacherPersonId: r.premiumTeacher },
+    { ...shared(r.free, null, 3), ...correction, ...rankExtra, rank: 'Beginner level', organizationId: null, on: '2021-01-01', precision: 'year', teacherPersonId: r.freeTeacher },
+    { ...shared(r.free, null, 4), ...correction, ...rankExtra, rank: 'First level', organizationId: null, on: '2024-03-01', precision: 'month', teacherPersonId: r.freeTeacher },
   ];
   const passportExams: PassportExamRow[] = [
     {

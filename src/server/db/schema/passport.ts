@@ -30,6 +30,7 @@ import {
   idColumn,
   inList,
   PASSPORT_NOTE_MAX,
+  PASSPORT_RANK_DESCRIPTION_MAX,
   PASSPORT_RANK_PHOTOS_MAX,
   PASSPORT_STATUSES,
   PASSPORT_TEXT_MAX,
@@ -130,6 +131,13 @@ export const passportRank = pgTable(
     /** The teacher who wrote it (an established relationship), or null when an organization's admin did. */
     teacherPersonId: uuid('teacher_person_id').references(() => person.id, { onDelete: 'set null' }),
     ...correctionColumns(),
+    /** ADR 0094: what the rank means or where it is recorded (optional, public with the rank). */
+    description: text('description'),
+    /**
+     * ADR 0094: written by the staff who keep the archive, on a record without an owner (no teacher,
+     * no organization); only these are changed through archiveEditor.setRanks.
+     */
+    byArchive: boolean('by_archive').notNull().default(false),
   },
   (t) => [
     index('passport_rank_person_id_idx').on(t.personId, t.on),
@@ -139,6 +147,8 @@ export const passportRank = pgTable(
     index('passport_rank_withdrawn_by_user_id_idx').on(t.withdrawnByUserId),
     index('passport_rank_removed_by_user_id_idx').on(t.removedByUserId),
     textLength('passport_rank_rank_length', 'rank', PASSPORT_TEXT_MAX),
+    textLength('passport_rank_description_length', 'description', PASSPORT_RANK_DESCRIPTION_MAX, true),
+    check('passport_rank_archive_has_no_writer', sql`NOT ${t.byArchive} OR (${t.teacherPersonId} IS NULL AND ${t.organizationId} IS NULL)`),
     ...entryChecks('passport_rank', t),
     ...datedChecks('passport_rank', 'awarded_on'),
     ...correctionChecks('passport_rank'),

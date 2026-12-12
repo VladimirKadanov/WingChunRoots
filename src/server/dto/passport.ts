@@ -77,6 +77,10 @@ export const passportEntrySchema = z.object({
   photos: z.array(passportRankPhotoSchema),
   /** When the entry was written (ISO 8601): the order of entries of the same date. */
   createdAt: z.string(),
+  /** ADR 0094: a rank's description (what it means, where it is recorded); null otherwise. */
+  description: z.string().nullable(),
+  /** ADR 0094: a rank the archive's staff recorded on a record without an owner. */
+  byArchive: z.boolean(),
 });
 export type PassportEntryDto = z.infer<typeof passportEntrySchema>;
 
@@ -113,6 +117,11 @@ export const passportSchema = z.object({
   teachers: z.array(passportTeacherSchema),
   /** The full timeline by year, the latest first (empty on the basic passport). */
   timeline: z.array(passportYearSchema),
+  /**
+   * ADR 0094: on a record without an account (no plan), every public rank, the latest first: the
+   * ranks the archive recorded are its history. Empty for a person with an account.
+   */
+  ranks: z.array(passportEntrySchema),
 });
 export type PassportDto = z.infer<typeof passportSchema>;
 

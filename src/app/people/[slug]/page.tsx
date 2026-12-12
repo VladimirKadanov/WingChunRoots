@@ -330,9 +330,6 @@ async function readEvents(profile: PersonProfileDto): Promise<EventListDto | nul
  */
 async function readPassport(profile: PersonProfileDto): Promise<PassportDto | null> {
   if (profile.limited || profile.visibility !== 'public') return null;
-  // Walkthrough 2026-12-11 (ADR 0093): an archive record of someone who has died has no passport
-  // (no "Current rank", no "Training since"); its teachers are in the section above.
-  if (profile.kind === 'historical' && profile.lifeStatus === 'deceased') return null;
   try {
     return await (await lineageClient()).passport.get({ slug: profile.slug });
   } catch (error) {
@@ -401,7 +398,7 @@ async function readSupporter(profile: PersonProfileDto): Promise<boolean> {
 
 /** The entries staff can remove: those the profile shows (a training period is a relationship's, not an entry: ADR 0047). */
 function removableEntries(passport: PassportDto): { value: string; label: string }[] {
-  const all = [...(passport.currentRank ? [passport.currentRank] : []), ...passport.timeline.flatMap((y) => y.items)].filter((e) => e.kind !== 'training');
+  const all = [...(passport.currentRank ? [passport.currentRank] : []), ...passport.ranks, ...passport.timeline.flatMap((y) => y.items)].filter((e) => e.kind !== 'training');
   const seen = new Set<string>();
   return all
     .filter((e) => {
@@ -613,6 +610,9 @@ export default async function PersonPage({ params, searchParams }: Props) {
         <PassportView
           passport={passport}
           own={profile.isOwn}
+          // Walkthrough 2026-12-11 (ADR 0093): an archive record of someone who has died has no
+          // passport (no "Current rank", no "Training since"); ADR 0094: it shows its ranks alone.
+          ranksOnly={profile.kind === 'historical' && profile.lifeStatus === 'deceased'}
           footer={
             <>
               {query['passport-removed'] === '1' && passportStaff ? (

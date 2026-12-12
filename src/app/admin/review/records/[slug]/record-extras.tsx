@@ -1,7 +1,7 @@
 // The record page's parts for the staff who keep the archive (owner feedback 2026-12-11,
 // docs/adr/0092-archive-records-public.md): "Show on the public pages" for a historical record that
 // has no link yet, and its photos and videos, which no plan limits (a record without an owner has
-// no plan). Server Components posting to thin Server Actions (src/app/admin/archive/record-actions.ts);
+// no plan), and its ranks (tester feedback 2026-12-12, ADR 0094). Server Components posting to thin Server Actions (src/app/admin/archive/record-actions.ts);
 // every answer comes back through the page (keepFormResult). The photo upload is sent by the
 // uploader's script to archiveEditor.addPhoto (a photo can be larger than a Server Action's body);
 // without JavaScript the form posts to the Server Action.
@@ -13,8 +13,9 @@ import { buttonVariants } from '@/components/ui/button-variants';
 import { PHOTO_WRONG_TYPE_MESSAGE, photoTooLargeMessage } from '@/lib/photo-messages';
 import { type FormState, fieldId, IDLE, messageId } from '@/lib/form-state';
 import type { ArchiveMediaView } from '@/server/services/archive-media';
-import { RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_MAX_MB, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM } from '../../../archive/form-ids';
-import { addRecordPhotoAction, publishRecordAction, removeRecordPhotoAction, saveRecordVideosAction, setRecordProfilePhotoAction } from '../../../archive/record-actions';
+import type { ArchiveRanksView } from '@/server/services/archive-ranks';
+import { RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_MAX_MB, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_RANK_ROWS, RECORD_RANKS_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM } from '../../../archive/form-ids';
+import { addRecordPhotoAction, publishRecordAction, removeRecordPhotoAction, saveRecordRanksAction, saveRecordVideosAction, setRecordProfilePhotoAction } from '../../../archive/record-actions';
 import { RecordPhotoUploadSlot } from './record-photo-upload-slot';
 
 const submit = buttonVariants({ variant: 'secondary', size: 'lg' });
@@ -263,5 +264,113 @@ function PlainPhotoForm({ t, personId, slug, state }: { t: AdminT; personId: str
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * "Ranks" (ADR 0094): the ranks the archive records on a record without an owner, the latest first,
+ * each with an optional date and description. Emptying a row's fields removes that rank from the
+ * profile (it is kept, withdrawn). Plain inputs, no client script.
+ */
+export function RanksSection({ t, ranks, state }: { t: AdminT; ranks: ArchiveRanksView; state: FormState | null }) {
+  const form = RECORD_RANKS_FORM;
+  const current = state ?? IDLE;
+  const count = Math.min(RECORD_RANK_ROWS, ranks.max, Math.max(2, ranks.ranks.length + 1));
+  const rows = Array.from({ length: count }, (_, i) => ({
+    id: current.values?.[`ranks.${i}.id`] ?? ranks.ranks[i]?.id ?? '',
+    rank: current.values?.[`ranks.${i}.rank`] ?? ranks.ranks[i]?.rank ?? '',
+    date: current.values?.[`ranks.${i}.date`] ?? ranks.ranks[i]?.date ?? '',
+    description: current.values?.[`ranks.${i}.description`] ?? ranks.ranks[i]?.description ?? '',
+  }));
+  const fields = current.status === 'error' ? (current.fields ?? {}) : {};
+  const formError = current.status === 'error' ? (fields.ranks ?? (Object.keys(fields).length === 0 ? current.message : null)) : null;
+  const error = (key: string, id: string) =>
+    fields[key] ? (
+      <p id={id} className="text-sm text-danger">
+        {t(fields[key])}
+      </p>
+    ) : null;
+  return (
+    <section aria-labelledby={`${form}-heading`} className="grid gap-3" data-testid="record-ranks">
+      <h2 id={`${form}-heading`} className="font-display text-2xl">
+        {t('Ranks')}
+      </h2>
+      <p className="max-w-[60ch] text-ui text-fg-muted">
+        {t('The ranks or titles of this person, shown on the public profile as “Recorded by the archive”. The latest date is the current rank. Use the description for what the rank means and where it is recorded. Empty a row to remove that rank.')}
+      </p>
+      <form id={form} action={saveRecordRanksAction.bind(null, IDLE)} noValidate className="grid gap-4" data-testid="record-ranks-form">
+        {current.status === 'error' ? (
+          <p id={messageId(form)} role="alert" tabIndex={-1} className="text-ui text-danger">
+            <span className="font-semibold">{t('Not saved:')}</span> {formError ? t(formError) : t('Check the highlighted fields.')}
+          </p>
+        ) : null}
+        <input type="hidden" name="personId" value={ranks.personId} />
+        <input type="hidden" name="slug" value={ranks.slug} />
+        <ol className="grid gap-6">
+          {rows.map((row, i) => {
+            const id = (field: string) => `${form}-${i}-${field}`;
+            const invalid = (field: string) => (fields[`ranks.${i}.${field}`] ? true : undefined);
+            const describedBy = (field: string, hint?: string) => [hint, fields[`ranks.${i}.${field}`] ? `${id(field)}-error` : null].filter(Boolean).join(' ') || undefined;
+            return (
+              <li key={i} className="grid gap-3 border-l border-border-subtle pl-4" data-testid="record-rank-row">
+                {row.id ? <input type="hidden" name={`ranks.${i}.id`} value={row.id} /> : null}
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                  <div className="grid gap-1.5">
+                    <label htmlFor={id('rank')} className="text-sm font-semibold">
+                      {t('Rank {n}', { n: i + 1 })}
+                    </label>
+                    <input id={id('rank')} name={`ranks.${i}.rank`} type="text" defaultValue={row.rank} maxLength={120} autoComplete="off" aria-invalid={invalid('rank')} aria-describedby={describedBy('rank')} className={fieldClassName} />
+                    {error(`ranks.${i}.rank`, `${id('rank')}-error`)}
+                  </div>
+                  <div className="grid gap-1.5">
+                    <label htmlFor={id('date')} className="text-sm font-semibold">
+                      {t('Date (optional)')}
+                    </label>
+                    <input
+                      id={id('date')}
+                      name={`ranks.${i}.date`}
+                      type="text"
+                      inputMode="numeric"
+                      defaultValue={row.date}
+                      maxLength={10}
+                      autoComplete="off"
+                      placeholder="1950"
+                      aria-invalid={invalid('date')}
+                      aria-describedby={describedBy('date', `${form}-date-hint`)}
+                      className={fieldClassName}
+                    />
+                    {error(`ranks.${i}.date`, `${id('date')}-error`)}
+                  </div>
+                </div>
+                <div className="grid gap-1.5">
+                  <label htmlFor={id('description')} className="text-sm font-semibold">
+                    {t('Description (optional)')}
+                  </label>
+                  <textarea
+                    id={id('description')}
+                    name={`ranks.${i}.description`}
+                    defaultValue={row.description}
+                    maxLength={500}
+                    rows={2}
+                    aria-invalid={invalid('description')}
+                    aria-describedby={describedBy('description')}
+                    className={`${fieldClassName} py-3`}
+                  />
+                  {error(`ranks.${i}.description`, `${id('description')}-error`)}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <p id={`${form}-date-hint`} className="text-sm text-fg-muted">
+          {t('A date is a year (1950), a month (1950-05) or a day (1950-05-12). Descriptions are at most 500 characters. Save to get another empty row.')}
+        </p>
+        <div>
+          <button type="submit" className={submit} data-testid="record-ranks-save">
+            {t('Save the ranks')}
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }
