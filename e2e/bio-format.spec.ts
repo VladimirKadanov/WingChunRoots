@@ -24,7 +24,9 @@ const BIO = [
 ].join('\n');
 
 test('@M04 a public biography keeps its paragraphs, line breaks and simple marks, and nothing else', async ({ page }) => {
-  const name = `Demo Inkbrush ${Date.now().toString(36)}`;
+  // Letters only: a name in Latin letters takes no digits.
+  const tag = Date.now().toString(26).replace(/\d/g, (d) => 'qrstuvwxyz'[Number(d)]!);
+  const name = `Demo Inkbrush ${tag.charAt(0).toUpperCase()}${tag.slice(1)}`;
   const { userId } = await freshAccount(page, { name });
   const saved = await apiPost(page, '/profile/update', {
     names: [{ kind: 'name', value: name, script: 'Latn', lang: 'und-Latn', romanization: null, isPrimary: true }],
