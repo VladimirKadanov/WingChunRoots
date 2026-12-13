@@ -287,7 +287,18 @@ check "/admin is guarded by requireStaff2FA (ROUTE_POLICIES) and shows the faile
   grep -q "'\''/admin'\'': { kind: '\''staff2fa'\'' }" src/server/auth/guards.ts && grep -qi "failed e-mail deliveries" src/app/admin/page.tsx'
 check "fields carry autocomplete: email, current-password, new-password, one-time-code" bash -c '
   for v in email current-password new-password one-time-code; do grep -rq "autoComplete=\"$v\"" src/app src/components || exit 1; done'
-refute "pasting is never blocked (no onPaste handlers; WCAG 3.3.8)" grep_code 'onPaste' "${UI_FILES[@]}"
+# Owner decision 2026-12-12 (ADR 0097): the one paste handler allowed is the biography's pasteBio,
+# which never blocks a paste (it inserts the text with marks, or the plain text when it cannot), and
+# the onPaste prop of TextAreaField that carries it. Any other onPaste still fails this check.
+other_paste_handlers() {
+  grep_code 'onPaste' "${UI_FILES[@]}" |
+    grep -vE '^src/[^:]+:[0-9]+:.*onPaste=\{pasteBio\}' |
+    grep -vE '^src/components/account/textarea-field\.tsx:[0-9]+:[[:space:]]*(onPaste,|onPaste=\{onPaste\}|.*onPaste\?: ClipboardEventHandler<HTMLTextAreaElement>)'
+}
+refute "pasting is never blocked (no onPaste handlers but the biography's pasteBio; WCAG 3.3.8)" other_paste_handlers
+check "pasteBio always inserts the pasted text (marks, or the plain text when the converter fails)" bash -c "
+  grep -q \"document.execCommand('insertText', false, plain)\" src/lib/bio-paste-handler.ts &&
+  grep -q 'htmlToBio(html) ?? plain' src/lib/bio-paste.ts"
 mapfile -t CACHED < <(grep -rl "'use cache'" src 2>/dev/null)
 if [ "${#CACHED[@]}" -gt 0 ]; then
   refute "no session, cookies, headers or auth inside 'use cache' files" \

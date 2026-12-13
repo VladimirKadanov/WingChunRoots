@@ -2,6 +2,7 @@
 // Keys are the English text exactly as the components pass it to t(); {name} placeholders stay as they are.
 
 import type { AdminDict } from '../translate';
+import { BIO_MARKS_HINT } from '@/lib/bio-hint';
 
 export const BG_REVIEW_CLIENT: AdminDict = {
   // Assigning a case.
@@ -63,6 +64,7 @@ export const BG_REVIEW_CLIENT: AdminDict = {
   'Deceased': 'Починал',
   'Living': 'Жив',
   'Biography (English)': 'Биография (на английски)',
+  [BIO_MARKS_HINT]: 'Празен ред: нов абзац. **удебелен**, *курсив*, ## заглавие, - списък, [текст](https://…)',
   'Link evidence': 'Свържи доказателства',
   'Optional. JPEG, PNG, WebP or PDF, up to 20 MB each. Linked files stay with the record.':
     'По избор. JPEG, PNG, WebP или PDF, до 20 MB всеки. Свързаните файлове остават към записа.',
