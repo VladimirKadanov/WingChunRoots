@@ -228,11 +228,17 @@ export function RoutesOfDescent({
   const founded = (id: string) => paths.lineages.filter((l) => l.rootPersonId === id);
   const more = paths.totalPaths - paths.paths.length;
   const total = `${paths.totalPaths.toLocaleString('en')}${paths.totalPathsCapped ? '+' : ''}`;
+  // Tester feedback 2026-12-16 (ADR 0098): the routes are not lineages; each says which of the
+  // person's own teachers it passes through (the search finds one through each of them first).
+  const throughOf = (route: LineagePathsDto['paths'][number]) => people.get(route.personIds.at(-2) ?? '');
+  const throughCount = new Set(paths.paths.map((r) => r.personIds.at(-2)).filter((id) => id !== undefined)).size;
 
   return (
     <div className="grid gap-5">
       <p className="text-ui text-fg-muted">
-        {paths.totalPaths === 1 ? 'One route' : `${total} routes`} from the earliest recorded teachers to <LatinName name={focusName} />.
+        {paths.totalPaths === 1 ? 'One route' : `${total} routes`} from the earliest recorded teachers to <LatinName name={focusName} />
+        {throughCount > 1 ? `, through ${throughCount} teachers` : ''}.
+        {paths.totalPaths > 1 ? ' Each route is one chain of teachers: anyone on it with several teachers adds a route for each.' : ''}
       </p>
       <ol aria-label={`Routes of descent to ${focusName}`} className="grid gap-5 lg:grid-cols-2">
         {paths.paths.map((route, index) => {
@@ -244,6 +250,12 @@ export function RoutesOfDescent({
                 {/* Generations as the gutter counts them: every person on the route, the top one
                     included (final check, screens-3); the separators are pauses, not read out. */}
                 Route {index + 1}
+                {throughOf(route) ? (
+                  <>
+                    <Sep />
+                    through <LatinName name={throughOf(route)!.displayName} />
+                  </>
+                ) : null}
                 {primaryRoute ? (
                   <>
                     <Sep />

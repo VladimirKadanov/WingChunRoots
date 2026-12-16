@@ -983,7 +983,7 @@ export async function addArchiveLink(
   principal: Principal | null,
   raw: AddLinkInput,
   meta: RequestMeta,
-): Promise<{ relationshipId: string; shown: boolean; replayed: boolean; created: string[]; part: boolean }> {
+): Promise<{ relationshipId: string; shown: boolean; replayed: boolean; created: string[]; part: boolean; alsoInOtherLineage: boolean }> {
   const p = editor(principal);
   const parsed = addLinkInput.safeParse(raw);
   if (!parsed.success) throw fieldErrors(parsed.error);
@@ -1079,6 +1079,21 @@ export async function addArchiveLink(
         );
       if (shared) throw new ServiceError('CONFLICT', COMMON_ROOTS_LINK, { studentSlug: COMMON_ROOTS_LINK });
       if (await closesCycle(tx, teacher.id, student.id)) throw new ServiceError('CONFLICT', ARCHIVE_CYCLE_MESSAGE, { studentSlug: ARCHIVE_CYCLE_MESSAGE });
+      // Tester feedback 2026-12-16 (ADR 0098): the same two people linked in another lineage too.
+      // Allowed (each lineage keeps its own record), but the editor is told: the connected tree and
+      // the routes of descent show the pair once, so a second copy is rarely needed.
+      const [elsewhere] = await tx
+        .select({ id: teachingRelationship.id })
+        .from(teachingRelationship)
+        .where(
+          and(
+            eq(teachingRelationship.teacherPersonId, teacher.id),
+            eq(teachingRelationship.studentPersonId, student.id),
+            ne(teachingRelationship.lineageId, line.id),
+            inArray(teachingRelationship.status, ['pending_teacher', 'awaiting_claim', 'under_review', 'verified', 'in_arbitration']),
+          ),
+        )
+        .limit(1);
 
       const id = uuidv7();
       await tx.insert(teachingRelationship).values({
@@ -1156,10 +1171,10 @@ export async function addArchiveLink(
       }
       await enqueue(tx, QUEUE.lineageRecompute, { lineageIds: [line.id] });
       const rootTags = newRoot ? [personTag(newRoot), ...(line.rootPersonId ? [personTag(line.rootPersonId)] : [])] : [];
-      return { id, shown, replayed: false, tags: [...(await publicTags(tx, row)), lineageTag(line.id), EXPLORE_START_TAG, ...rootTags], created, part: false };
+      return { id, shown, replayed: false, tags: [...(await publicTags(tx, row)), lineageTag(line.id), EXPLORE_START_TAG, ...rootTags], created, part: false, alsoInOtherLineage: Boolean(elsewhere) };
     });
     if (outcome.tags.length > 0) invalidatePublic(outcome.tags, 'procedure');
-    return { relationshipId: outcome.id, shown: outcome.shown, replayed: outcome.replayed, created: outcome.created, part: outcome.part };
+    return { relationshipId: outcome.id, shown: outcome.shown, replayed: outcome.replayed, created: outcome.created, part: outcome.part, alsoInOtherLineage: 'alsoInOtherLineage' in outcome ? outcome.alsoInOtherLineage === true : false };
   } catch (error) {
     if (isKeyConflict(error)) throw keyReused();
     throw error;

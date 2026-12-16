@@ -36,6 +36,27 @@ describe('searchRoutes', () => {
     expect(new Set(routes.map((r) => r.edges.join(' '))).size).toBe(5);
   });
 
+  it('counts a route by its people: the same teacher and student linked in two lineages is one step (ADR 0098)', () => {
+    // p > focus and a0 > p are each recorded in two lineages (two edges for one pair).
+    const twice = graph([
+      ['focus', 'p'],
+      ['focus', 'p'],
+      ['p', 'a0'],
+      ['p', 'a0'],
+      ['p', 'b0'],
+    ]);
+    const second = (list: UpEdge[]) => list.map((e, i) => (i === 1 ? { ...e, id: `${e.id}#2` } : e));
+    twice.set('focus', second(twice.get('focus')!));
+    twice.set('p', second(twice.get('p')!));
+    const { routes } = searchRoutes('focus', twice, people(twice), true);
+    expect(routes.map((r) => r.nodes)).toEqual([
+      ['focus', 'p', 'a0'],
+      ['focus', 'p', 'b0'],
+    ]);
+    // The first edge of each pair (the primary one, ancestorEdges' order) is the one followed.
+    expect(routes[0]!.edges).toEqual(['p>focus', 'a0>p']);
+  });
+
   it('keeps one route through each teacher of the focus when the cap is reached in one branch', () => {
     const { routes, capped } = searchRoutes('focus', ladder, people(ladder), true, { budget: 1_000, cap: 2, depth: 32 });
     expect(capped).toBe(true);

@@ -499,6 +499,19 @@ export function searchRoutes(
 ): { routes: { nodes: string[]; edges: string[] }[]; capped: boolean } {
   const routes: { nodes: string[]; edges: string[] }[] = [];
   const found = new Set<string>();
+  // Tester feedback 2026-12-16 (ADR 0098): a teacher and a student may have one link in each of
+  // several lineages; a route is the people on it, so only the first of them (the primary edge,
+  // ancestorEdges' order) is followed and the same people are never counted twice.
+  const teachersOf = new Map<string, readonly UpEdge[]>();
+  const uniqueUp = (studentId: string): readonly UpEdge[] => {
+    let list = teachersOf.get(studentId);
+    if (!list) {
+      const seen = new Set<string>();
+      list = (up.get(studentId) ?? []).filter((e) => !seen.has(e.teacherId) && Boolean(seen.add(e.teacherId)));
+      teachersOf.set(studentId, list);
+    }
+    return list;
+  };
   let steps = 0;
   let capped = !complete;
 
@@ -518,7 +531,7 @@ export function searchRoutes(
       }
       const top = nodes.length - 1;
       const current = nodes[top]!;
-      const teachers = top === 0 && first ? [first] : (up.get(current) ?? []);
+      const teachers = top === 0 && first ? [first] : uniqueUp(current);
       if (teachers.length === 0) {
         const key = edges.join(' ');
         if (top > 0 && read.has(current) && !found.has(key)) {
@@ -546,7 +559,7 @@ export function searchRoutes(
     }
   };
 
-  for (const edge of up.get(focusId) ?? []) search(edge, 1);
+  for (const edge of uniqueUp(focusId)) search(edge, 1);
   search(null, Number.POSITIVE_INFINITY);
   return { routes, capped: capped || routes.length > limits.cap };
 }

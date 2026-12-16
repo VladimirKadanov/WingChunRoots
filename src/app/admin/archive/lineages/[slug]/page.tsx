@@ -330,6 +330,12 @@ export default async function ArchiveLineagePage({ params, searchParams }: { par
                 ))}
               </span>
             ) : null}
+            {/* ADR 0098: the same two people are linked in another lineage as well. */}
+            {query.also === '1' ? (
+              <span className="mt-1 block" data-testid="outcome-also">
+                {t('These two people are linked in another lineage as well. The tree and the routes of descent show them once; end one of the links if it was entered twice by mistake.')}
+              </span>
+            ) : null}
           </OutcomeNote>
         </div>
       ) : null}

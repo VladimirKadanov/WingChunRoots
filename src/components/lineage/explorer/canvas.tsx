@@ -622,10 +622,12 @@ function ColumnMarksView({ marks }: { marks: ColumnMarks }) {
           <div
             key={h.lineageId}
             data-column-header={h.lineageId}
-            className="absolute origin-top-left border-b border-border-strong pb-0.5 font-display text-sm leading-5 whitespace-nowrap text-fg"
+            className="absolute origin-top-left font-display text-sm leading-5 whitespace-nowrap text-fg"
             style={{ left: h.x, top: h.y - 10, width: h.width * zoom, transform: `${scale} translateY(-100%)` }}
           >
-            <span lang="und-Latn" translate="no" className="block truncate">
+            {/* Tester feedback 2026-12-16 (ADR 0098): the rule is as wide as the name, not the whole
+                column, so a wide column no longer draws a long line over the canvas. */}
+            <span lang="und-Latn" translate="no" className="inline-block max-w-full truncate border-b border-border-strong pb-0.5 align-bottom">
               {h.name}
             </span>
           </div>

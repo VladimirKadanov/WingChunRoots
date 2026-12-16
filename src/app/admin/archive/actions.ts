@@ -157,6 +157,7 @@ export async function addLinkAction(_previous: FormState, form: FormData): Promi
   let shown = false;
   let part = false;
   let made: string[] = [];
+  let also = false;
   try {
     const result = await (await client()).archiveEditor.addLink({
       lineageId: textValue(form, 'lineageId', 40),
@@ -175,6 +176,7 @@ export async function addLinkAction(_previous: FormState, form: FormData): Promi
     shown = result.shown;
     part = result.part;
     made = result.created.filter((s) => SLUG.test(s));
+    also = result.alsoInOtherLineage;
   } catch (error) {
     unstable_rethrow(error);
     sendAway(error, page);
@@ -182,7 +184,7 @@ export async function addLinkAction(_previous: FormState, form: FormData): Promi
     return formResult({ form: LINK_ADD_FORM, page, anchor: outcomeTarget(LINK_ADD_FORM, state, false) }, state);
   }
   // ADR 0093: the records this step created are named in the outcome note, with their pages.
-  redirect(doneAt(base, part ? (shown ? 'part' : 'part-hidden') : shown ? 'linked' : 'linked-hidden', `${extra}${made.length > 0 ? `&made=${made.join(',')}` : ''}`));
+  redirect(doneAt(base, part ? (shown ? 'part' : 'part-hidden') : shown ? 'linked' : 'linked-hidden', `${extra}${made.length > 0 ? `&made=${made.join(',')}` : ''}${also ? '&also=1' : ''}`));
 }
 
 /** "End this link" (archiveEditor.endLink). */

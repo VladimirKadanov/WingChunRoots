@@ -480,6 +480,7 @@ export const BG_ARCHIVE: AdminDict = {
   "No record matches. Close this and type the name in the field: the form can create the record with the link.": "Няма такъв запис. Затворете това и напишете името в полето: формата може да създаде записа заедно с връзката.",
   "The search did not answer. Type the name or the address in the field instead.": "Търсенето не отговори. Вместо това напишете името или адреса в полето.",
   "Member’s own record: its links are not entered here.": "Собствен запис на член: връзките му не се въвеждат тук.",
+  "These two people are linked in another lineage as well. The tree and the routes of descent show them once; end one of the links if it was entered twice by mistake.": "Тези двама души са свързани и в друга линия. Дървото и пътищата на произход ги показват веднъж; прекратете едната връзка, ако е въведена два пъти по грешка.",
   "The part is recorded and shown on both profiles. It is not a link of the lineage, so the tree does not show it.": "Частта е записана и се показва в двата профила. Тя не е връзка в линията, затова дървото не я показва.",
   "The part is recorded. It is shown on both profiles once both records are public; the tree does not show it.": "Частта е записана. Ще се покаже в двата профила, когато и двата записа станат публични; дървото не я показва.",
   "The part is ended and off both profiles. Your reason is kept.": "Частта е прекратена и вече не се показва в профилите. Причината ви е запазена.",
