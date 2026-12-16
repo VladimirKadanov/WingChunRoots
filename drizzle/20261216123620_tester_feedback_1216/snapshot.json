@@ -6719,7 +6719,7 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "source_note",
+      "name": "staff_source",
       "entityType": "columns",
       "schema": "public",
       "table": "unknown_teacher"
@@ -26468,8 +26468,8 @@
       "table": "training_period"
     },
     {
-      "value": "char_length(\"source_note\") BETWEEN 1 AND 2000",
-      "name": "unknown_teacher_source_note_length",
+      "value": "char_length(\"staff_source\") BETWEEN 1 AND 2000",
+      "name": "unknown_teacher_staff_source_length",
       "entityType": "checks",
       "schema": "public",
       "table": "unknown_teacher"

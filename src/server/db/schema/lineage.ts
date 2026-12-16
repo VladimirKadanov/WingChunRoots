@@ -315,7 +315,7 @@ export const unknownTeacher = pgTable(
       .primaryKey()
       .references(() => person.id, { onDelete: 'cascade' }),
     lineageId: uuid('lineage_id').references(() => lineage.id, { onDelete: 'set null' }),
-    sourceNote: text('source_note').notNull(),
+    sourceNote: text('staff_source').notNull(),
     publicSource: text('public_source'),
     createdByUserId: uuid('created_by_user_id').references(() => authUser.id, { onDelete: 'restrict' }),
     ...timestamps(),
@@ -323,7 +323,7 @@ export const unknownTeacher = pgTable(
   (t) => [
     index('unknown_teacher_lineage_id_idx').on(t.lineageId),
     index('unknown_teacher_created_by_user_id_idx').on(t.createdByUserId),
-    check('unknown_teacher_source_note_length', sql`char_length(${t.sourceNote}) BETWEEN 1 AND 2000`),
+    check('unknown_teacher_staff_source_length', sql`char_length(${t.sourceNote}) BETWEEN 1 AND 2000`),
     check('unknown_teacher_public_source_length', sql`${t.publicSource} IS NULL OR char_length(${t.publicSource}) BETWEEN 1 AND ${sql.raw(String(PUBLIC_SOURCE_MAX))}`),
   ],
 );

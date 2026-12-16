@@ -8,12 +8,12 @@
 CREATE TABLE "unknown_teacher" (
 	"person_id" uuid PRIMARY KEY,
 	"lineage_id" uuid,
-	"source_note" text NOT NULL,
+	"staff_source" text NOT NULL,
 	"public_source" text,
 	"created_by_user_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "unknown_teacher_source_note_length" CHECK (char_length("source_note") BETWEEN 1 AND 2000),
+	CONSTRAINT "unknown_teacher_staff_source_length" CHECK (char_length("staff_source") BETWEEN 1 AND 2000),
 	CONSTRAINT "unknown_teacher_public_source_length" CHECK ("public_source" IS NULL OR char_length("public_source") BETWEEN 1 AND 300)
 );
 --> statement-breakpoint
