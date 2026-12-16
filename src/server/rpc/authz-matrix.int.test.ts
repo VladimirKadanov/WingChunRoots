@@ -1809,6 +1809,17 @@ const ROWS: Row[] = [
     expect: { ...signedInOnly, owner: 'ok', member: 'NOT_FOUND', moderator: 'NOT_FOUND', archivist: 'NOT_FOUND', admin: 'NOT_FOUND', adminNo2fa: 'NOT_FOUND' },
   },
   {
+    // ADR 0098: only the listing account makes an instructor a co-manager.
+    path: 'schools.setCoManager',
+    make: async () => {
+      const s = await draftSchool();
+      const colleague = await actor('school-co-manager');
+      await getDb().execute(sql`INSERT INTO school_instructor (school_id, person_id, role, status) VALUES (${s.schoolId}::uuid, ${colleague.personId}::uuid, 'instructor', 'accepted')`);
+      return { owner: s.owner, input: { schoolId: s.schoolId, personId: colleague.personId, canManage: true } };
+    },
+    expect: { ...signedInOnly, owner: 'ok', member: 'NOT_FOUND', moderator: 'NOT_FOUND', archivist: 'NOT_FOUND', admin: 'NOT_FOUND', adminNo2fa: 'NOT_FOUND' },
+  },
+  {
     path: 'schools.create',
     make: async () => {
       const owner = await actor('school-creator', { sifu: true });
@@ -3239,6 +3250,7 @@ const ACTIONS: { action: string; row: string; form: FormFrom; roles: Who[]; call
     roles: ['anonymous', 'member', 'owner'],
   },
   { action: 'src/app/dashboard/schools/actions.ts#answerOrganizationLinkAction', row: 'organizations.answerSchoolLink', form: (i) => ({ ...same(i), answer: 'accept' }), roles: ['anonymous', 'member', 'party', 'owner'] },
+  { action: 'src/app/dashboard/schools/actions.ts#setCoManagerAction', row: 'schools.setCoManager', form: (i) => ({ ...same(i), canManage: 'yes' }), roles: ['anonymous', 'member', 'owner'] },
   { action: 'src/app/dashboard/schools/actions.ts#answerInstructorAction', row: 'schools.answerInstructor', form: (i) => ({ ...same(i), answer: 'accept' }), roles: ['anonymous', 'member', 'owner'] },
   { action: 'src/app/admin/organizations/actions.ts#grantOrganizationPlanAction', row: 'organizations.grant', form: same, roles: ['anonymous', 'member', 'owner', 'adminNo2fa', 'admin'] },
   { action: 'src/app/admin/organizations/actions.ts#revokeOrganizationPlanAction', row: 'organizations.revokeGrant', form: same, roles: ['anonymous', 'member', 'owner', 'adminNo2fa', 'admin'] },

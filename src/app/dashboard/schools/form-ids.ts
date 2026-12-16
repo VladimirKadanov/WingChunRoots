@@ -19,3 +19,5 @@ export const trialForm = (inquiryId: string) => `trial-${inquiryId}`;
 
 /** Journey review P3-10 (ADR 0087): the answer to a school's invitation to teach there. */
 export const instructorForm = (schoolId: string) => `school-instructor-${schoolId}`;
+/** Tester feedback 2026-12-16 (ADR 0098): "Let them manage" / "Stop" for one instructor of a school. */
+export const coManagerForm = (personId: string) => `school-co-manager-${personId}`;

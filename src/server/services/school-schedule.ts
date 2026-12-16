@@ -16,7 +16,7 @@
 // moderator can still hide the listing. Times are wall-clock times in the zone of the school's city
 // (place.timezone; UTC when the extract names none).
 
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
 import * as z from 'zod';
 
 import { writeAudit } from '../audit';
@@ -29,6 +29,7 @@ import { SCHOOL_FEES_MAX, SCHOOL_SCHEDULE_LABEL_MAX, SCHOOL_SCHEDULE_MAX, SCHOOL
 import type { Executor } from '../entitlements/access';
 import type { RequestMeta } from './context';
 import { ServiceError } from './errors';
+import { coManagerOf } from './school-managers';
 import { ACTIVITY_RESET } from './school-activity';
 
 export { SCHOOL_FEES_MAX, SCHOOL_SCHEDULE_LABEL_MAX, SCHOOL_SCHEDULE_MAX };
@@ -143,7 +144,8 @@ async function ownSchool(db: Executor, userId: string, id: string, lock = false)
     })
     .from(school)
     .innerJoin(place, eq(place.id, school.placeId))
-    .where(and(eq(school.id, id), eq(school.createdByUserId, userId), isNull(school.deletedAt)));
+    // ADR 0098: the listing account, or a co-manager of the listing.
+    .where(and(eq(school.id, id), or(eq(school.createdByUserId, userId), coManagerOf(school.id, userId)), isNull(school.deletedAt)));
   const [row] = lock ? await query.for('update', { of: school }) : await query;
   return row ?? null;
 }

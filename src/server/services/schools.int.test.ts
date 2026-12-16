@@ -15,7 +15,7 @@ import { generateFixtures } from '../../fixtures/generate';
 import { createAccount, signIn, setTestAuthEnv, stopAuthTestDatabase } from '../auth/test-support';
 import { getDb } from '../db';
 import { withClient } from '../db/admin';
-import { authUser, entitlementGrant, lineage, person, personName, reviewCase, reviewEvent, school, schoolInstructor, schoolPrivateLocation, teachingRelationship } from '../db/schema';
+import { auditLog, authUser, entitlementGrant, lineage, person, personName, reviewCase, reviewEvent, school, schoolInstructor, schoolPrivateLocation, teachingRelationship } from '../db/schema';
 import { PG, pgError } from '../db/test-support';
 import { createTestDatabase, type TestDatabase } from '../db/testing';
 import { lineageRecomputeHandler, recomputeLineageMembership } from '../jobs/lineage-recompute';
@@ -26,7 +26,7 @@ import { carryOutDeletionFromCommandLine, consentWithdraw, requestAccountDeletio
 import { profileUpdate } from './profile';
 import { key, member, meta, newLineage, principalOf, staff } from './relationships.test-support';
 import { assignReviewCase, decideReviewCase, getReviewCase } from './review';
-import { answerInstructorInvitation, confirmSchool, createSchool, INVITE_NOT_FOUND, mySchools, radiusQuery, schoolEditor, schoolGet, schoolsInViewport, schoolsSearch, submitSchool, updateSchool } from './schools';
+import { answerInstructorInvitation, CO_MANAGER_NOT_ELIGIBLE, confirmSchool, createSchool, INVITE_NOT_FOUND, mySchools, setSchoolCoManager, radiusQuery, schoolEditor, schoolGet, schoolsInViewport, schoolsSearch, submitSchool, updateSchool } from './schools';
 
 const cache = vi.hoisted(() => ({ revalidated: [] as string[] }));
 vi.mock('next/cache', () => ({
@@ -275,6 +275,44 @@ describe('listing a school', () => {
     expect((await answerInstructorInvitation(second.principal, { schoolId: created.id, accept: false }, meta)).status).toBe('declined');
     const gone = await getDb().select().from(schoolInstructor).where(and(eq(schoolInstructor.schoolId, created.id), eq(schoolInstructor.personId, second.personId)));
     expect(gone).toEqual([]);
+  });
+
+  it('the listing account lets an instructor who accepted manage the listing with it (ADR 0098)', async () => {
+    const pro = await asSifu('co-owner', 'pro_sifu');
+    const base = await fields();
+    const colleague = await member('co-colleague', { sifu: true });
+    const created = await createSchool(pro.principal, { ...base, inviteSlug: colleague.slug, idempotencyKey: key() }, meta);
+    // Invited, not accepted: not offered and refused.
+    expect((await schoolEditor(pro.principal, { id: created.id })).coManagers).toEqual([]);
+    await expect(setSchoolCoManager(pro.principal, { schoolId: created.id, personId: colleague.personId, canManage: true }, meta)).rejects.toMatchObject({ fields: { personId: CO_MANAGER_NOT_ELIGIBLE } });
+    await expect(updateSchool(colleague.principal, { ...base, id: created.id, instructorIds: [colleague.personId], description: 'Not theirs (fictional).' }, meta)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await answerInstructorInvitation(colleague.principal, { schoolId: created.id, accept: true }, meta);
+    expect((await schoolEditor(pro.principal, { id: created.id })).coManagers).toMatchObject([{ personId: colleague.personId, canManage: false }]);
+    // Only the listing account gives it; the colleague cannot give it to themselves.
+    await expect(setSchoolCoManager(colleague.principal, { schoolId: created.id, personId: colleague.personId, canManage: true }, meta)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect((await setSchoolCoManager(pro.principal, { schoolId: created.id, personId: colleague.personId, canManage: true }, meta)).changed).toBe(true);
+    expect((await setSchoolCoManager(pro.principal, { schoolId: created.id, personId: colleague.personId, canManage: true }, meta)).changed).toBe(false);
+
+    // The co-manager edits on the listing account's behalf: the head instructor stays the owner's record.
+    const editor = await schoolEditor(colleague.principal, { id: created.id });
+    expect(editor.coManaging).toBe(true);
+    expect(editor.school!.instructorIds).toEqual([colleague.personId]);
+    await updateSchool(colleague.principal, { ...base, id: created.id, instructorIds: [colleague.personId], description: 'Edited by the co-manager (fictional).' }, meta);
+    const rows = await getDb().select({ personId: schoolInstructor.personId, role: schoolInstructor.role, canManage: schoolInstructor.canManage }).from(schoolInstructor).where(eq(schoolInstructor.schoolId, created.id));
+    expect(rows).toEqual(expect.arrayContaining([
+      { personId: pro.personId, role: 'head_instructor', canManage: false },
+      { personId: colleague.personId, role: 'instructor', canManage: true },
+    ]));
+    const [saved] = await getDb().select({ description: school.description }).from(school).where(eq(school.id, created.id));
+    expect(saved!.description).toBe('Edited by the co-manager (fictional).');
+    expect((await mySchools(colleague.principal)).schools.find((x) => x.id === created.id)).toMatchObject({ coManaged: true });
+    expect((await mySchools(colleague.principal)).teachingAt.map((x) => x.id)).not.toContain(created.id);
+    const audits = await getDb().select({ after: auditLog.after }).from(auditLog).where(and(eq(auditLog.subjectId, created.id), eq(auditLog.action, 'school.co_manager')));
+    expect(audits).toHaveLength(1);
+
+    // Taken back: the listing is the owner's alone again.
+    await setSchoolCoManager(pro.principal, { schoolId: created.id, personId: colleague.personId, canManage: false }, meta);
+    await expect(schoolEditor(colleague.principal, { id: created.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('a reviewer cannot decide their own listing, and a returned listing is a draft with the reason', async () => {

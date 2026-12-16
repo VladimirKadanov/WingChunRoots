@@ -58,6 +58,7 @@ import type { RequestMeta } from './context';
 import { isServiceError, pgErrorOf, ServiceError } from './errors';
 import { beginLedgerOrRefuse } from './ledger-guard';
 import { notify, notifyEach } from './notify';
+import { coManagerOf } from './school-managers';
 import { organizationAdminsOf } from './school-activity';
 import { WEEKDAY_LABELS } from './school-schedule';
 import { countSchoolEvent } from './school-stats';
@@ -414,6 +415,9 @@ async function schoolHandler(db: Executor, schoolId: string, userId: string): Pr
   const row = result.rows[0];
   if (!row) return null;
   if (row.owner === userId) return { ...row, role: 'owner' };
+  // ADR 0098: a co-manager of the listing handles its requests like the listing account.
+  const co = await db.execute<{ yes: boolean }>(sql`SELECT ${coManagerOf(sql`${row.id}::uuid`, userId)} AS yes`);
+  if (co.rows[0]?.yes) return { ...row, role: 'owner' };
   const admins = await organizationAdminsOf(db, row.id, row.owner ?? NIL_UUID);
   return admins.some((a) => a.userId === userId) ? { ...row, role: 'organization' } : null;
 }

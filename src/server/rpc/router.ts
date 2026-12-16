@@ -268,6 +268,8 @@ import {
   schoolViewportInput,
   answerInstructorInput,
   answerInstructorInvitation,
+  setCoManagerInput,
+  setSchoolCoManager,
   submitSchool,
   updateSchool,
 } from '../services/schools';
@@ -1492,6 +1494,16 @@ export const router = {
       })
       .input(answerInstructorInput)
       .handler(({ context, input }) => answerInstructorInvitation(context.principal, input, context.meta)),
+    // Tester feedback 2026-12-16 (docs/adr/0098-tester-feedback-1216.md): co-managers of a listing.
+    setCoManager: base
+      .route({
+        method: 'POST',
+        path: '/schools/co-managers',
+        summary:
+          'The listing account lets an instructor of its school (with their own account, listed or accepted) manage the listing with it, or takes that back: they edit it and its schedule, answer its trial lessons and confirm it; the plan stays the listing account’s; audited',
+      })
+      .input(setCoManagerInput)
+      .handler(({ context, input }) => setSchoolCoManager(context.principal, input, context.meta)),
     edit: base
       .route({ method: 'GET', path: '/schools/mine/{id}', summary: "One of the account's own schools for the editor, with the review state, the upgrade offer and the cities (optionally those matching `city`)" })
       .input(schoolIdInput.extend({ city: schoolEditorInput.shape.city }))
