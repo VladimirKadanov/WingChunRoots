@@ -71,6 +71,8 @@ export const lineageNodeSchema = z.object({
   lifeStatus: z.string(),
   /** Journey review 2026-11-26 (P1-3): a historical record of the archive (person.kind). */
   historical: z.boolean().optional(),
+  /** ADR 0098: the sources show this person practised, but no teacher is recorded. */
+  teacherUnknown: z.boolean().optional(),
   claimState: claimStateSchema,
   lineageIds: z.array(z.uuid()),
   /** Students along public relationships (v_public_edge only). */
@@ -202,6 +204,12 @@ export const personProfileSchema = z.object({
    * belongs to. The profile says "Identity under review" and shows no instructor mark meanwhile.
    */
   identityHold: z.boolean().optional(),
+  /**
+   * ADR 0098: the sources show the person practised, but no teacher is recorded: the lineage they
+   * are known in (one of `lineages`, or null) and the public source line. Null when a teacher is
+   * on the record or nothing was said.
+   */
+  teacherUnknown: z.object({ lineageId: z.uuid().nullable(), source: z.string().nullable() }).nullable().optional(),
   visibility: visibilitySchema,
   /** The signed-in account's own person. */
   isOwn: z.boolean(),

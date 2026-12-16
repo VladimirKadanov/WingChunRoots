@@ -37,6 +37,8 @@ const recordLabels = (t: AdminT) => ({
   reason: t('Reason'),
   evidenceIds: t('Evidence'),
   showPublicly: t('Show this record on the public pages now'),
+  consentBy: t('Who agreed'),
+  consentNote: t('How the consent was given'),
   allowDuplicate: t('This is another person with the same name'),
 });
 
@@ -110,14 +112,34 @@ export function CreateRecordForm({
         name="lifeStatus"
         label={labels.lifeStatus}
         autoComplete="off"
-        hint={t('Only a “Deceased” record can be shown. “Not known whether alive” stays hidden until a death is recorded.')}
+        hint={t('“Deceased” can be shown at once, “Living” with the consent below. “Not known whether alive” stays hidden until a death is recorded.')}
         state={state}
         defaultValue="deceased"
         className="max-w-[34rem]"
       >
         <option value="deceased">{t('Deceased')}</option>
+        <option value="living">{t('Living (with their consent)')}</option>
         <option value="unknown">{t('Not known whether alive (stays hidden)')}</option>
       </SelectField>
+      {/* Tester feedback 2026-12-16 (ADR 0098): an elder who will not register, entered with consent. */}
+      <fieldset className="grid gap-3 sm:max-w-[34rem]">
+        <legend className="mb-1 text-ui font-semibold">{t('For a living person only')}</legend>
+        <SelectField form={formId} name="consentBy" label={labels.consentBy} optional autoComplete="off" state={state} defaultValue="">
+          <option value="">{t('Choose who agreed')}</option>
+          <option value="person">{t('The person')}</option>
+          <option value="family">{t('Their family')}</option>
+        </SelectField>
+        <TextAreaField
+          form={formId}
+          name="consentNote"
+          label={labels.consentNote}
+          optional
+          rows={2}
+          maxLength={500}
+          hint={t('When and how they agreed to be listed (in person, by phone, in writing). Staff only. They can claim the record later.')}
+          state={state}
+        />
+      </fieldset>
       {/* Journey review 2026-11-26 (P1-3, ADR 0077): the era the public pages show. */}
       <TextField form={formId} name="era" label={labels.era} optional autoComplete="off" maxLength={60} hint={t('In English, shown after the years: "active 1850s to 1880s".')} state={state} className="max-w-[34rem]" />
       <TextAreaField form={formId} name="bio" label={labels.bio} hint={t(BIO_MARKS_HINT)} onPaste={pasteBio} optional maxLength={20000} rows={8} lang="en" state={state} className="max-w-[40rem]" />
@@ -126,7 +148,7 @@ export function CreateRecordForm({
         form={formId}
         name="showPublicly"
         label={t('Show this record on the public pages now')}
-        hint={t('Only for a person who has died. Unticked, it stays hidden until shown from its page or linked.')}
+        hint={t('For a person who has died, or a living person with consent. Unticked, it stays hidden until shown from its page or linked.')}
         state={state}
         defaultChecked={initial?.values ? initial.values.showPublicly === 'on' : true}
       />

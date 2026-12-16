@@ -505,6 +505,13 @@ export const STAFF_ROLES = ['moderator', 'archivist', 'admin'] as const;
 // --- Consents, notifications, e-mail ------------------------------------------------------------------
 // The four ticks of the sign-up form (terms, privacy_ack, authenticity_declaration and age_18_plus,
 // DEFAULT D10) and the optional publication of the own profile at onboarding (plan §6.2).
+/**
+ * Tester feedback 2026-12-16 (ADR 0098): who agreed that a living person's record, entered by the
+ * archive for someone who will not use the site, is shown publicly.
+ */
+export const LIVING_CONSENT_GIVERS = ['person', 'family'] as const;
+export const LIVING_CONSENT_NOTE_MAX = 500;
+
 export const CONSENT_KINDS = [
   'terms',
   'privacy_ack',

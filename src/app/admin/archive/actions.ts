@@ -108,7 +108,7 @@ export async function updateLineageAction(_previous: FormState, form: FormData):
 
 /** "Create the record" (archiveEditor.createRecord). Success names the new record on the editor's page. */
 export async function createRecordAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const values = keepValues(form, ['primaryName', 'originalName', 'originalLang', 'jyutping', 'pinyin', 'aliases', 'birthYear', 'deathYear', 'lifeStatus', 'era', 'bio', 'reason', 'back', 'backTeacher', 'backStudent'], ['showPublicly', 'allowDuplicate']);
+  const values = keepValues(form, ['primaryName', 'originalName', 'originalLang', 'jyutping', 'pinyin', 'aliases', 'birthYear', 'deathYear', 'lifeStatus', 'consentBy', 'consentNote', 'era', 'bio', 'reason', 'back', 'backTeacher', 'backStudent'], ['showPublicly', 'allowDuplicate']);
   // The lineage page the form was opened from, to go back to with the new record chosen.
   const back = textValue(form, 'back', 200);
   // The teacher or the student chosen there already (walkthrough 2026-12-11): kept for the way back.
@@ -124,6 +124,8 @@ export async function createRecordAction(_previous: FormState, form: FormData): 
       jyutping: textValue(form, 'jyutping', 300) || null,
       pinyin: textValue(form, 'pinyin', 300) || null,
       lifeStatus: (textValue(form, 'lifeStatus', 20) || '') as 'deceased',
+      consentBy: (textValue(form, 'consentBy', 10) || null) as 'person' | null,
+      consentNote: textValue(form, 'consentNote', 1000) || null,
       era: textValue(form, 'era', 200) || null,
       aliases: lines(textValue(form, 'aliases', 2000)),
       birthYear: textValue(form, 'birthYear', 8) || null,

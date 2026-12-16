@@ -51,6 +51,11 @@ export const vPublicPerson = pgView('v_public_person', {
   // ADR 0093: the years of a historical record, null for anyone else.
   birthYear: integer('birth_year'),
   deathYear: integer('death_year'),
+  // ADR 0098: the sources show the person practised, but no teacher is recorded: the lineage they
+  // are known in (while it exists) and the public source line. Never the staff-only source.
+  teacherUnknown: boolean('teacher_unknown').notNull(),
+  teacherUnknownLineageId: uuid('teacher_unknown_lineage_id'),
+  teacherUnknownSource: text('teacher_unknown_source'),
 }).existing();
 
 /**

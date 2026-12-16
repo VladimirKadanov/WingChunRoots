@@ -86,6 +86,7 @@ export const SERVER_ACTION_TARGETS: Readonly<Record<string, ActionTarget>> = {
   'src/app/admin/archive/record-actions.ts#saveRecordVideosAction': { rpc: ['archiveEditor.setVideos'] },
   'src/app/admin/archive/record-actions.ts#endRecordPartAction': { rpc: ['archiveEditor.endPart'] },
   'src/app/admin/archive/record-actions.ts#saveRecordRanksAction': { rpc: ['archiveEditor.setRanks'] },
+  'src/app/admin/archive/record-actions.ts#saveRecordTeacherUnknownAction': { rpc: ['archiveEditor.setTeacherUnknown'] },
   'src/app/admin/archive/actions.ts#addLinkAction': { rpc: ['archiveEditor.addLink'] },
   'src/app/admin/archive/actions.ts#endLinkAction': { rpc: ['archiveEditor.endLink'] },
   'src/app/admin/archive/actions.ts#editLinkAction': { rpc: ['archiveEditor.editLink'] },

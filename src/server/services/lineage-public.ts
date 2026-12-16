@@ -96,7 +96,9 @@ export async function cachedProfile(personId: string): Promise<PersonProfileDto 
     const row = await publicProfileRow(tx, personId);
     if (!row) return null;
     const counts = await personCounts(tx, personId);
-    const lineages = await lineageRefs(tx, counts.lineageIds);
+    // ADR 0098: the lineage of a person whose teacher is not known is named on the profile too.
+    const unknownLineage = row.teacher_unknown && counts.teachers === 0 ? row.teacher_unknown_lineage_id : null;
+    const lineages = await lineageRefs(tx, unknownLineage && !counts.lineageIds.includes(unknownLineage) ? [...counts.lineageIds, unknownLineage] : counts.lineageIds);
     // M14: the current photo, only while the person is public (v_public_person).
     const photo = photoOf((await publicPhotoRefs(tx, [personId])).get(personId));
     return {
@@ -115,6 +117,8 @@ export async function cachedProfile(personId: string): Promise<PersonProfileDto 
       birthYear: row.birth_year,
       instructor: row.identity_hold ? null : row.instructor_status === 'verified' || row.instructor_status === 'unverified' ? row.instructor_status : null,
       identityHold: row.identity_hold,
+      // ADR 0098: only while no teacher is on the record.
+      teacherUnknown: row.teacher_unknown && counts.teachers === 0 ? { lineageId: unknownLineage, source: row.teacher_unknown_source } : null,
       visibility: 'public' as const,
       isOwn: false,
       photo,

@@ -586,6 +586,9 @@ interface PersonRow {
   // M14: the current photo (v_public_person: active photos of public people only).
   photo_id: string | null;
   photo_sha256: string | null;
+  /** ADR 0098: the teacher is not recorded; the lineage the person is known in (or null). */
+  teacher_unknown: boolean;
+  teacher_unknown_lineage_id: string | null;
 }
 
 interface EdgeRow {
@@ -649,7 +652,8 @@ async function publicPeople(ex: Executor, ids: readonly string[]): Promise<Map<s
   if (ids.length === 0) return new Map();
   const list = await rows<PersonRow>(
     ex,
-    sql`SELECT id::text AS id, slug, kind, life_status, stewardship, display_name, alt_names, photo_id::text AS photo_id, photo_sha256
+    sql`SELECT id::text AS id, slug, kind, life_status, stewardship, display_name, alt_names, photo_id::text AS photo_id, photo_sha256,
+               teacher_unknown, teacher_unknown_lineage_id::text AS teacher_unknown_lineage_id
           FROM v_public_person WHERE id = ANY(${uuids(ids)})`,
   );
   return new Map(list.map((p) => [p.id, p]));
@@ -840,6 +844,10 @@ export async function assembleGraph(
     if (hiddenTeachers > 0 || hiddenStudents > 0) hiddenCounts[id] = { teachers: hiddenTeachers, students: hiddenStudents };
     const p = people.get(id);
     const own = extras.nodes[id];
+    // ADR 0098: a person whose teacher is not known (and none is on the record) stands in the
+    // column of the lineage they are known in, even before any student of theirs is linked.
+    const unknownTeacher = p?.teacher_unknown === true && c.teachers === 0;
+    const unknownLineage = unknownTeacher ? p!.teacher_unknown_lineage_id : null;
     nodes.push({
       id,
       slug: p ? p.slug : own!.slug,
@@ -849,7 +857,8 @@ export async function assembleGraph(
       // Journey review 2026-11-26 (P1-3): a historical record gets its own mark in the drawing.
       historical: (p ? p.kind : own!.kind) === 'historical',
       claimState: claimStateOf(p ? p.stewardship : own!.stewardship),
-      lineageIds: c.lineage_ids,
+      lineageIds: unknownLineage && !c.lineage_ids.includes(unknownLineage) ? [...c.lineage_ids, unknownLineage] : c.lineage_ids,
+      ...(unknownTeacher ? { teacherUnknown: true } : {}),
       childCount: c.students,
       hasMoreChildren: c.students > shownStudents,
       visibility: p ? 'public' : 'involved_only',
@@ -936,6 +945,29 @@ SELECT p.id::text AS id, p.above::int AS above
   return list.length > 0 ? list : [{ id: rootId, above: 0 }];
 }
 
+/**
+ * ADR 0098: the public people whose teacher is not known (and none is on the record) who are known
+ * in the lineage `lineageId` or in a lineage of the public links among `ids`, by name.
+ */
+async function unknownTeacherStarts(ex: Executor, ids: readonly string[], lineageId: string | null): Promise<string[]> {
+  const list = await rows<{ id: string }>(
+    ex,
+    sql`
+WITH family AS (
+  SELECT DISTINCT pe.lineage_id FROM v_public_edge pe
+   WHERE pe.student_person_id = ANY(${uuids(ids)}) OR pe.teacher_person_id = ANY(${uuids(ids)})
+  UNION
+  SELECT ${lineageId}::uuid WHERE ${lineageId}::uuid IS NOT NULL
+)
+SELECT p.id::text AS id FROM v_public_person p
+ WHERE p.teacher_unknown AND p.teacher_unknown_lineage_id IN (SELECT lineage_id FROM family)
+   AND NOT EXISTS (SELECT 1 FROM v_public_edge pe WHERE pe.student_person_id = p.id)
+ ORDER BY p.display_name, p.id
+ LIMIT ${NODE_CAP}`,
+  );
+  return list.map((r) => r.id);
+}
+
 export async function subtreeGraph(ex: Executor, input: SubtreeArgs, extras: ViewerExtras): Promise<LineageGraphDto> {
   if (input.scope === 'connected') {
     // The whole family (ADR 0096): from the earliest teachers above the root down through every
@@ -950,6 +982,17 @@ export async function subtreeGraph(ex: Executor, input: SubtreeArgs, extras: Vie
       const tops = await familyTops(ex, input.rootId, extras);
       const above = Math.max(...tops.map((t) => t.above));
       for (const id of await subtreeNodeIds(ex, { rootId: input.rootId, lineageId: null, depth: above + input.depth, starts: tops.map((t) => t.id) }, extras)) ordered.add(id);
+    }
+    // ADR 0098: the people of these lineages whose teacher is not known, with their students, at
+    // the top of their lineage's column, while there is room.
+    if (ordered.size < NODE_CAP) {
+      const unknown = await unknownTeacherStarts(ex, [...ordered], input.lineageId);
+      if (unknown.length > 0) {
+        for (const id of await subtreeNodeIds(ex, { rootId: unknown[0]!, lineageId: null, depth: input.depth, starts: unknown }, extras)) {
+          if (ordered.size >= NODE_CAP) break;
+          ordered.add(id);
+        }
+      }
     }
     return assembleGraph(ex, [...ordered], extras, { focusId: input.rootId });
   }
@@ -1055,12 +1098,17 @@ export interface ProfileRow {
   /** ADR 0093: the years of a historical record; null for anyone else. */
   birth_year: number | null;
   death_year: number | null;
+  /** ADR 0098: the teacher is not recorded: the lineage they are known in and the public source line. */
+  teacher_unknown: boolean;
+  teacher_unknown_lineage_id: string | null;
+  teacher_unknown_source: string | null;
 }
 
 export async function publicProfileRow(ex: Executor, personId: string): Promise<ProfileRow | null> {
   const list = await rows<ProfileRow>(
     ex,
-    sql`SELECT id::text AS id, slug, kind, life_status, stewardship, country_code, city_name, display_name, alt_names, bio, instructor_status, era_text, identity_hold, birth_year, death_year
+    sql`SELECT id::text AS id, slug, kind, life_status, stewardship, country_code, city_name, display_name, alt_names, bio, instructor_status, era_text, identity_hold, birth_year, death_year,
+               teacher_unknown, teacher_unknown_lineage_id::text AS teacher_unknown_lineage_id, teacher_unknown_source
           FROM v_public_person WHERE id = ${personId}::uuid`,
   );
   return list[0] ?? null;

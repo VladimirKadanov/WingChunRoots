@@ -1709,6 +1709,23 @@ const ROWS: Row[] = [
     },
     expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
   },
+  // ADR 0098: "teacher not known" on a record kept by the archive.
+  {
+    path: 'archiveEditor.teacherUnknown',
+    make: async () => {
+      const p = await archivePair();
+      return { input: { slug: p.teacher.slug } };
+    },
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
+  {
+    path: 'archiveEditor.setTeacherUnknown',
+    make: async () => {
+      const r = await createArchiveRecord(world.archivist.principal, { primaryName: 'Demo Matrix Unknown Teacher Record', lifeStatus: 'deceased', allowDuplicate: true, reason: 'Matrix (fictional)' }, meta);
+      return { input: { personId: r.id, unknown: true, lineageId: null, source: 'A fictional register.', publicSource: null } };
+    },
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
   // Review 2026-11: a staff take-down of a profile (moderator or administrator) and account suspension (administrator).
   {
     path: 'moderation.takeDown',
@@ -3156,6 +3173,12 @@ const ACTIONS: { action: string; row: string; form: FormFrom; roles: Who[]; call
     action: 'src/app/admin/archive/record-actions.ts#endRecordPartAction',
     row: 'archiveEditor.endPart',
     form: (i) => ({ partId: String(i.id), reason: String(i.reason) }),
+    roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'],
+  },
+  {
+    action: 'src/app/admin/archive/record-actions.ts#saveRecordTeacherUnknownAction',
+    row: 'archiveEditor.setTeacherUnknown',
+    form: (i) => ({ personId: String(i.personId), intent: 'save', source: String(i.source) }),
     roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'],
   },
   {

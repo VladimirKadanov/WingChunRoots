@@ -24,6 +24,8 @@ export type AuditAction =
   | 'person.merge'
   // Journey review P3-10 (ADR 0087): an invited member accepts or declines teaching at a school.
   | 'school.instructor_accept'
+  // ADR 0098: a school's co-manager given or taken back.
+  | 'school.co_manager'
   | 'school.instructor_decline'
   // M08: plans (plan §6.5, §6.6).
   | 'grant.create'
@@ -42,6 +44,8 @@ export type AuditAction =
   | 'person.part_add'
   | 'person.part_end'
   | 'person.ranks'
+  // ADR 0098: the teacher of a record is not known (marked or cleared).
+  | 'person.teacher_unknown'
   | 'person.video_remove'
   | 'consent.withdraw'
   | 'account.deletion_request'

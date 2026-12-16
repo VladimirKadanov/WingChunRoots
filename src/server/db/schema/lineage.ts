@@ -300,3 +300,30 @@ export const lineageMembership = pgTable(
     check('lineage_membership_depth_check', sql`${t.depth} IS NULL OR ${t.depth} >= 0`),
   ],
 );
+
+/**
+ * Tester feedback 2026-12-16 (ADR 0098): a person the sources show practised Wing Chun whose
+ * teacher is not recorded anywhere. One row per person: the lineage they are known in (optional;
+ * set to NULL when the lineage goes), the source (required, staff only) and an optional public
+ * source line. Not an edge: the tree reads it only to stand the person at the top of that
+ * lineage's column, with their own students below them as usual. Removed when a teacher is linked.
+ */
+export const unknownTeacher = pgTable(
+  'unknown_teacher',
+  {
+    personId: uuid('person_id')
+      .primaryKey()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    lineageId: uuid('lineage_id').references(() => lineage.id, { onDelete: 'set null' }),
+    sourceNote: text('source_note').notNull(),
+    publicSource: text('public_source'),
+    createdByUserId: uuid('created_by_user_id').references(() => authUser.id, { onDelete: 'restrict' }),
+    ...timestamps(),
+  },
+  (t) => [
+    index('unknown_teacher_lineage_id_idx').on(t.lineageId),
+    index('unknown_teacher_created_by_user_id_idx').on(t.createdByUserId),
+    check('unknown_teacher_source_note_length', sql`char_length(${t.sourceNote}) BETWEEN 1 AND 2000`),
+    check('unknown_teacher_public_source_length', sql`${t.publicSource} IS NULL OR char_length(${t.publicSource}) BETWEEN 1 AND ${sql.raw(String(PUBLIC_SOURCE_MAX))}`),
+  ],
+);

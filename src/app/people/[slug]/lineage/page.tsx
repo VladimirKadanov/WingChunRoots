@@ -32,6 +32,7 @@ import { LatinName, LineageName } from '@/components/lineage/person-name';
 import { notOnRecordMetadata, PersonNotFound } from '@/components/lineage/person-not-found';
 import { bySeniority, groupRelations, RelationList, type RelationRow, Sep, sharedLineage, studentRows } from '@/components/lineage/relation-list';
 import { routeMarks, RoutesOfDescent } from '@/components/lineage/routes-of-descent';
+import { TeacherUnknown } from '@/components/lineage/teacher-unknown';
 import { EmptyState, ProfileError, Section, SectionError } from '@/components/lineage/states';
 import { asStudentEdges, kindsOf, sameNameNotes, startYear, studentTotalsText } from '@/components/lineage/status';
 import type { LineageRefDto, PersonProfileDto, StudentsPageDto } from '@/server/dto/public';
@@ -311,6 +312,9 @@ export default async function LineageListPage({ params, searchParams, embed }: P
             {pendingTeachers > 0 ? <p className="text-sm text-fg-muted">{pendingText(pendingTeachers)}</p> : null}
             <RelationList rows={teachers} lineages={teacherLineages} role="teacher" past={profile.lifeStatus === 'deceased'} label={`Teachers of ${profile.displayName}`} />
           </>
+        ) : profile.teacherUnknown ? (
+          // ADR 0098: the sources show they practised; the teacher is not recorded.
+          <TeacherUnknown mark={profile.teacherUnknown} lineages={new Map(profile.lineages.map((l) => [l.id, l]))} />
         ) : (
           <EmptyState>
             No teachers of <LatinName name={profile.displayName} /> are on the record.
