@@ -885,7 +885,7 @@ async function insertRecord(tx: Transaction, p: Principal, input: RecordFieldsIn
     const kind = living ? ('living' as const) : ('historical' as const);
     const stewardship = living ? ('unclaimed' as const) : ('platform' as const);
     await tx.insert(person).values({ id, slug, kind, lifeStatus: input.lifeStatus, stewardship, visibility: 'involved_only', createdByUserId: p.user.id, eraText: living ? null : input.era, birthYear: living ? null : input.birthYear, deathYear: living ? null : input.deathYear });
-    if (living) await tx.insert(livingRecordConsent).values({ personId: id, givenBy: input.consentBy!, note: input.consentNote!, recordedByUserId: p.user.id });
+    if (living) await tx.insert(livingRecordConsent).values({ personId: id, consentFrom: input.consentBy!, note: input.consentNote!, recordedByUserId: p.user.id });
     const script = input.originalName && input.originalLang ? originalScript(input.originalLang)! : null;
     const names: (typeof personName.$inferInsert)[] = [{ personId: id, kind: 'name', value: input.primaryName!, script: 'Latn', lang: 'und-Latn', isPrimary: true, sortOrder: 0 }];
     if (script && input.originalName) names.push({ personId: id, kind: 'name', value: input.originalName, script: script.script, lang: script.lang, sortOrder: 1 });
@@ -910,7 +910,7 @@ async function insertRecord(tx: Transaction, p: Principal, input: RecordFieldsIn
         kind,
         lifeStatus: input.lifeStatus,
         stewardship,
-        ...(living ? { consent: { givenBy: input.consentBy, note: { length: input.consentNote!.length } } } : {}),
+        ...(living ? { consent: { consentFrom: input.consentBy, note: { length: input.consentNote!.length } } } : {}),
         visibility: shown ? 'public' : 'involved_only',
         names: names.map((n) => ({ kind: n.kind, script: n.script, lang: n.lang })),
         bio: input.bio ? { lang: 'en', length: input.bio.length } : null,
@@ -1146,7 +1146,21 @@ export async function addArchiveLink(
           : { relationshipId: id, startsOn: `${fromYear}-01-01`, endsOn: toYear === null ? null : `${toYear}-01-01`, precision: 'year', ongoing: false, sortOrder: 0 },
       );
       // ADR 0098: the student's teacher is known now, so a "teacher not known" mark goes.
-      await tx.delete(unknownTeacher).where(eq(unknownTeacher.personId, student.id));
+      const [clearedMark] = await tx.delete(unknownTeacher).where(eq(unknownTeacher.personId, student.id)).returning({ lineageId: unknownTeacher.lineageId });
+      if (clearedMark) {
+        await writeAudit(tx, {
+          action: 'person.teacher_unknown',
+          actorUserId: p.user.id,
+          actorRole: p.user.role,
+          requestId: meta.requestId,
+          ipHmac: meta.ipHmac,
+          subjectType: 'person',
+          subjectId: student.id,
+          before: { unknown: true, lineage: clearedMark.lineageId !== null },
+          after: { unknown: false, archiveEditor: true, relationshipId: id },
+          reason: 'A teacher was linked.',
+        });
+      }
       const evidenceError = await linkFiles(tx, p, { relationshipId: id }, input.evidenceIds, 'archive editor: link');
       if (evidenceError) throw new ServiceError('BAD_REQUEST', CHECK, { evidenceIds: evidenceError });
       const row = await rowById(tx, id, true);
@@ -1202,7 +1216,8 @@ export async function addArchiveLink(
       }
       await enqueue(tx, QUEUE.lineageRecompute, { lineageIds: [line.id] });
       const rootTags = newRoot ? [personTag(newRoot), ...(line.rootPersonId ? [personTag(line.rootPersonId)] : [])] : [];
-      return { id, shown, replayed: false, tags: [...(await publicTags(tx, row)), lineageTag(line.id), EXPLORE_START_TAG, ...rootTags], created, part: false, alsoInOtherLineage: Boolean(elsewhere) };
+      const markTags = clearedMark?.lineageId ? [lineageTag(clearedMark.lineageId)] : [];
+      return { id, shown, replayed: false, tags: [...(await publicTags(tx, row)), lineageTag(line.id), EXPLORE_START_TAG, ...rootTags, ...markTags], created, part: false, alsoInOtherLineage: Boolean(elsewhere) };
     });
     if (outcome.tags.length > 0) invalidatePublic(outcome.tags, 'procedure');
     return { relationshipId: outcome.id, shown: outcome.shown, replayed: outcome.replayed, created: outcome.created, part: outcome.part, alsoInOtherLineage: 'alsoInOtherLineage' in outcome ? outcome.alsoInOtherLineage === true : false };

@@ -73,7 +73,7 @@ export default async function SchoolEditPage({ params, searchParams }: Props) {
       title={`Edit ${school.name}`}
       lead={
         <>
-          {editor.coManaging ? 'You manage this listing with the account that listed it; its plan decides the pin. ' : null}
+          {editor.coManaging ? 'You manage this listing with the account that listed it: it chooses the instructors, and its plan decides the pin. ' : null}
           {school.status === 'active' ? 'The school stays listed while you edit it; a saved change shows at once. ' : null}
           <Link href={page} className="link inline-flex min-h-11 items-center">
             Back to the listing

@@ -305,6 +305,10 @@ describe('listing a school', () => {
     ]));
     const [saved] = await getDb().select({ description: school.description }).from(school).where(eq(school.id, created.id));
     expect(saved!.description).toBe('Edited by the co-manager (fictional).');
+    // The instructor list stays the listing account's: a co-manager's save cannot change it.
+    await updateSchool(colleague.principal, { ...base, id: created.id, instructorIds: [], description: 'Edited again (fictional).' }, meta);
+    const kept = await getDb().select({ personId: schoolInstructor.personId, canManage: schoolInstructor.canManage }).from(schoolInstructor).where(eq(schoolInstructor.schoolId, created.id));
+    expect(kept).toEqual(expect.arrayContaining([{ personId: colleague.personId, canManage: true }]));
     expect((await mySchools(colleague.principal)).schools.find((x) => x.id === created.id)).toMatchObject({ coManaged: true });
     expect((await mySchools(colleague.principal)).teachingAt.map((x) => x.id)).not.toContain(created.id);
     const audits = await getDb().select({ after: auditLog.after }).from(auditLog).where(and(eq(auditLog.subjectId, created.id), eq(auditLog.action, 'school.co_manager')));

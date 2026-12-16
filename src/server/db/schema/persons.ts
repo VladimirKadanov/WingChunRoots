@@ -477,14 +477,14 @@ export const livingRecordConsent = pgTable(
     personId: uuid('person_id')
       .primaryKey()
       .references(() => person.id, { onDelete: 'cascade' }),
-    givenBy: text('given_by', { enum: LIVING_CONSENT_GIVERS }).notNull(),
+    consentFrom: text('consent_from', { enum: LIVING_CONSENT_GIVERS }).notNull(),
     note: text('note').notNull(),
     recordedByUserId: uuid('recorded_by_user_id').references(() => authUser.id, { onDelete: 'restrict' }),
     ...timestamps(),
   },
   (t) => [
     index('living_record_consent_recorded_by_user_id_idx').on(t.recordedByUserId),
-    check('living_record_consent_given_by_check', inList(t.givenBy.name, LIVING_CONSENT_GIVERS)),
+    check('living_record_consent_consent_from_check', inList(t.consentFrom.name, LIVING_CONSENT_GIVERS)),
     check('living_record_consent_note_length', sql`char_length(${t.note}) BETWEEN 1 AND ${sql.raw(String(LIVING_CONSENT_NOTE_MAX))}`),
   ],
 );

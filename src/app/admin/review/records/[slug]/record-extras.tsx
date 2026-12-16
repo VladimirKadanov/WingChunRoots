@@ -28,7 +28,7 @@ export function PublishSection({
   state,
 }: {
   t: AdminT;
-  record: { id: string; slug: string; lifeStatus: 'living' | 'deceased' | 'unknown'; livingConsent: { givenBy: 'person' | 'family'; recordedAt: string } | null };
+  record: { id: string; slug: string; lifeStatus: 'living' | 'deceased' | 'unknown'; livingConsent: { consentFrom: 'person' | 'family'; recordedAt: string } | null };
   state: FormState | null;
 }) {
   const form = RECORD_PUBLISH_FORM;
@@ -40,7 +40,7 @@ export function PublishSection({
       {/* ADR 0098: a living person's record with the consent recorded when it was entered. */}
       {record.lifeStatus === 'living' && record.livingConsent ? (
         <p className="max-w-[60ch] text-ui" data-testid="record-consent">
-          {record.livingConsent.givenBy === 'person' ? t('Consent recorded: the person agreed to be listed.') : t('Consent recorded: their family agreed to the listing.')}
+          {record.livingConsent.consentFrom === 'person' ? t('Consent recorded: the person agreed to be listed.') : t('Consent recorded: their family agreed to the listing.')}
         </p>
       ) : null}
       {record.lifeStatus === 'deceased' || (record.lifeStatus === 'living' && record.livingConsent) ? (

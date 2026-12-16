@@ -10086,7 +10086,7 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "given_by",
+      "name": "consent_from",
       "entityType": "columns",
       "schema": "public",
       "table": "living_record_consent"
@@ -27196,8 +27196,8 @@
       "table": "invitation"
     },
     {
-      "value": "\"given_by\" IN ('person', 'family')",
-      "name": "living_record_consent_given_by_check",
+      "value": "\"consent_from\" IN ('person', 'family')",
+      "name": "living_record_consent_consent_from_check",
       "entityType": "checks",
       "schema": "public",
       "table": "living_record_consent"

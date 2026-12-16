@@ -12,6 +12,7 @@ import { getDb } from '../db';
 import { livingRecordConsent, person, unknownTeacher } from '../db/schema';
 import type { TestDatabase } from '../db/testing';
 import { addArchiveLink, createArchiveLineage, createArchiveRecord, publishArchiveRecord } from './archive-editor';
+import { mergeArchiveRecord } from './archive-merge';
 import { archiveTeacherUnknown, setArchiveTeacherUnknown } from './archive-teacher-unknown';
 import { lineageSubtree, personProfile, subtreeInput } from './lineage';
 import { key, meta, staff } from './relationships.test-support';
@@ -84,8 +85,8 @@ describe('living archive records with recorded consent (ADR 0098)', () => {
     const [row] = await getDb().select({ kind: person.kind, life: person.lifeStatus, stewardship: person.stewardship }).from(person).where(eq(person.id, elder.id));
     // Living and unclaimed: the person can still claim the record later.
     expect(row).toEqual({ kind: 'living', life: 'living', stewardship: 'unclaimed' });
-    const [consent] = await getDb().select({ givenBy: livingRecordConsent.givenBy }).from(livingRecordConsent).where(eq(livingRecordConsent.personId, elder.id));
-    expect(consent?.givenBy).toBe('family');
+    const [consent] = await getDb().select({ consentFrom: livingRecordConsent.consentFrom }).from(livingRecordConsent).where(eq(livingRecordConsent.personId, elder.id));
+    expect(consent?.consentFrom).toBe('family');
 
     // Created hidden, it is published later from its page; the consent row is what allows it.
     const later = await createArchiveRecord(archivist.principal, { primaryName: `${tag} Two`, lifeStatus: 'living', consentBy: 'person', consentNote: 'Agreed on the phone (fictional).', reason: 'A fictional register.' }, meta);
@@ -134,6 +135,22 @@ describe('"teacher not known" (ADR 0098)', () => {
     const audits = await getDb().execute<{ action: string; after: unknown; reason: string | null }>(sql`SELECT action, after, reason FROM audit_log WHERE subject_id = ${lone.id} AND action = 'person.teacher_unknown'`);
     expect(audits.rows).toHaveLength(2);
     expect(JSON.stringify(audits.rows)).not.toContain('secret note');
+  });
+});
+
+describe('merging a duplicate that carries the mark or a consent (ADR 0098)', () => {
+  it('moves both to the kept record', async () => {
+    const tag = tagOf('Merged');
+    const duplicate = await createArchiveRecord(
+      archivist.principal,
+      { primaryName: `${tag} Elder`, lifeStatus: 'living', consentBy: 'person', consentNote: 'Agreed in person (fictional).', reason: 'A fictional register.' },
+      meta,
+    );
+    await setArchiveTeacherUnknown(archivist.principal, { personId: duplicate.id, unknown: true, lineageId: null, source: 'A fictional register.', publicSource: null }, meta);
+    const kept = await createArchiveRecord(archivist.principal, { primaryName: `${tag} Elder Kept`, lifeStatus: 'unknown', reason: 'A fictional register.' }, meta);
+    await mergeArchiveRecord(archivist.principal, { fromSlug: duplicate.slug, intoSlug: kept.slug, reason: 'The same fictional person.' }, meta);
+    expect(await getDb().select({ id: unknownTeacher.personId }).from(unknownTeacher).where(eq(unknownTeacher.personId, kept.id))).toHaveLength(1);
+    expect(await getDb().select({ id: livingRecordConsent.personId }).from(livingRecordConsent).where(eq(livingRecordConsent.personId, kept.id))).toHaveLength(1);
   });
 });
 

@@ -235,6 +235,9 @@ export const USER_REFERENCES: readonly UserReference[] = [
   // ADR 0095: a part of the system the account entered or ended in the archive stays with the records.
   { table: 'part_teaching', column: 'created_by_user_id', action: 'clear', why: 'a part of the system the account recorded in the archive' },
   { table: 'part_teaching', column: 'ended_by_user_id', action: 'clear', why: 'as above' },
+  // ADR 0098.
+  { table: 'unknown_teacher', column: 'created_by_user_id', action: 'clear', why: 'a "teacher not known" mark the account set in the archive' },
+  { table: 'living_record_consent', column: 'recorded_by_user_id', action: 'clear', why: 'a living record\'s consent the account recorded' },
   { table: 'passport_certificate', column: 'created_by_user_id', action: 'clear', why: 'passport entries the account wrote' },
   { table: 'passport_certificate', column: 'withdrawn_by_user_id', action: 'clear', why: 'as above' },
   { table: 'passport_certificate', column: 'removed_by_user_id', action: 'clear', why: 'as above' },

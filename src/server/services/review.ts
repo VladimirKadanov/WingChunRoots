@@ -1645,7 +1645,7 @@ export interface ArchiveRecordView {
   refusal: string | null;
   scripts: { lang: string; label: string }[];
   /** ADR 0098: the consent recorded for a living person's record the archive entered (who agreed, when). */
-  livingConsent: { givenBy: 'person' | 'family'; recordedAt: string } | null;
+  livingConsent: { consentFrom: 'person' | 'family'; recordedAt: string } | null;
 }
 
 const SELF_KEPT = 'This record is kept by its owner. Only records kept by the platform or unclaimed are edited here.';
@@ -1715,9 +1715,9 @@ export async function getArchiveRecord(principal: Principal | null, raw: z.input
     .limit(200);
   const refs = await peopleRefs([...new Set(links.map((l) => (l.teacher === record.id ? l.student : l.teacher)))]);
   const { claimedByUserId, takenDownAt, takenDownReason, eraText, birthYear, deathYear, ...rest } = record;
-  const [consent] = await db.select({ givenBy: livingRecordConsent.givenBy, at: livingRecordConsent.createdAt }).from(livingRecordConsent).where(eq(livingRecordConsent.personId, record.id));
+  const [consent] = await db.select({ consentFrom: livingRecordConsent.consentFrom, at: livingRecordConsent.createdAt }).from(livingRecordConsent).where(eq(livingRecordConsent.personId, record.id));
   return {
-    livingConsent: consent ? { givenBy: consent.givenBy, recordedAt: consent.at.toISOString() } : null,
+    livingConsent: consent ? { consentFrom: consent.consentFrom, recordedAt: consent.at.toISOString() } : null,
     ...rest,
     jyutping: jyutping?.value ?? null,
     pinyin: pinyin?.value ?? null,

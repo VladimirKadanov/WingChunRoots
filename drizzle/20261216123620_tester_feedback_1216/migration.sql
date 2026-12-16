@@ -19,12 +19,12 @@ CREATE TABLE "unknown_teacher" (
 --> statement-breakpoint
 CREATE TABLE "living_record_consent" (
 	"person_id" uuid PRIMARY KEY,
-	"given_by" text NOT NULL,
+	"consent_from" text NOT NULL,
 	"note" text NOT NULL,
 	"recorded_by_user_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "living_record_consent_given_by_check" CHECK ("given_by" IN ('person', 'family')),
+	CONSTRAINT "living_record_consent_consent_from_check" CHECK ("consent_from" IN ('person', 'family')),
 	CONSTRAINT "living_record_consent_note_length" CHECK (char_length("note") BETWEEN 1 AND 500)
 );
 --> statement-breakpoint

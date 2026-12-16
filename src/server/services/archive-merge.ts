@@ -67,6 +67,9 @@ const HANDLED = new Set([
   'person_redirect',
   // ADR 0095: parts of the system (the long pole) move like links.
   'part_teaching',
+  // ADR 0098: the "teacher not known" mark and a living record's consent move to the kept record.
+  'unknown_teacher',
+  'living_record_consent',
   // History of the record itself: it stays with the removed record.
   'record_revision',
   'review_case',
@@ -259,6 +262,22 @@ export async function mergeArchiveRecord(principal: Principal | null, raw: Merge
       .returning({ id: personBio.id });
     await writePersonKeys(tx, from.id);
 
+    // ADR 0098: the mark moves only when the kept record has none and no teacher on record; the
+    // consent row moves when the kept record has none. Otherwise they stay with the removed record.
+    const markLineages = await tx.execute<{ lineage_id: string | null }>(sql`
+      SELECT lineage_id::text FROM unknown_teacher WHERE person_id IN (${from.id}::uuid, ${into.id}::uuid)`);
+    for (const m of markLineages.rows) if (m.lineage_id) tags.add(lineageTag(m.lineage_id));
+    await tx.execute(sql`
+      UPDATE unknown_teacher SET person_id = ${into.id}::uuid, updated_at = now()
+       WHERE person_id = ${from.id}::uuid
+         AND NOT EXISTS (SELECT 1 FROM unknown_teacher k WHERE k.person_id = ${into.id}::uuid)`);
+    await tx.execute(sql`
+      DELETE FROM unknown_teacher WHERE person_id IN (${from.id}::uuid, ${into.id}::uuid)
+         AND EXISTS (SELECT 1 FROM teaching_relationship tr WHERE tr.student_person_id = ${into.id}::uuid AND tr.status IN ('verified', 'in_arbitration'))`);
+    await tx.execute(sql`
+      UPDATE living_record_consent SET person_id = ${into.id}::uuid, updated_at = now()
+       WHERE person_id = ${from.id}::uuid
+         AND NOT EXISTS (SELECT 1 FROM living_record_consent k WHERE k.person_id = ${into.id}::uuid)`);
     const evidence = await tx.update(evidenceLink).set({ personId: into.id }).where(eq(evidenceLink.personId, from.id)).returning({ id: evidenceLink.id });
     const rooted = await tx.update(lineage).set({ rootPersonId: into.id, updatedAt: now }).where(eq(lineage.rootPersonId, from.id)).returning({ id: lineage.id });
     for (const r of rooted) lineageIds.add(r.id);

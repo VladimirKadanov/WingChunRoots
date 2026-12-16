@@ -1413,12 +1413,17 @@ export async function updateSchool(principal: Principal | null, raw: z.input<typ
     if (!row) throw notFound();
     if (!EDITABLE.includes(row.status)) throw new ServiceError('CONFLICT', 'A moderator hid this school or it is archived: it cannot be edited.');
     // ADR 0098: the listing account's head instructor and students, also when a co-manager saves.
-    const { ownId, instructorIds, studentIds } = await checkFields(tx, row.createdByUserId ?? p.user.id, input, row.id);
+    // The instructor list (and invitations) stays with the listing account: a co-manager's save
+    // keeps it as it is, whatever the form sent.
+    const coManaging = row.createdByUserId !== null && row.createdByUserId !== p.user.id;
+    const checked = await checkFields(tx, row.createdByUserId ?? p.user.id, coManaging ? { ...input, instructorIds: [], inviteSlug: null } : input, row.id);
+    const { ownId, studentIds } = checked;
     const before = await tx.execute<{ lat: number | null; lng: number | null; instructors: string[] }>(sql`
       SELECT (SELECT ST_Y(exact_point::geometry) FROM school_private_location WHERE school_id = ${row.id}::uuid) AS lat,
              (SELECT ST_X(exact_point::geometry) FROM school_private_location WHERE school_id = ${row.id}::uuid) AS lng,
              ARRAY(SELECT person_id::text FROM school_instructor WHERE school_id = ${row.id}::uuid ORDER BY person_id) AS instructors`);
     const was = before.rows[0]!;
+    const instructorIds = coManaging ? was.instructors.filter((id) => id !== ownId) : checked.instructorIds;
     const changed: string[] = [];
     if (row.name !== input.name) changed.push('name');
     if (row.placeId !== input.placeId) changed.push('city');
@@ -1453,7 +1458,7 @@ export async function updateSchool(principal: Principal | null, raw: z.input<typ
       })
       .where(eq(school.id, row.id));
     await writeLocation(tx, row.id, input);
-    await tellInvited(tx, row.id, input.name, await writeInstructors(tx, row.id, ownId, instructorIds, studentIds));
+    if (!coManaging) await tellInvited(tx, row.id, input.name, await writeInstructors(tx, row.id, ownId, instructorIds, studentIds));
     const reReview =
       row.status === 'active' && changed.some((c) => (RE_REVIEWED_CHANGES as readonly string[]).includes(c) && (c !== 'point' || input.locationPrivacy === 'exact'))
         ? await openReReview(tx, row.id, p)
