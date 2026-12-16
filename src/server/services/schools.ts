@@ -1096,6 +1096,9 @@ async function editorPlaces(db: Executor, currentPlaceId: string | null, query: 
 export async function schoolEditor(principal: Principal | null, raw: z.input<typeof schoolEditorInput> = {}): Promise<SchoolEditorView> {
   const p = requireUser(principal);
   const db = getDb();
+  const noProfile = 'Set up your profile first: you are the head instructor of the schools you list.';
+  // A co-manager is an instructor with a claimed profile, so the caller's own profile comes first.
+  if (!(await ownPersonId(db, p.user.id))) throw new ServiceError('CONFLICT', noProfile);
   const parsed = schoolEditorInput.safeParse(raw);
   if (!parsed.success) throw notFound();
   // ADR 0098: a co-manager edits on behalf of the listing account: its head instructor, its
@@ -1104,7 +1107,7 @@ export async function schoolEditor(principal: Principal | null, raw: z.input<typ
   if (parsed.data.id && !row) throw notFound();
   const owner = row?.createdByUserId ?? p.user.id;
   const ownId = await ownPersonId(db, owner);
-  if (!ownId) throw new ServiceError('CONFLICT', 'Set up your profile first: you are the head instructor of the schools you list.');
+  if (!ownId) throw new ServiceError('CONFLICT', noProfile);
   const forms = SCHOOL_FORMS.map((key) => ({ key, label: SCHOOL_FORM_LABELS[key] }));
   const options = await instructorOptions(db, ownId, parsed.data.id ?? null);
   const offer = await pinOffer(db, owner);
