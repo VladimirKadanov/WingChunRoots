@@ -2246,6 +2246,9 @@
                           "historical": {
                             "type": "boolean"
                           },
+                          "teacherUnknown": {
+                            "type": "boolean"
+                          },
                           "claimState": {
                             "type": "string",
                             "enum": [
@@ -2651,6 +2654,9 @@
                             "type": "string"
                           },
                           "historical": {
+                            "type": "boolean"
+                          },
+                          "teacherUnknown": {
                             "type": "boolean"
                           },
                           "claimState": {
@@ -3107,6 +3113,9 @@
                           "historical": {
                             "type": "boolean"
                           },
+                          "teacherUnknown": {
+                            "type": "boolean"
+                          },
                           "claimState": {
                             "type": "string",
                             "enum": [
@@ -3532,6 +3541,9 @@
                             "type": "string"
                           },
                           "historical": {
+                            "type": "boolean"
+                          },
+                          "teacherUnknown": {
                             "type": "boolean"
                           },
                           "claimState": {
@@ -4365,6 +4377,41 @@
                     },
                     "identityHold": {
                       "type": "boolean"
+                    },
+                    "teacherUnknown": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "lineageId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "source": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "lineageId",
+                            "source"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "visibility": {
                       "type": "string",
@@ -5911,6 +5958,9 @@
                                 "type": "string"
                               },
                               "historical": {
+                                "type": "boolean"
+                              },
+                              "teacherUnknown": {
                                 "type": "boolean"
                               },
                               "claimState": {
@@ -13053,7 +13103,33 @@
                     "type": "string",
                     "enum": [
                       "deceased",
-                      "unknown"
+                      "unknown",
+                      "living"
+                    ]
+                  },
+                  "consentBy": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "person",
+                          "family"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "consentNote": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "bio": {
@@ -14061,6 +14137,137 @@
                 "required": [
                   "personId",
                   "ranks"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {},
+                    {
+                      "not": {}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The input failed its schema: `data.fields` names each field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/archive-editor/records/{slug}/teacher-unknown": {
+      "get": {
+        "operationId": "archiveEditor.teacherUnknown",
+        "summary": "Whether a record is marked “teacher not known” (the lineage, the staff source and the public line), the lineages to choose from, and whether this staff member may change it",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {},
+                    {
+                      "not": {}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The input failed its schema: `data.fields` names each field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/archive-editor/records/teacher-unknown": {
+      "post": {
+        "operationId": "archiveEditor.setTeacherUnknown",
+        "summary": "Mark a record without an owner “teacher not known” (a required source, an optional lineage and public source line), or clear the mark; refused while a teacher is on the record; the profile says so and the lineage view shows the person at the top of that lineage; audited",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "unknown": {
+                    "type": "boolean"
+                  },
+                  "lineageId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "publicSource": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 600
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "personId",
+                  "unknown"
                 ]
               }
             }
@@ -16310,6 +16517,69 @@
                 "required": [
                   "schoolId",
                   "accept"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {},
+                    {
+                      "not": {}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The input failed its schema: `data.fields` names each field.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/schools/co-managers": {
+      "post": {
+        "operationId": "schools.setCoManager",
+        "summary": "The listing account lets an instructor of its school (with their own account, listed or accepted) manage the listing with it, or takes that back: they edit it and its schedule, answer its trial lessons and confirm it; the plan stays the listing account’s; audited",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "schoolId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "personId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "canManage": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "schoolId",
+                  "personId",
+                  "canManage"
                 ]
               }
             }

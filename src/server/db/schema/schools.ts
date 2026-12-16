@@ -162,6 +162,12 @@ export const schoolInstructor = pgTable(
     role: text('role', { enum: SCHOOL_INSTRUCTOR_ROLES }).notNull().default('instructor'),
     /** Journey review P3-10 (ADR 0087): listed, invited (not shown) or accepted. */
     status: text('status', { enum: SCHOOL_INSTRUCTOR_STATUSES }).notNull().default('listed'),
+    /**
+     * Tester feedback 2026-12-16 (ADR 0098): a co-manager of the listing. The listing account gives
+     * it to an instructor whose own account accepted (or a listed student with an account); they
+     * edit the listing, answer its trial lessons and confirm it, like the listing account.
+     */
+    canManage: boolean('can_manage').notNull().default(false),
     ...timestamps(),
   },
   (t) => [

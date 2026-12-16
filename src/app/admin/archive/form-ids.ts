@@ -25,3 +25,5 @@ export const RECORD_PART_END_FORM = 'archive-record-part-end';
 /** Tester feedback 2026-12-12 (ADR 0094): the record page's ranks, and how many rows the form offers. */
 export const RECORD_RANKS_FORM = 'archive-record-ranks';
 export const RECORD_RANK_ROWS = 10;
+/** Tester feedback 2026-12-16 (ADR 0098): "Teacher not known" on a record's page. */
+export const RECORD_TEACHER_UNKNOWN_FORM = 'archive-record-teacher-unknown';

@@ -61,7 +61,7 @@ import { hasStaff2FA, requireStaff2FA } from '../auth/guards';
 import type { Principal, StaffRole } from '../auth/principal';
 import { invalidatePublic } from '../cache';
 import { getDb } from '../db';
-import { authUser, contentReport, evidenceLink, invitation, lineage, person, personBio, personName, reviewCase, reviewNote, teachingRelationship } from '../db/schema';
+import { authUser, contentReport, evidenceLink, invitation, lineage, livingRecordConsent, person, personBio, personName, reviewCase, reviewNote, teachingRelationship } from '../db/schema';
 import { OPEN_REVIEW_CASE_STATUSES, PERSON_ERA_MAX, PUBLIC_RELATIONSHIP_STATUSES, REVIEW_CASE_KINDS, REVIEW_CASE_STATUSES } from '../db/schema/common';
 import type { Executor } from '../entitlements/access';
 import { enqueue, type Transaction } from '../jobs/outbox';
@@ -1644,6 +1644,8 @@ export interface ArchiveRecordView {
   editable: boolean;
   refusal: string | null;
   scripts: { lang: string; label: string }[];
+  /** ADR 0098: the consent recorded for a living person's record the archive entered (who agreed, when). */
+  livingConsent: { consentFrom: 'person' | 'family'; recordedAt: string } | null;
 }
 
 const SELF_KEPT = 'This record is kept by its owner. Only records kept by the platform or unclaimed are edited here.';
@@ -1713,7 +1715,9 @@ export async function getArchiveRecord(principal: Principal | null, raw: z.input
     .limit(200);
   const refs = await peopleRefs([...new Set(links.map((l) => (l.teacher === record.id ? l.student : l.teacher)))]);
   const { claimedByUserId, takenDownAt, takenDownReason, eraText, birthYear, deathYear, ...rest } = record;
+  const [consent] = await db.select({ consentFrom: livingRecordConsent.consentFrom, at: livingRecordConsent.createdAt }).from(livingRecordConsent).where(eq(livingRecordConsent.personId, record.id));
   return {
+    livingConsent: consent ? { consentFrom: consent.consentFrom, recordedAt: consent.at.toISOString() } : null,
     ...rest,
     jyutping: jyutping?.value ?? null,
     pinyin: pinyin?.value ?? null,

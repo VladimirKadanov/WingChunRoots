@@ -123,6 +123,7 @@ import {
 import { claimGetInput, claimRequestInput, getClaimOption, requestProfileClaim } from '../services/profile-claims';
 import { archiveParts, archivePartsInput, endArchivePart, endPartInput, profileParts, profilePartsInput } from '../services/archive-parts';
 import { archiveRanks, archiveRanksInput, archiveSetRanksInput, setArchiveRanks } from '../services/archive-ranks';
+import { archiveSetTeacherUnknownInput, archiveTeacherUnknown, archiveTeacherUnknownInput, setArchiveTeacherUnknown } from '../services/archive-teacher-unknown';
 import { addArchivePhoto, archiveAddPhotoInput, archiveMedia, archiveMediaInput, archiveSetProfilePhotoInput, archiveSetVideosInput, setArchiveProfilePhoto, setArchiveVideos } from '../services/archive-media';
 import { getPhoto, photoGetInput, photoRemoveInput, photoUploadInput, removePhoto, uploadPhoto } from '../services/photos';
 import {
@@ -267,6 +268,8 @@ import {
   schoolViewportInput,
   answerInstructorInput,
   answerInstructorInvitation,
+  setCoManagerInput,
+  setSchoolCoManager,
   submitSchool,
   updateSchool,
 } from '../services/schools';
@@ -1357,6 +1360,20 @@ export const router = {
       })
       .input(archiveSetRanksInput)
       .handler(({ context, input }) => setArchiveRanks(context.principal, input, context.meta)),
+    // Tester feedback 2026-12-16 (docs/adr/0098-tester-feedback-1216.md): the teacher is not known.
+    teacherUnknown: staffWithSecondFactor
+      .route({ method: 'GET', path: '/archive-editor/records/{slug}/teacher-unknown', summary: 'Whether a record is marked “teacher not known” (the lineage, the staff source and the public line), the lineages to choose from, and whether this staff member may change it' })
+      .input(archiveTeacherUnknownInput)
+      .handler(({ context, input }) => archiveTeacherUnknown(context.principal, input)),
+    setTeacherUnknown: staffWithSecondFactor
+      .route({
+        method: 'POST',
+        path: '/archive-editor/records/teacher-unknown',
+        summary:
+          'Mark a record without an owner “teacher not known” (a required source, an optional lineage and public source line), or clear the mark; refused while a teacher is on the record; the profile says so and the lineage view shows the person at the top of that lineage; audited',
+      })
+      .input(archiveSetTeacherUnknownInput)
+      .handler(({ context, input }) => setArchiveTeacherUnknown(context.principal, input, context.meta)),
     // Journey review P2-10 (docs/adr/0086-archive-duplicates.md): one record entered twice becomes one.
     mergeRecord: staffWithSecondFactor
       .route({
@@ -1477,6 +1494,16 @@ export const router = {
       })
       .input(answerInstructorInput)
       .handler(({ context, input }) => answerInstructorInvitation(context.principal, input, context.meta)),
+    // Tester feedback 2026-12-16 (docs/adr/0098-tester-feedback-1216.md): co-managers of a listing.
+    setCoManager: base
+      .route({
+        method: 'POST',
+        path: '/schools/co-managers',
+        summary:
+          'The listing account lets an instructor of its school (with their own account, listed or accepted) manage the listing with it, or takes that back: they edit it and its schedule, answer its trial lessons and confirm it; the plan stays the listing account’s; audited',
+      })
+      .input(setCoManagerInput)
+      .handler(({ context, input }) => setSchoolCoManager(context.principal, input, context.meta)),
     edit: base
       .route({ method: 'GET', path: '/schools/mine/{id}', summary: "One of the account's own schools for the editor, with the review state, the upgrade offer and the cities (optionally those matching `city`)" })
       .input(schoolIdInput.extend({ city: schoolEditorInput.shape.city }))

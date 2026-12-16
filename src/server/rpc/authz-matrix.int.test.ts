@@ -1709,6 +1709,23 @@ const ROWS: Row[] = [
     },
     expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
   },
+  // ADR 0098: "teacher not known" on a record kept by the archive.
+  {
+    path: 'archiveEditor.teacherUnknown',
+    make: async () => {
+      const p = await archivePair();
+      return { input: { slug: p.teacher.slug } };
+    },
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
+  {
+    path: 'archiveEditor.setTeacherUnknown',
+    make: async () => {
+      const r = await createArchiveRecord(world.archivist.principal, { primaryName: 'Demo Matrix Unknown Teacher Record', lifeStatus: 'deceased', allowDuplicate: true, reason: 'Matrix (fictional)' }, meta);
+      return { input: { personId: r.id, unknown: true, lineageId: null, source: 'A fictional register.', publicSource: null } };
+    },
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
   // Review 2026-11: a staff take-down of a profile (moderator or administrator) and account suspension (administrator).
   {
     path: 'moderation.takeDown',
@@ -1788,6 +1805,17 @@ const ROWS: Row[] = [
       const invited = await actor('school-invited');
       await getDb().execute(sql`INSERT INTO school_instructor (school_id, person_id, role, status) VALUES (${s.schoolId}::uuid, ${invited.personId}::uuid, 'instructor', 'invited')`);
       return { owner: invited, input: { schoolId: s.schoolId, accept: true } };
+    },
+    expect: { ...signedInOnly, owner: 'ok', member: 'NOT_FOUND', moderator: 'NOT_FOUND', archivist: 'NOT_FOUND', admin: 'NOT_FOUND', adminNo2fa: 'NOT_FOUND' },
+  },
+  {
+    // ADR 0098: only the listing account makes an instructor a co-manager.
+    path: 'schools.setCoManager',
+    make: async () => {
+      const s = await draftSchool();
+      const colleague = await actor('school-co-manager');
+      await getDb().execute(sql`INSERT INTO school_instructor (school_id, person_id, role, status) VALUES (${s.schoolId}::uuid, ${colleague.personId}::uuid, 'instructor', 'accepted')`);
+      return { owner: s.owner, input: { schoolId: s.schoolId, personId: colleague.personId, canManage: true } };
     },
     expect: { ...signedInOnly, owner: 'ok', member: 'NOT_FOUND', moderator: 'NOT_FOUND', archivist: 'NOT_FOUND', admin: 'NOT_FOUND', adminNo2fa: 'NOT_FOUND' },
   },
@@ -3159,6 +3187,12 @@ const ACTIONS: { action: string; row: string; form: FormFrom; roles: Who[]; call
     roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'],
   },
   {
+    action: 'src/app/admin/archive/record-actions.ts#saveRecordTeacherUnknownAction',
+    row: 'archiveEditor.setTeacherUnknown',
+    form: (i) => ({ personId: String(i.personId), intent: 'save', source: String(i.source) }),
+    roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'],
+  },
+  {
     action: 'src/app/admin/archive/record-actions.ts#saveRecordRanksAction',
     row: 'archiveEditor.setRanks',
     form: (i) => ({ personId: String(i.personId), 'ranks.0.rank': 'Demo grade', 'ranks.0.date': '1950', 'ranks.0.description': 'Fictional.' }),
@@ -3216,6 +3250,7 @@ const ACTIONS: { action: string; row: string; form: FormFrom; roles: Who[]; call
     roles: ['anonymous', 'member', 'owner'],
   },
   { action: 'src/app/dashboard/schools/actions.ts#answerOrganizationLinkAction', row: 'organizations.answerSchoolLink', form: (i) => ({ ...same(i), answer: 'accept' }), roles: ['anonymous', 'member', 'party', 'owner'] },
+  { action: 'src/app/dashboard/schools/actions.ts#setCoManagerAction', row: 'schools.setCoManager', form: (i) => ({ ...same(i), canManage: 'yes' }), roles: ['anonymous', 'member', 'owner'] },
   { action: 'src/app/dashboard/schools/actions.ts#answerInstructorAction', row: 'schools.answerInstructor', form: (i) => ({ ...same(i), answer: 'accept' }), roles: ['anonymous', 'member', 'owner'] },
   { action: 'src/app/admin/organizations/actions.ts#grantOrganizationPlanAction', row: 'organizations.grant', form: same, roles: ['anonymous', 'member', 'owner', 'adminNo2fa', 'admin'] },
   { action: 'src/app/admin/organizations/actions.ts#revokeOrganizationPlanAction', row: 'organizations.revokeGrant', form: same, roles: ['anonymous', 'member', 'owner', 'adminNo2fa', 'admin'] },

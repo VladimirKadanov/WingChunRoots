@@ -20,11 +20,11 @@ import { redirect, unstable_rethrow } from 'next/navigation';
 import { textValue } from '@/lib/form-data';
 import { type FormState, outcomeTarget } from '@/lib/form-state';
 import { getRequestPrincipal } from '@/server/auth/web';
-import { formResult } from '@/server/forms/flash';
+import { formResult, keepFormResult } from '@/server/forms/flash';
 import { formStateFromFailure, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
 import { linkForm } from '../organization/form-ids';
-import { instructorForm, LISTING_BACK, type ListingBack, listingForm, SCHEDULE_FORM, SCHOOL_ACTION_FORM, SCHOOL_FORM, trialForm } from './form-ids';
+import { coManagerForm, instructorForm, LISTING_BACK, type ListingBack, listingForm, SCHEDULE_FORM, SCHOOL_ACTION_FORM, SCHOOL_FORM, trialForm } from './form-ids';
 
 /** M21: the rows of the schedule form at most (the 30 slots a schedule holds, and none more). */
 const SCHEDULE_ROWS_MAX = 30;
@@ -201,6 +201,28 @@ export async function answerInstructorAction(_previous: FormState, form: FormDat
     return formResult({ form: instructorForm(schoolId), page: LIST, anchor: outcomeTarget(instructorForm(schoolId), state, true) }, state);
   }
   redirect(`${LIST}?instructor=${answer === 'accept' ? 'accepted' : 'declined'}#instructor-invitations`);
+}
+
+/**
+ * Tester feedback 2026-12-16 (ADR 0098): "Let them manage" or "Stop" for one instructor of a school
+ * (schools.setCoManager), from the school's edit page. A Server Component form: the answer comes
+ * back through the page.
+ */
+export async function setCoManagerAction(_previous: FormState, form: FormData): Promise<void> {
+  const schoolId = textValue(form, 'schoolId', 40);
+  const personId = textValue(form, 'personId', 40);
+  const canManage = textValue(form, 'canManage', 5) === 'yes';
+  const page = /^[0-9a-f-]{36}$/i.test(schoolId) ? `${LIST}/${schoolId}/edit` : LIST;
+  try {
+    await serverClient(await headers(), await getRequestPrincipal()).schools.setCoManager({ schoolId, personId, canManage });
+  } catch (error) {
+    unstable_rethrow(error);
+    if (rpcErrorCode(error) === 'UNAUTHORIZED') signInAgain(`${page}#co-managers`);
+    const state = formStateFromFailure(error);
+    await keepFormResult({ form: coManagerForm(personId), page, anchor: outcomeTarget(coManagerForm(personId), state, true) }, state);
+    return;
+  }
+  redirect(`${page}?coManager=${canManage ? 'added' : 'removed'}#co-managers`);
 }
 
 /** "End link" from the school's side (organizations.endSchoolLink). */

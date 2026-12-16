@@ -16,6 +16,8 @@ import {
   inList,
   INVITATION_STATUSES,
   LIFE_STATUSES,
+  LIVING_CONSENT_GIVERS,
+  LIVING_CONSENT_NOTE_MAX,
   NAME_KEY_KINDS,
   NAME_KINDS,
   PERSON_KINDS,
@@ -458,5 +460,31 @@ export const invitation = pgTable(
     check('invitation_status_check', inList(t.status.name, INVITATION_STATUSES)),
     check('invitation_token_hash_format', sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
     check('invitation_pending_has_email', sql`${t.status} <> 'pending' OR ${t.email} IS NOT NULL`),
+  ],
+);
+
+/**
+ * Tester feedback 2026-12-16 (ADR 0098): the consent behind a living person's record that staff
+ * entered (an elder who will not register): who agreed (the person or their family), a short note
+ * (how and when it was given; staff only) and who recorded it. Without this row a living archive
+ * record is never made public (publication.ts PERSON_MAY_BE_PUBLIC). Withdrawn consent is a
+ * take-down of the record; the row is kept as the history. Only app_rw. The archive creates a
+ * living record (kind living, stewardship unclaimed: claimable later) only with this row.
+ */
+export const livingRecordConsent = pgTable(
+  'living_record_consent',
+  {
+    personId: uuid('person_id')
+      .primaryKey()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    consentFrom: text('consent_from', { enum: LIVING_CONSENT_GIVERS }).notNull(),
+    note: text('note').notNull(),
+    recordedByUserId: uuid('recorded_by_user_id').references(() => authUser.id, { onDelete: 'restrict' }),
+    ...timestamps(),
+  },
+  (t) => [
+    index('living_record_consent_recorded_by_user_id_idx').on(t.recordedByUserId),
+    check('living_record_consent_consent_from_check', inList(t.consentFrom.name, LIVING_CONSENT_GIVERS)),
+    check('living_record_consent_note_length', sql`char_length(${t.note}) BETWEEN 1 AND ${sql.raw(String(LIVING_CONSENT_NOTE_MAX))}`),
   ],
 );

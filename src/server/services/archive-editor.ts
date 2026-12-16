@@ -45,8 +45,8 @@ import type { Principal, StaffRole } from '../auth/principal';
 import { EXPLORE_START_TAG, invalidatePublic, lineageTag, personTag } from '../cache';
 import { getDb } from '../db';
 import { uuidv7 } from '../db/ids';
-import { evidenceLink, lineage, partTeaching, person, personBio, personName, teachingRelationship, trainingPeriod } from '../db/schema';
-import { EVIDENCE_MAX_FILES_PER_CASE, LINK_CERTAINTIES, PART_TAUGHT_MAX, PERSON_ERA_MAX, PUBLIC_RELATIONSHIP_STATUSES, PUBLIC_SOURCE_MAX } from '../db/schema/common';
+import { evidenceLink, lineage, livingRecordConsent, partTeaching, person, personBio, personName, teachingRelationship, trainingPeriod, unknownTeacher } from '../db/schema';
+import { EVIDENCE_MAX_FILES_PER_CASE, LINK_CERTAINTIES, LIVING_CONSENT_GIVERS, LIVING_CONSENT_NOTE_MAX, PART_TAUGHT_MAX, PERSON_ERA_MAX, PUBLIC_RELATIONSHIP_STATUSES, PUBLIC_SOURCE_MAX } from '../db/schema/common';
 import type { Executor } from '../entitlements/access';
 import { enqueue, type Transaction } from '../jobs/outbox';
 import { QUEUE } from '../jobs/queues';
@@ -73,6 +73,8 @@ export const ARCHIVE_REASON_MAX = 2000;
 export const ARCHIVE_EARLIEST_YEAR = 1600;
 /** ADR 0093: the audit reason of a record created without one. */
 export const CREATED_REASON = 'New archive record.';
+/** ADR 0098: the refusal of a living person's record without a recorded consent. */
+export const LIVING_CONSENT_REQUIRED = 'A living person is added only with their consent or their family’s. Choose who agreed.';
 const CREATED_WITH_LINK_REASON = 'New archive record, created with its first link.';
 const SEARCH_LIMIT = 20;
 const LINKS_LIMIT = 500;
@@ -87,7 +89,7 @@ const NO_LINEAGE = 'No such lineage.';
 const NO_RECORD = 'No record has this name or address. Check the spelling, or create the record first.';
 /** The same for the link form, which can create the record itself (ADR 0093). */
 const NO_RECORD_LINK = 'No record has this name or address. Check the spelling; for a new name, tick “Create the record when a name is not in the archive yet” below.';
-const NOT_DECEASED_PUBLISH = 'Only the record of a person who has died is shown on the public pages before a link. A record whose life status is not known is treated as living and stays hidden.';
+const NOT_DECEASED_PUBLISH = 'Only the record of a person who has died, or of a living person whose consent is recorded, is shown on the public pages before a link. A record whose life status is not known is treated as living and stays hidden.';
 export const DUPLICATE_NAME = 'A record with this name exists already, at the address {address}. Open it from People & records, or tick “This is another person with the same name” to create a second record.';
 const NO_RECORD_ADDRESS = 'This reads as a record address, and no record has it. Check the address, or write the name as it should appear on the record.';
 const NEW_NAME_NOT_LATIN = 'A new record is created from a name in Latin letters. Write the name in Latin letters here, or create the record first.';
@@ -239,8 +241,14 @@ export const createRecordInput = z
       .transform((s) => (s ? s : null)),
     jyutping: oneLine(NAME_MAX_LENGTH),
     pinyin: oneLine(NAME_MAX_LENGTH),
-    /** Deceased, or not known (treated as living and kept hidden until a death is established). */
-    lifeStatus: z.enum(['deceased', 'unknown'], { error: 'Choose whether the person has died or it is not known.' }),
+    /**
+     * Deceased, not known (treated as living and kept hidden until a death is established), or
+     * (ADR 0098) living: an elder who will not register, entered with their or their family's consent.
+     */
+    lifeStatus: z.enum(['deceased', 'unknown', 'living'], { error: 'Choose whether the person has died, is living, or it is not known.' }),
+    /** ADR 0098: who agreed that a living person's record is kept and shown, and how (staff only). */
+    consentBy: z.enum(LIVING_CONSENT_GIVERS).nullish().transform((v) => v ?? null),
+    consentNote: text(LIVING_CONSENT_NOTE_MAX),
     bio: text(ARCHIVE_BIO_MAX_LENGTH),
     /** Journey review 2026-11-26 (P1-3, ADR 0077): the era as the public pages say it ("d. 1901"). Optional. */
     era: text(PERSON_ERA_MAX),
@@ -281,6 +289,15 @@ export const createRecordInput = z
     if (input.era && input.era.length > PERSON_ERA_MAX) issue('era', `Use at most ${PERSON_ERA_MAX} characters.`);
     checkRecordExtras(input, issue);
     if (input.reason && input.reason.length > ARCHIVE_REASON_MAX) issue('reason', `Use at most ${ARCHIVE_REASON_MAX} characters.`);
+    // ADR 0098: a living person's record is kept only with their or their family's consent, and
+    // without the years or the era of a historical record.
+    if (input.lifeStatus === 'living') {
+      if (!input.consentBy) issue('consentBy', LIVING_CONSENT_REQUIRED);
+      if (!input.consentNote) issue('consentNote', 'Write how and when the consent was given.');
+      else if (input.consentNote.length > LIVING_CONSENT_NOTE_MAX) issue('consentNote', `Use at most ${LIVING_CONSENT_NOTE_MAX} characters.`);
+      if (input.birthYear !== null) issue('birthYear', 'Leave the years empty for a living person.');
+      if (input.era) issue('era', 'Leave the era empty for a living person.');
+    }
   });
 export type CreateRecordInput = z.input<typeof createRecordInput>;
 
@@ -853,14 +870,22 @@ async function sameNameSlugs(tx: Executor, name: string): Promise<string[]> {
   return found.rows.map((r) => r.slug);
 }
 
-type RecordFieldsInput = Pick<z.output<typeof createRecordInput>, 'primaryName' | 'originalName' | 'originalLang' | 'jyutping' | 'pinyin' | 'lifeStatus' | 'bio' | 'era' | 'aliases' | 'birthYear' | 'deathYear' | 'reason' | 'evidenceIds' | 'showPublicly'>;
+type RecordFieldsInput = Pick<z.output<typeof createRecordInput>, 'primaryName' | 'originalName' | 'originalLang' | 'jyutping' | 'pinyin' | 'lifeStatus' | 'bio' | 'era' | 'aliases' | 'birthYear' | 'deathYear' | 'reason' | 'evidenceIds' | 'showPublicly'> &
+  Partial<Pick<z.output<typeof createRecordInput>, 'consentBy' | 'consentNote'>>;
 
 /** Writes a new archive record and its audit row in the caller's transaction (createRecord, and addLink for a new name). */
 async function insertRecord(tx: Transaction, p: Principal, input: RecordFieldsInput, meta: RequestMeta, via: 'record' | 'link'): Promise<{ id: string; slug: string; shown: boolean }> {
     const id = uuidv7();
     const slug = slugFromName(input.primaryName!, randomBytes(4).toString('hex'));
     // DEFAULT D03: involved_only until a link is verified, or (ADR 0092) until staff show it; publication.ts decides.
-    await tx.insert(person).values({ id, slug, kind: 'historical', lifeStatus: input.lifeStatus, stewardship: 'platform', visibility: 'involved_only', createdByUserId: p.user.id, eraText: input.era, birthYear: input.birthYear, deathYear: input.deathYear });
+    // ADR 0098: a living person's record is an unclaimed living record (they may claim it later),
+    // kept with the consent row; a historical record is the archive's own.
+    const living = input.lifeStatus === 'living';
+    if (living && (!input.consentBy || !input.consentNote)) throw new ServiceError('BAD_REQUEST', CHECK, { consentBy: LIVING_CONSENT_REQUIRED });
+    const kind = living ? ('living' as const) : ('historical' as const);
+    const stewardship = living ? ('unclaimed' as const) : ('platform' as const);
+    await tx.insert(person).values({ id, slug, kind, lifeStatus: input.lifeStatus, stewardship, visibility: 'involved_only', createdByUserId: p.user.id, eraText: living ? null : input.era, birthYear: living ? null : input.birthYear, deathYear: living ? null : input.deathYear });
+    if (living) await tx.insert(livingRecordConsent).values({ personId: id, consentFrom: input.consentBy!, note: input.consentNote!, recordedByUserId: p.user.id });
     const script = input.originalName && input.originalLang ? originalScript(input.originalLang)! : null;
     const names: (typeof personName.$inferInsert)[] = [{ personId: id, kind: 'name', value: input.primaryName!, script: 'Latn', lang: 'und-Latn', isPrimary: true, sortOrder: 0 }];
     if (script && input.originalName) names.push({ personId: id, kind: 'name', value: input.originalName, script: script.script, lang: script.lang, sortOrder: 1 });
@@ -872,7 +897,7 @@ async function insertRecord(tx: Transaction, p: Principal, input: RecordFieldsIn
     const keys = await writePersonKeys(tx, id);
     const evidenceError = await linkFiles(tx, p, { personId: id }, input.evidenceIds, 'archive editor: record');
     if (evidenceError) throw new ServiceError('BAD_REQUEST', CHECK, { evidenceIds: evidenceError });
-    const shown = input.showPublicly && input.lifeStatus === 'deceased' ? (await publishPeople(tx, [id])).length > 0 : false;
+    const shown = input.showPublicly && input.lifeStatus !== 'unknown' ? (await publishPeople(tx, [id])).length > 0 : false;
     await writeAudit(tx, {
       action: 'person.create',
       actorUserId: p.user.id,
@@ -882,9 +907,10 @@ async function insertRecord(tx: Transaction, p: Principal, input: RecordFieldsIn
       after: {
         archiveEditor: true,
         ...(via === 'link' ? { withLink: true } : {}),
-        kind: 'historical',
+        kind,
         lifeStatus: input.lifeStatus,
-        stewardship: 'platform',
+        stewardship,
+        ...(living ? { consent: { consentFrom: input.consentBy, note: { length: input.consentNote!.length } } } : {}),
         visibility: shown ? 'public' : 'involved_only',
         names: names.map((n) => ({ kind: n.kind, script: n.script, lang: n.lang })),
         bio: input.bio ? { lang: 'en', length: input.bio.length } : null,
@@ -948,7 +974,10 @@ export async function publishArchiveRecord(principal: Principal | null, raw: Pub
     if (!row) throw new ServiceError('NOT_FOUND', 'No such record.');
     if (row.stewardship === 'self' || row.claimedBy) throw new ServiceError('FORBIDDEN', 'This is a member’s own record. Only its owner chooses whether it is public.');
     if (row.takenDownAt) throw new ServiceError('CONFLICT', 'Staff took this record off the public pages. Restore it from its record page instead.');
-    if (row.lifeStatus !== 'deceased') throw new ServiceError('BAD_REQUEST', NOT_DECEASED_PUBLISH);
+    // ADR 0098: a living person's record is shown only with the consent recorded when it was entered.
+    const consented =
+      row.lifeStatus === 'living' && (await tx.select({ id: livingRecordConsent.personId }).from(livingRecordConsent).where(eq(livingRecordConsent.personId, row.id))).length > 0;
+    if (row.lifeStatus !== 'deceased' && !consented) throw new ServiceError('BAD_REQUEST', NOT_DECEASED_PUBLISH);
     if (row.visibility === 'public') return { slug: row.slug, id: row.id, changed: false };
     const published = await publishPeople(tx, [row.id]);
     if (published.length === 0) return { slug: row.slug, id: row.id, changed: false };
@@ -983,7 +1012,7 @@ export async function addArchiveLink(
   principal: Principal | null,
   raw: AddLinkInput,
   meta: RequestMeta,
-): Promise<{ relationshipId: string; shown: boolean; replayed: boolean; created: string[]; part: boolean }> {
+): Promise<{ relationshipId: string; shown: boolean; replayed: boolean; created: string[]; part: boolean; alsoInOtherLineage: boolean }> {
   const p = editor(principal);
   const parsed = addLinkInput.safeParse(raw);
   if (!parsed.success) throw fieldErrors(parsed.error);
@@ -1079,6 +1108,21 @@ export async function addArchiveLink(
         );
       if (shared) throw new ServiceError('CONFLICT', COMMON_ROOTS_LINK, { studentSlug: COMMON_ROOTS_LINK });
       if (await closesCycle(tx, teacher.id, student.id)) throw new ServiceError('CONFLICT', ARCHIVE_CYCLE_MESSAGE, { studentSlug: ARCHIVE_CYCLE_MESSAGE });
+      // Tester feedback 2026-12-16 (ADR 0098): the same two people linked in another lineage too.
+      // Allowed (each lineage keeps its own record), but the editor is told: the connected tree and
+      // the routes of descent show the pair once, so a second copy is rarely needed.
+      const [elsewhere] = await tx
+        .select({ id: teachingRelationship.id })
+        .from(teachingRelationship)
+        .where(
+          and(
+            eq(teachingRelationship.teacherPersonId, teacher.id),
+            eq(teachingRelationship.studentPersonId, student.id),
+            ne(teachingRelationship.lineageId, line.id),
+            inArray(teachingRelationship.status, ['pending_teacher', 'awaiting_claim', 'under_review', 'verified', 'in_arbitration']),
+          ),
+        )
+        .limit(1);
 
       const id = uuidv7();
       await tx.insert(teachingRelationship).values({
@@ -1101,6 +1145,22 @@ export async function addArchiveLink(
           ? { relationshipId: id, precision: 'unknown', sortOrder: 0 }
           : { relationshipId: id, startsOn: `${fromYear}-01-01`, endsOn: toYear === null ? null : `${toYear}-01-01`, precision: 'year', ongoing: false, sortOrder: 0 },
       );
+      // ADR 0098: the student's teacher is known now, so a "teacher not known" mark goes.
+      const [clearedMark] = await tx.delete(unknownTeacher).where(eq(unknownTeacher.personId, student.id)).returning({ lineageId: unknownTeacher.lineageId });
+      if (clearedMark) {
+        await writeAudit(tx, {
+          action: 'person.teacher_unknown',
+          actorUserId: p.user.id,
+          actorRole: p.user.role,
+          requestId: meta.requestId,
+          ipHmac: meta.ipHmac,
+          subjectType: 'person',
+          subjectId: student.id,
+          before: { unknown: true, lineage: clearedMark.lineageId !== null },
+          after: { unknown: false, archiveEditor: true, relationshipId: id },
+          reason: 'A teacher was linked.',
+        });
+      }
       const evidenceError = await linkFiles(tx, p, { relationshipId: id }, input.evidenceIds, 'archive editor: link');
       if (evidenceError) throw new ServiceError('BAD_REQUEST', CHECK, { evidenceIds: evidenceError });
       const row = await rowById(tx, id, true);
@@ -1156,10 +1216,11 @@ export async function addArchiveLink(
       }
       await enqueue(tx, QUEUE.lineageRecompute, { lineageIds: [line.id] });
       const rootTags = newRoot ? [personTag(newRoot), ...(line.rootPersonId ? [personTag(line.rootPersonId)] : [])] : [];
-      return { id, shown, replayed: false, tags: [...(await publicTags(tx, row)), lineageTag(line.id), EXPLORE_START_TAG, ...rootTags], created, part: false };
+      const markTags = clearedMark?.lineageId ? [lineageTag(clearedMark.lineageId)] : [];
+      return { id, shown, replayed: false, tags: [...(await publicTags(tx, row)), lineageTag(line.id), EXPLORE_START_TAG, ...rootTags, ...markTags], created, part: false, alsoInOtherLineage: Boolean(elsewhere) };
     });
     if (outcome.tags.length > 0) invalidatePublic(outcome.tags, 'procedure');
-    return { relationshipId: outcome.id, shown: outcome.shown, replayed: outcome.replayed, created: outcome.created, part: outcome.part };
+    return { relationshipId: outcome.id, shown: outcome.shown, replayed: outcome.replayed, created: outcome.created, part: outcome.part, alsoInOtherLineage: 'alsoInOtherLineage' in outcome ? outcome.alsoInOtherLineage === true : false };
   } catch (error) {
     if (isKeyConflict(error)) throw keyReused();
     throw error;

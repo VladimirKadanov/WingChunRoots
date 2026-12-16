@@ -3,7 +3,7 @@
 // The Server Actions of a record's page for the staff who keep the archive (owner feedback
 // 2026-12-11, docs/adr/0092-archive-records-public.md): thin wrappers over archiveEditor.publishRecord,
 // archiveEditor.addPhoto, archiveEditor.setProfilePhoto, gallery.remove, archiveEditor.setVideos,
-// archiveEditor.setRanks (ADR 0094) and archiveEditor.endPart (ADR 0095)
+// archiveEditor.setRanks (ADR 0094), archiveEditor.endPart (ADR 0095) and archiveEditor.setTeacherUnknown (ADR 0098)
 // (src/server/rpc/parity.ts), called in-process with this request's session, so the forms and
 // /api/v1 run the same checks. The forms are Server Components: every answer goes back through the
 // page (keepFormResult), opened at the form's message or, on success, at the outcome note.
@@ -20,7 +20,7 @@ import { getRequestPrincipal } from '@/server/auth/web';
 import { keepFormResult } from '@/server/forms/flash';
 import { formStateFromFailure, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
-import { RECORD_PART_END_FORM, RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_RANK_ROWS, RECORD_RANKS_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM } from './form-ids';
+import { RECORD_PART_END_FORM, RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_RANK_ROWS, RECORD_RANKS_FORM, RECORD_TEACHER_UNKNOWN_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM } from './form-ids';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-z0-9-]{1,120}$/;
@@ -186,4 +186,20 @@ export async function saveRecordRanksAction(_previous: FormState, form: FormData
     return;
   }
   redirect(doneAt(page, 'ranks-saved'));
+}
+
+/** "Save" / "Clear the mark" of "Teacher not known" (archiveEditor.setTeacherUnknown, ADR 0098). */
+export async function saveRecordTeacherUnknownAction(_previous: FormState, form: FormData): Promise<void> {
+  const unknown = textValue(form, 'intent', 10) !== 'clear';
+  const values = { lineageId: textValue(form, 'lineageId', 40), source: textValue(form, 'source', 4000), publicSource: textValue(form, 'publicSource', 600) };
+  await run(form, RECORD_TEACHER_UNKNOWN_FORM, values, async (c) => {
+    const result = await c.archiveEditor.setTeacherUnknown({
+      personId: uuid(form, 'personId'),
+      unknown,
+      lineageId: unknown ? values.lineageId || null : null,
+      source: unknown ? values.source || null : null,
+      publicSource: unknown ? values.publicSource || null : null,
+    });
+    return !result.changed ? 'unchanged' : unknown ? 'teacher-unknown' : 'teacher-unknown-cleared';
+  });
 }

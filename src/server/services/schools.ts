@@ -49,7 +49,7 @@
 
 import { randomBytes } from 'node:crypto';
 
-import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { cacheLife } from 'next/cache';
 import * as z from 'zod';
 
@@ -90,6 +90,7 @@ import { recordCaseEvent } from './review-core';
 import { notify, notifyEach } from './notify';
 import { ACTIVITY_RESET, activityOf, listingLabel, type SchoolActivity } from './school-activity';
 import { publicScheduleOf } from './school-schedule';
+import { coManagerOf } from './school-managers';
 import { openTrialCounts } from './trial-lessons';
 
 // --- Constants ---------------------------------------------------------------------------------
@@ -753,9 +754,22 @@ export interface OwnSchoolItem {
   activity: SchoolActivity;
   /** M21: the trial lesson requests that wait for an answer. */
   openTrialRequests: number;
+  /** ADR 0098: another account listed it; this one co-manages it. */
+  coManaged?: boolean;
+}
+
+/** ADR 0098: an instructor of the school with their own account, who can be made a co-manager. */
+export interface CoManagerChoice {
+  personId: string;
+  name: string;
+  canManage: boolean;
 }
 
 export interface SchoolEditorView {
+  /** ADR 0098: this account co-manages the school (the listing account is another). */
+  coManaging?: boolean;
+  /** ADR 0098: for the listing account, the instructors who can be co-managers. */
+  coManagers?: CoManagerChoice[];
   school: {
     id: string;
     slug: string;
@@ -855,11 +869,14 @@ export async function mySchools(principal: Principal | null): Promise<MySchools>
       activityStage: school.activityStage,
       activityAwaitingSince: school.activityAwaitingSince,
       activityHiddenAt: school.activityHiddenAt,
+      createdByUserId: school.createdByUserId,
     })
     .from(school)
     .innerJoin(place, eq(place.id, school.placeId))
-    .where(and(eq(school.createdByUserId, p.user.id), isNull(school.deletedAt)))
+    // ADR 0098: the schools it co-manages are its to manage too.
+    .where(and(or(eq(school.createdByUserId, p.user.id), coManagerOf(school.id, p.user.id)), isNull(school.deletedAt)))
     .orderBy(asc(school.name), asc(school.id));
+  const managed = new Set(rows.map((r) => r.id));
   const shown = await publicIds(
     db,
     rows.map((r) => r.id),
@@ -892,7 +909,7 @@ export async function mySchools(principal: Principal | null): Promise<MySchools>
     accountType: await accountTypeOf(db, p.user.id),
     hasProfile: ownId !== null,
     invitations: teaching.filter((t) => t.invite === 'invited').map((t) => ({ id: t.id, slug: t.slug, name: t.name, city: t.city, countryCode: t.countryCode })),
-    teachingAt: teaching.filter((t) => t.invite !== 'invited').map((t) => ({ id: t.id, slug: t.slug, name: t.name, city: t.city, countryCode: t.countryCode, roleLabel: INSTRUCTOR_ROLE_LABELS[t.role], statusLabel: listingLabel(t.status, t.activityStage) })),
+    teachingAt: teaching.filter((t) => t.invite !== 'invited' && !managed.has(t.id)).map((t) => ({ id: t.id, slug: t.slug, name: t.name, city: t.city, countryCode: t.countryCode, roleLabel: INSTRUCTOR_ROLE_LABELS[t.role], statusLabel: listingLabel(t.status, t.activityStage) })),
     schools: rows.map((r) => ({
       id: r.id,
       slug: r.slug,
@@ -906,6 +923,7 @@ export async function mySchools(principal: Principal | null): Promise<MySchools>
       lastActivityAt: r.lastActivityAt.toISOString(),
       activity: activityOf(r),
       openTrialRequests: trials.get(r.id) ?? 0,
+      ...(r.createdByUserId !== p.user.id ? { coManaged: true } : {}),
     })),
   };
 }
@@ -991,8 +1009,11 @@ interface OwnedRow {
   activityStage: SchoolActivity['stage'];
   activityAwaitingSince: Date | null;
   activityHiddenAt: Date | null;
+  /** The listing account (null once it was erased); ADR 0098: a co-manager edits on its behalf. */
+  createdByUserId: string | null;
 }
 
+/** The school when this account lists it or (ADR 0098) co-manages it; null otherwise. */
 async function ownedSchool(db: Executor, userId: string, id: string, lock = false): Promise<OwnedRow | null> {
   const query = db
     .select({
@@ -1012,10 +1033,11 @@ async function ownedSchool(db: Executor, userId: string, id: string, lock = fals
       activityStage: school.activityStage,
       activityAwaitingSince: school.activityAwaitingSince,
       activityHiddenAt: school.activityHiddenAt,
+      createdByUserId: school.createdByUserId,
     })
     .from(school)
-    .where(and(eq(school.id, id), eq(school.createdByUserId, userId), isNull(school.deletedAt)));
-  const [row] = lock ? await query.for('update') : await query;
+    .where(and(eq(school.id, id), or(eq(school.createdByUserId, userId), coManagerOf(school.id, userId)), isNull(school.deletedAt)));
+  const [row] = lock ? await query.for('update', { of: school }) : await query;
   return row ?? null;
 }
 
@@ -1074,16 +1096,22 @@ async function editorPlaces(db: Executor, currentPlaceId: string | null, query: 
 export async function schoolEditor(principal: Principal | null, raw: z.input<typeof schoolEditorInput> = {}): Promise<SchoolEditorView> {
   const p = requireUser(principal);
   const db = getDb();
-  const ownId = await ownPersonId(db, p.user.id);
-  if (!ownId) throw new ServiceError('CONFLICT', 'Set up your profile first: you are the head instructor of the schools you list.');
+  const noProfile = 'Set up your profile first: you are the head instructor of the schools you list.';
+  // A co-manager is an instructor with a claimed profile, so the caller's own profile comes first.
+  if (!(await ownPersonId(db, p.user.id))) throw new ServiceError('CONFLICT', noProfile);
   const parsed = schoolEditorInput.safeParse(raw);
   if (!parsed.success) throw notFound();
+  // ADR 0098: a co-manager edits on behalf of the listing account: its head instructor, its
+  // students as the instructors to choose from, and its plan for the pin.
+  const row = parsed.data.id ? await ownedSchool(db, p.user.id, parsed.data.id) : null;
+  if (parsed.data.id && !row) throw notFound();
+  const owner = row?.createdByUserId ?? p.user.id;
+  const ownId = await ownPersonId(db, owner);
+  if (!ownId) throw new ServiceError('CONFLICT', noProfile);
   const forms = SCHOOL_FORMS.map((key) => ({ key, label: SCHOOL_FORM_LABELS[key] }));
   const options = await instructorOptions(db, ownId, parsed.data.id ?? null);
-  const offer = await pinOffer(db, p.user.id);
-  if (!parsed.data.id) return { school: null, places: await editorPlaces(db, null, parsed.data.city), instructorOptions: options, forms, review: null, ...offer };
-  const row = await ownedSchool(db, p.user.id, parsed.data.id);
-  if (!row) throw notFound();
+  const offer = await pinOffer(db, owner);
+  if (!row) return { school: null, places: await editorPlaces(db, null, parsed.data.city), instructorOptions: options, forms, review: null, ...offer };
   const [city] = await db
     .select({ name: place.name, countryCode: place.countryCode, lat: sql<number>`ST_Y(${place.centroid}::geometry)`, lng: sql<number>`ST_X(${place.centroid}::geometry)` })
     .from(place)
@@ -1094,6 +1122,8 @@ export async function schoolEditor(principal: Principal | null, raw: z.input<typ
   const instructors = await db.select({ id: schoolInstructor.personId }).from(schoolInstructor).where(eq(schoolInstructor.schoolId, row.id));
   const shown = await publicIds(db, [row.id]);
   return {
+    coManaging: row.createdByUserId !== p.user.id,
+    coManagers: row.createdByUserId === p.user.id ? await coManagerChoices(db, row.id, ownId) : [],
     school: {
       id: row.id,
       slug: row.slug,
@@ -1191,14 +1221,15 @@ async function writeLocation(db: Executor, schoolId: string, input: z.output<typ
  * they accept (an acceptance is kept across edits). Returns the people newly invited (P3-10).
  */
 async function writeInstructors(db: Executor, schoolId: string, ownId: string, others: readonly string[], studentIds: ReadonlySet<string>): Promise<string[]> {
-  const before = new Map(
-    (await db.select({ id: schoolInstructor.personId, status: schoolInstructor.status }).from(schoolInstructor).where(eq(schoolInstructor.schoolId, schoolId))).map((r) => [r.id, r.status]),
-  );
+  const rows = await db.select({ id: schoolInstructor.personId, status: schoolInstructor.status, canManage: schoolInstructor.canManage }).from(schoolInstructor).where(eq(schoolInstructor.schoolId, schoolId));
+  const before = new Map(rows.map((r) => [r.id, r.status]));
+  // ADR 0098: a co-manager who stays an instructor stays a co-manager.
+  const managing = new Set(rows.filter((r) => r.canManage).map((r) => r.id));
   const status = (id: string) => (before.get(id) === 'accepted' ? ('accepted' as const) : studentIds.has(id) ? ('listed' as const) : ('invited' as const));
   await db.delete(schoolInstructor).where(eq(schoolInstructor.schoolId, schoolId));
   await db.insert(schoolInstructor).values([
     { schoolId, personId: ownId, role: 'head_instructor' as const, status: 'listed' as const },
-    ...others.map((personId) => ({ schoolId, personId, role: 'instructor' as const, status: status(personId) })),
+    ...others.map((personId) => ({ schoolId, personId, role: 'instructor' as const, status: status(personId), canManage: managing.has(personId) && status(personId) !== 'invited' })),
   ]);
   return others.filter((id) => status(id) === 'invited' && before.get(id) !== 'invited');
 }
@@ -1381,12 +1412,18 @@ export async function updateSchool(principal: Principal | null, raw: z.input<typ
     const row = await ownedSchool(tx, p.user.id, input.id, true);
     if (!row) throw notFound();
     if (!EDITABLE.includes(row.status)) throw new ServiceError('CONFLICT', 'A moderator hid this school or it is archived: it cannot be edited.');
-    const { ownId, instructorIds, studentIds } = await checkFields(tx, p.user.id, input, row.id);
+    // ADR 0098: the listing account's head instructor and students, also when a co-manager saves.
+    // The instructor list (and invitations) stays with the listing account: a co-manager's save
+    // keeps it as it is, whatever the form sent.
+    const coManaging = row.createdByUserId !== null && row.createdByUserId !== p.user.id;
+    const checked = await checkFields(tx, row.createdByUserId ?? p.user.id, coManaging ? { ...input, instructorIds: [], inviteSlug: null } : input, row.id);
+    const { ownId, studentIds } = checked;
     const before = await tx.execute<{ lat: number | null; lng: number | null; instructors: string[] }>(sql`
       SELECT (SELECT ST_Y(exact_point::geometry) FROM school_private_location WHERE school_id = ${row.id}::uuid) AS lat,
              (SELECT ST_X(exact_point::geometry) FROM school_private_location WHERE school_id = ${row.id}::uuid) AS lng,
              ARRAY(SELECT person_id::text FROM school_instructor WHERE school_id = ${row.id}::uuid ORDER BY person_id) AS instructors`);
     const was = before.rows[0]!;
+    const instructorIds = coManaging ? was.instructors.filter((id) => id !== ownId) : checked.instructorIds;
     const changed: string[] = [];
     if (row.name !== input.name) changed.push('name');
     if (row.placeId !== input.placeId) changed.push('city');
@@ -1421,7 +1458,7 @@ export async function updateSchool(principal: Principal | null, raw: z.input<typ
       })
       .where(eq(school.id, row.id));
     await writeLocation(tx, row.id, input);
-    await tellInvited(tx, row.id, input.name, await writeInstructors(tx, row.id, ownId, instructorIds, studentIds));
+    if (!coManaging) await tellInvited(tx, row.id, input.name, await writeInstructors(tx, row.id, ownId, instructorIds, studentIds));
     const reReview =
       row.status === 'active' && changed.some((c) => (RE_REVIEWED_CHANGES as readonly string[]).includes(c) && (c !== 'point' || input.locationPrivacy === 'exact'))
         ? await openReReview(tx, row.id, p)
@@ -1492,7 +1529,8 @@ export async function submitSchool(principal: Principal | null, raw: z.input<typ
     return await db.transaction(async (tx) => {
       const row = await ownedSchool(tx, p.user.id, parsed.data.id, true);
       if (!row) throw notFound();
-      const decision = await requireEntitlement({ kind: 'user', userId: p.user.id }, 'school_map', { db: tx });
+      // ADR 0098: the pin follows the listing account's plan, also when a co-manager submits.
+      const decision = await requireEntitlement({ kind: 'user', userId: row.createdByUserId ?? p.user.id }, 'school_map', { db: tx });
       if (!decision.ok) {
         const message =
           decision.grantedBy === 'pro_sifu'
@@ -1590,4 +1628,71 @@ export async function confirmSchool(principal: Principal | null, raw: z.input<ty
   });
   invalidatePublic([SCHOOLS_TAG], 'procedure');
   return saved;
+}
+
+/** ADR 0098: the instructors of a school (not its head) whose record has its own account, listed or accepted. */
+async function coManagerChoices(db: Executor, schoolId: string, headId: string): Promise<CoManagerChoice[]> {
+  const result = await db.execute<{ person_id: string; name: string; can_manage: boolean }>(sql`
+    SELECT si.person_id::text AS person_id, pn.value AS name, si.can_manage
+      FROM school_instructor si
+      JOIN person p ON p.id = si.person_id AND p.deleted_at IS NULL AND p.claimed_by_user_id IS NOT NULL
+      JOIN person_name pn ON pn.person_id = p.id AND pn.is_primary
+     WHERE si.school_id = ${schoolId}::uuid AND si.person_id <> ${headId}::uuid AND si.status IN ('listed', 'accepted')
+     ORDER BY pn.value, si.person_id`);
+  return result.rows.map((r) => ({ personId: r.person_id, name: r.name, canManage: r.can_manage }));
+}
+
+export const setCoManagerInput = z.object({
+  schoolId: z.uuid({ error: 'No such school.' }),
+  personId: z.uuid({ error: 'Choose an instructor of this school.' }),
+  canManage: z.boolean(),
+});
+
+export const CO_MANAGER_NOT_ELIGIBLE = 'Only an instructor of this school with their own account, who is listed or accepted the invitation, can manage it.';
+
+/**
+ * schools.setCoManager (tester feedback 2026-12-16, ADR 0098): the listing account lets another
+ * instructor of the school manage the listing with it (edit it, its schedule, answer its trial
+ * lessons, confirm it), or takes that back. Only the listing account; only an instructor whose own
+ * record belongs to an account, listed or accepted. Audited with ids.
+ */
+export async function setSchoolCoManager(principal: Principal | null, raw: z.input<typeof setCoManagerInput>, meta: RequestMeta): Promise<{ changed: boolean }> {
+  const p = requireUser(principal);
+  const parsed = setCoManagerInput.safeParse(raw);
+  if (!parsed.success) throw fieldErrors(parsed.error);
+  const input = parsed.data;
+  return getDb().transaction(async (tx) => {
+    const [row] = await tx
+      .select({ id: school.id })
+      .from(school)
+      .where(and(eq(school.id, input.schoolId), eq(school.createdByUserId, p.user.id), isNull(school.deletedAt)))
+      .for('update');
+    if (!row) throw notFound();
+    const [target] = await tx
+      .select({ canManage: schoolInstructor.canManage, status: schoolInstructor.status, role: schoolInstructor.role, account: person.claimedByUserId })
+      .from(schoolInstructor)
+      .innerJoin(person, and(eq(person.id, schoolInstructor.personId), isNull(person.deletedAt)))
+      .where(and(eq(schoolInstructor.schoolId, row.id), eq(schoolInstructor.personId, input.personId)))
+      .for('update', { of: schoolInstructor });
+    if (!target || target.role === 'head_instructor' || !target.account || target.account === p.user.id || target.status === 'invited') {
+      throw new ServiceError('BAD_REQUEST', CO_MANAGER_NOT_ELIGIBLE, { personId: CO_MANAGER_NOT_ELIGIBLE });
+    }
+    if (target.canManage === input.canManage) return { changed: false };
+    await tx
+      .update(schoolInstructor)
+      .set({ canManage: input.canManage, updatedAt: new Date() })
+      .where(and(eq(schoolInstructor.schoolId, row.id), eq(schoolInstructor.personId, input.personId)));
+    await writeAudit(tx, {
+      action: 'school.co_manager',
+      actorUserId: p.user.id,
+      actorRole: p.user.role,
+      subjectType: 'school',
+      subjectId: row.id,
+      before: { personId: input.personId, canManage: target.canManage },
+      after: { personId: input.personId, canManage: input.canManage },
+      requestId: meta.requestId,
+      ipHmac: meta.ipHmac,
+    });
+    return { changed: true };
+  });
 }

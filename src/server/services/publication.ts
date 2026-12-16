@@ -39,14 +39,17 @@ export async function publicationGranted(db: Executor, userId: string): Promise<
 }
 
 /**
- * The SQL condition "the person aliased `p` may be made public": a known life status, and an owner
- * whose latest publication record is a grant when the person has an account. Written against the
+ * The SQL condition "the person aliased `p` may be made public": a known life status, an owner
+ * whose latest publication record is a grant when the person has an account, and (ADR 0098) a
+ * recorded consent for an archive record of a living person (living_record_consent). Written against the
  * alias `p` of `person`, for the raw UPDATEs below.
  */
 export const PERSON_MAY_BE_PUBLIC: SQL = sql`(p.life_status <> 'unknown' AND (p.claimed_by_user_id IS NULL OR COALESCE((
          SELECT c.action FROM consent_record c
           WHERE c.user_id = p.claimed_by_user_id AND c.kind = 'publication'
-          ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1), '') = 'granted'))`;
+          ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1), '') = 'granted')
+     AND NOT (p.kind = 'historical' AND p.life_status = 'living' AND p.claimed_by_user_id IS NULL
+              AND NOT EXISTS (SELECT 1 FROM living_record_consent lc WHERE lc.person_id = p.id)))`;
 
 /**
  * Makes the given people public where the two rules allow it, and returns the ids that changed. A

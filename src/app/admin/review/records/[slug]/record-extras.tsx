@@ -14,8 +14,9 @@ import { PHOTO_WRONG_TYPE_MESSAGE, photoTooLargeMessage } from '@/lib/photo-mess
 import { type FormState, fieldId, IDLE, messageId } from '@/lib/form-state';
 import type { ArchiveMediaView } from '@/server/services/archive-media';
 import type { ArchiveRanksView } from '@/server/services/archive-ranks';
-import { RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_MAX_MB, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_RANK_ROWS, RECORD_RANKS_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM } from '../../../archive/form-ids';
-import { addRecordPhotoAction, publishRecordAction, removeRecordPhotoAction, saveRecordRanksAction, saveRecordVideosAction, setRecordProfilePhotoAction } from '../../../archive/record-actions';
+import type { TeacherUnknownView } from '@/server/services/archive-teacher-unknown';
+import { RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_MAX_MB, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_RANK_ROWS, RECORD_RANKS_FORM, RECORD_TEACHER_UNKNOWN_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM } from '../../../archive/form-ids';
+import { addRecordPhotoAction, publishRecordAction, removeRecordPhotoAction, saveRecordRanksAction, saveRecordTeacherUnknownAction, saveRecordVideosAction, setRecordProfilePhotoAction } from '../../../archive/record-actions';
 import { RecordPhotoUploadSlot } from './record-photo-upload-slot';
 
 const submit = buttonVariants({ variant: 'secondary', size: 'lg' });
@@ -27,7 +28,7 @@ export function PublishSection({
   state,
 }: {
   t: AdminT;
-  record: { id: string; slug: string; lifeStatus: 'living' | 'deceased' | 'unknown' };
+  record: { id: string; slug: string; lifeStatus: 'living' | 'deceased' | 'unknown'; livingConsent: { consentFrom: 'person' | 'family'; recordedAt: string } | null };
   state: FormState | null;
 }) {
   const form = RECORD_PUBLISH_FORM;
@@ -36,7 +37,13 @@ export function PublishSection({
       <h2 id={`${form}-heading`} className="font-display text-2xl">
         {t('Show on the public pages')}
       </h2>
-      {record.lifeStatus === 'deceased' ? (
+      {/* ADR 0098: a living person's record with the consent recorded when it was entered. */}
+      {record.lifeStatus === 'living' && record.livingConsent ? (
+        <p className="max-w-[60ch] text-ui" data-testid="record-consent">
+          {record.livingConsent.consentFrom === 'person' ? t('Consent recorded: the person agreed to be listed.') : t('Consent recorded: their family agreed to the listing.')}
+        </p>
+      ) : null}
+      {record.lifeStatus === 'deceased' || (record.lifeStatus === 'living' && record.livingConsent) ? (
         <>
           <p className="max-w-[60ch] text-ui text-fg-muted">
             {t('This record is not public yet. Show it now, before its links are entered: its profile, photos, videos and biography appear on the public pages and in search.')}
@@ -55,7 +62,7 @@ export function PublishSection({
         </>
       ) : (
         <p className="max-w-[60ch] text-ui text-fg-muted">
-          {t('Only the record of a person who has died is shown before its links. Set the life status to “Deceased” below (with the reason), then show it here.')}
+          {t('Only the record of a person who has died, or of a living person entered with their consent, is shown before its links. Set the life status to “Deceased” below (with the reason), then show it here.')}
         </p>
       )}
     </section>
@@ -358,6 +365,66 @@ export function RanksSection({ t, ranks, state }: { t: AdminT; ranks: ArchiveRan
           </button>
         </div>
       </form>
+    </section>
+  );
+}
+
+/**
+ * "Teacher not known" (tester feedback 2026-12-16, ADR 0098): the sources show the person practised,
+ * but no teacher is recorded. The source is required (staff only); the lineage and the public line
+ * are optional. Not offered while a teacher is on the record.
+ */
+export function TeacherUnknownSection({ t, view, state }: { t: AdminT; view: TeacherUnknownView; state: FormState | null }) {
+  const form = RECORD_TEACHER_UNKNOWN_FORM;
+  const current = state ?? IDLE;
+  const translated: FormState = current.status === 'error' ? { ...current, fields: Object.fromEntries(Object.entries(current.fields ?? {}).map(([k, v]) => [k, t(v)])) } : IDLE;
+  const value = (key: 'lineageId' | 'source' | 'publicSource') => current.values?.[key] ?? (view.mark ? (view.mark[key] ?? '') : '');
+  return (
+    <section aria-labelledby={`${form}-heading`} className="grid gap-3" data-testid="record-teacher-unknown">
+      <h2 id={`${form}-heading`} className="font-display text-2xl">
+        {t('Teacher not known')}
+      </h2>
+      {view.hasTeacher ? (
+        <p className="max-w-[60ch] text-ui text-fg-muted">{t('A teacher of this person is on the record, so this is not offered.')}</p>
+      ) : (
+        <>
+          <p className="max-w-[60ch] text-ui text-fg-muted">
+            {view.mark
+              ? t('Marked: the public profile says the person practised and the teacher is not known. The lineage view shows them at the top of the lineage chosen here. Linking a teacher clears the mark.')
+              : t('For a person the sources show practised Wing Chun, with no record of who taught them. The public profile says so, and the lineage view shows them at the top of the lineage chosen here, with their students below.')}
+          </p>
+          <form id={form} action={saveRecordTeacherUnknownAction.bind(null, IDLE)} noValidate className="grid gap-4" data-testid="record-teacher-unknown-form">
+            <FormMessage form={form} state={translated} single />
+            <input type="hidden" name="personId" value={view.personId} />
+            <input type="hidden" name="slug" value={view.slug} />
+            <div className="grid gap-1.5 sm:max-w-[34rem]">
+              <label htmlFor={fieldId(form, 'lineageId')} className="text-sm font-semibold">
+                {t('Lineage')} <span className="font-normal text-fg-muted">{t('(optional)')}</span>
+              </label>
+              <select id={fieldId(form, 'lineageId')} name="lineageId" defaultValue={value('lineageId')} className={fieldClassName}>
+                <option value="">{t('Not known')}</option>
+                {view.lineages.map((l) => (
+                  <option key={l.id} value={l.id} translate="no">
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <TextAreaField form={form} name="source" label={t('Source')} rows={2} maxLength={2000} defaultValue={value('source')} hint={t('Where the practice is recorded (a book and page, a photo, an article). Staff only.')} state={translated} className="max-w-[40rem]" />
+            <TextField form={form} name="publicSource" label={t('Public source line')} optional autoComplete="off" maxLength={300} defaultValue={value('publicSource')} hint={t('Shown on the profile after “According to”.')} state={translated} className="max-w-[40rem]" />
+            <div className="flex flex-wrap gap-3">
+              <button type="submit" name="intent" value="save" className={submit} data-testid="record-teacher-unknown-save">
+                {view.mark ? t('Save the mark') : t('Mark: teacher not known')}
+              </button>
+              {view.mark ? (
+                <button type="submit" name="intent" value="clear" className={buttonVariants({ variant: 'ghost', size: 'lg' })} data-testid="record-teacher-unknown-clear">
+                  {t('Clear the mark')}
+                </button>
+              ) : null}
+            </div>
+          </form>
+        </>
+      )}
     </section>
   );
 }

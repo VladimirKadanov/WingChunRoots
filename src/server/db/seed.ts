@@ -89,6 +89,8 @@ import {
   personVideo,
   partTeaching,
   pilotAccessRequest,
+  livingRecordConsent,
+  unknownTeacher,
   place,
   rankLadderStep,
   recordProposal,
@@ -187,6 +189,9 @@ export const RESETTABLE_TABLES: readonly PgTable[] = [
   personVideo,
   // ADR 0095: the parts of the system the archive recorded (no demo rows).
   partTeaching,
+  // ADR 0098: the consent behind a living archive record, and "teacher not known" (no demo rows).
+  livingRecordConsent,
+  unknownTeacher,
   pilotAccessRequest,
   place,
   // ADR 0072: an account's rank ladder (no demo rows).

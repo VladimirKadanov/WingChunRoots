@@ -72,6 +72,7 @@ import { PassportRemoveForm } from './passport-remove-form';
 import { ProfileLinks, type PublicProfileLink } from './profile-links';
 import { ProfileVideos, type PublicProfileVideo } from './profile-videos';
 import { ProfileParts } from './profile-parts';
+import { TeacherUnknown } from '@/components/lineage/teacher-unknown';
 import { SupporterBadge } from '@/components/lineage/supporter-badge';
 
 export const instant = false;
@@ -190,6 +191,9 @@ function Relations({
               </p>
             ) : null}
           </>
+        ) : profile.teacherUnknown ? (
+          // ADR 0098: the sources show they practised; the teacher is not recorded.
+          <TeacherUnknown mark={profile.teacherUnknown} lineages={new Map(profile.lineages.map((l) => [l.id, l]))} />
         ) : founded.length > 0 ? (
           // DEFAULT D22: a founder is named only when the record says so.
           <EmptyState>

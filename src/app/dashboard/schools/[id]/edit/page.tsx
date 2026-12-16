@@ -16,7 +16,12 @@ import { readFormResult } from '@/server/forms/flash';
 import { mapStyles } from '@/server/geo/map-styles';
 import { pageRead, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
-import { SCHOOL_FORM } from '../../form-ids';
+import { FormMessage } from '@/components/account/fields';
+import { LatinName } from '@/components/lineage/person-name';
+import { buttonVariants } from '@/components/ui/button-variants';
+import { IDLE } from '@/lib/form-state';
+import { setCoManagerAction } from '../../actions';
+import { coManagerForm, SCHOOL_FORM } from '../../form-ids';
 import { CitySearch, EditorShell, SchoolNotFound } from '../../parts';
 import { SchoolForm } from '../../school-form';
 
@@ -58,12 +63,17 @@ export default async function SchoolEditPage({ params, searchParams }: Props) {
   if (!editor) return <LoadError {...SCHOOL_LOAD_ERROR} retryHref={`${page}/edit`} />;
   const school = editor.school!;
   const formOutcome = await readFormResult(SCHOOL_FORM, query.outcome);
+  // Tester feedback 2026-12-16 (ADR 0098): the instructors who may manage the listing too.
+  const coManagers = editor.coManagers ?? [];
+  const coManagerResults = new Map(await Promise.all(coManagers.map(async (c) => [c.personId, await readFormResult(coManagerForm(c.personId), query.outcome)] as const)));
+  const coManagerDone = query.coManager === 'added' ? 'They can manage this listing now.' : query.coManager === 'removed' ? 'They no longer manage this listing.' : null;
 
   return (
     <EditorShell
       title={`Edit ${school.name}`}
       lead={
         <>
+          {editor.coManaging ? 'You manage this listing with the account that listed it: it chooses the instructors, and its plan decides the pin. ' : null}
           {school.status === 'active' ? 'The school stays listed while you edit it; a saved change shows at once. ' : null}
           <Link href={page} className="link inline-flex min-h-11 items-center">
             Back to the listing
@@ -95,6 +105,45 @@ export default async function SchoolEditPage({ params, searchParams }: Props) {
         idempotencyKey={null}
         initial={formOutcome}
       />
+      {coManagers.length > 0 ? (
+        <section id="co-managers" aria-labelledby="co-managers-heading" className="mt-10 grid gap-4 border-t border-border-subtle pt-6">
+          <h2 id="co-managers-heading" className="font-display text-2xl">
+            Who manages this listing
+          </h2>
+          <p className="max-w-[60ch] text-ui text-fg-muted">
+            Instructors of this school with their own account can manage the listing with you: edit it and its schedule, answer trial lesson requests and confirm it. Your plan still decides
+            the pin.
+          </p>
+          {coManagerDone ? (
+            <p role="status" className="text-ui" data-testid="co-manager-outcome">
+              {coManagerDone}
+            </p>
+          ) : null}
+          <ul className="grid gap-3" data-testid="co-managers">
+            {coManagers.map((c) => {
+              const formId = coManagerForm(c.personId);
+              const result = coManagerResults.get(c.personId) ?? null;
+              return (
+                <li key={c.personId} className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
+                  <span>
+                    <LatinName name={c.name} />
+                    <span className="block text-sm text-fg-muted">{c.canManage ? 'Manages this listing' : 'Instructor'}</span>
+                  </span>
+                  <form id={formId} action={setCoManagerAction.bind(null, IDLE)} className="grid gap-2">
+                    {result?.status === 'error' ? <FormMessage form={formId} state={result} single /> : null}
+                    <input type="hidden" name="schoolId" value={school.id} />
+                    <input type="hidden" name="personId" value={c.personId} />
+                    <input type="hidden" name="canManage" value={c.canManage ? 'no' : 'yes'} />
+                    <button type="submit" className={buttonVariants({ variant: c.canManage ? 'ghost' : 'secondary' })} data-testid="co-manager-toggle">
+                      {c.canManage ? 'Stop them managing' : 'Let them manage'}
+                    </button>
+                  </form>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
     </EditorShell>
   );
 }

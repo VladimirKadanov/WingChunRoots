@@ -101,6 +101,8 @@ export const PERSON_OWNED_TABLES: readonly string[] = [
   'identity_vouch',
   'invitation',
   'lineage_membership',
+  // ADR 0098: the consent behind a living archive record (cascade).
+  'living_record_consent',
   // ADR 0088: requests naming the record as a member, instructor or examiner (cascade).
   'naming_request',
   // ADR 0074: an organization's claim link to the record (cascade).
@@ -122,6 +124,8 @@ export const PERSON_OWNED_TABLES: readonly string[] = [
   'review_case',
   // RESTRICT: decided by the relationship rules in the condition below.
   'teaching_relationship',
+  // ADR 0098: the record's teacher is not known (cascade).
+  'unknown_teacher',
 ];
 
 const OPEN_CASE = sql.raw(`('open', 'in_review', 'needs_info')`);
