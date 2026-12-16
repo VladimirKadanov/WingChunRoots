@@ -184,8 +184,9 @@ test('@M04 a route counts the generations its gutter numbers, reads without "·"
       await expect(steps).toHaveCount(generations);
       // The last gutter number is the heading's number.
       await expect(steps.last().locator(':scope > p').first()).toHaveText(new RegExp(`^Generation ${generations}\\b`));
-      // Separators are pauses (a comma), never a "·" read out.
-      await expect(heading).toHaveAccessibleName(new RegExp(`^Route \\d+ ?(, primary line ?)?, ${generations} generations$`));
+      // Separators are pauses (a comma), never a "·" read out. ADR 0098: a route through one of
+      // several teachers names that teacher ("through …").
+      await expect(heading).toHaveAccessibleName(new RegExp(`^Route \\d+ ?(, through [^,·]+ ?)?(, primary line ?)?, ${generations} generations$`));
       // Every mark on the route is said in words: "Living." for the filled dot, "Founder of …"
       // for the square.
       for (const step of await steps.all()) {
