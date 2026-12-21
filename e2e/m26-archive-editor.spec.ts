@@ -232,6 +232,20 @@ test('@M26 an archivist adds a book about a historical record from the catalogue
   await expect(works.getByTestId('profile-work')).toContainText(title);
   await expect(anonymous.getByTestId('profile-works-moderation')).toHaveCount(0);
 
+  // The library lists it, found by a word of its title and by its year, with a link to the record.
+  await works.getByTestId('profile-works-library').click();
+  await anonymous.waitForURL(/\/library$/);
+  const form = anonymous.getByTestId('library-search');
+  await form.getByLabel('Title, author, publisher or year').fill(`${tag} 1999`);
+  await form.getByLabel('Kind').selectOption({ label: 'Book' });
+  await form.getByRole('button', { name: 'Search' }).click();
+  await anonymous.waitForURL(/[?&]q=/);
+  const shelf = anonymous.getByTestId('library-work');
+  await expect(shelf).toHaveCount(1);
+  await expect(shelf).toContainText(title);
+  await expect(shelf.getByRole('link', { name })).toHaveAttribute('href', `/people/${slug}`);
+  await expectNoAxeViolations(anonymous, 'the library with a book');
+
   // Staff with a verified second factor take it down with a reason; it leaves the profile.
   const moderator = await signedIn(browser, 'admin');
   await moderator.page.goto(`/people/${slug}`);
@@ -241,6 +255,9 @@ test('@M26 an archivist adds a book about a historical record from the catalogue
   await moderator.page.waitForURL(/[?&]work-removed=1/);
   await expect(moderator.page.getByTestId('profile-work-removed')).toBeVisible();
   await expect(moderator.page.getByTestId('profile-work')).toHaveCount(0);
+  // Taken down, it leaves the library too.
+  await anonymous.goto(`/library?q=${encodeURIComponent(tag)}`);
+  await expect(anonymous.getByTestId('library-empty')).toBeVisible();
 
   await Promise.all([context.close(), visitor.close(), moderator.context.close()]);
 });
