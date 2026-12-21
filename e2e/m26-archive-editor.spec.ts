@@ -10,6 +10,7 @@ import { sql } from 'drizzle-orm';
 
 import { getDb } from '../src/server/db';
 import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv, signInAs, type SignInTarget } from './helpers/auth';
+import { plainImage } from '../src/server/storage/test-images';
 import { letters } from './helpers/evidence';
 import { expectNoAxeViolations } from './helpers/ui';
 
@@ -209,6 +210,8 @@ test('@M26 an archivist adds a book about a historical record from the catalogue
   await expect(refused.getByText('Enter an ISBN of 10 or 13 digits')).toBeVisible();
   await expect(refused.getByLabel(/^Title/).first()).toHaveValue(title);
   await refused.getByLabel(/^ISBN/).fill('978-0-306-40615-7');
+  // ADR 0101: a cover picture with the work (a file input is never kept after a refusal).
+  await refused.getByTestId('works-cover-input').setInputFiles({ name: 'demo-cover.png', mimeType: 'image/png', buffer: Buffer.from(await plainImage('png', 200, 300)) });
   await refused.getByTestId('works-add').click();
   await page.waitForURL(/[?&]done=work-added/);
   await expect(visible(page.getByTestId('record-outcome'))).toContainText('The work is added');
@@ -216,6 +219,7 @@ test('@M26 an archivist adds a book about a historical record from the catalogue
   await expect(entry).toHaveCount(1);
   await expect(entry).toContainText(title);
   await expect(entry).toContainText('ISBN 9780306406157');
+  await expect(entry.getByTestId('work-cover')).toHaveAttribute('src', /^\/api\/bibliography-covers\/[0-9a-f-]{36}\/[0-9a-f]{16}\/96\.webp$/);
   // The catalogue search finds it and says it is already here.
   const search = visible(page.getByTestId('works-search-form'));
   await search.getByLabel('Title, author or ISBN').fill(`Notes ${tag}`);
@@ -230,6 +234,9 @@ test('@M26 an archivist adds a book about a historical record from the catalogue
   const works = anonymous.getByTestId('profile-works');
   await expect(works.getByRole('heading', { name: `About ${name}` })).toBeVisible();
   await expect(works.getByTestId('profile-work')).toContainText(title);
+  // The cover loads for a visitor (the image, not a 404).
+  const coverSrc = await works.getByTestId('work-cover').getAttribute('src');
+  expect((await anonymous.request.get(coverSrc!)).status()).toBe(200);
   await expect(anonymous.getByTestId('profile-works-moderation')).toHaveCount(0);
 
   // The library lists it, found by a word of its title and by its year, with a link to the record.
@@ -244,6 +251,7 @@ test('@M26 an archivist adds a book about a historical record from the catalogue
   await expect(shelf).toHaveCount(1);
   await expect(shelf).toContainText(title);
   await expect(shelf.getByRole('link', { name })).toHaveAttribute('href', `/people/${slug}`);
+  await expect(shelf.getByTestId('work-cover')).toBeVisible();
   await expectNoAxeViolations(anonymous, 'the library with a book');
 
   // Staff with a verified second factor take it down with a reason; it leaves the profile.
