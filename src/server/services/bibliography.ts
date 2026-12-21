@@ -61,7 +61,7 @@ export type BibliographyRole = (typeof BIBLIOGRAPHY_ROLES)[number];
 const NO_PROFILE = 'No such profile.';
 const NO_WORK = 'That work is no longer in the catalogue. Reload the page.';
 const NOT_YOURS = 'You can add books and articles only to your own profile, or, for the archive, to a record no account owns.';
-const NOT_EDITABLE = 'Only the account that entered this work, or the archive, changes its details.';
+const NOT_EDITABLE = 'Only the account that entered this work, while it is on its own profile, or the archive, changes its details.';
 const REMOVED = 'The moderators took this work off the public pages. It can no longer be changed or added.';
 const CHECK = 'Check the highlighted fields.';
 const TITLE_MESSAGE = `Enter the title, at most ${BIBLIOGRAPHY_TITLE_MAX} characters.`;
@@ -240,7 +240,21 @@ async function profileFor(db: Executor, principal: Principal, personId: string, 
   throw new ServiceError('FORBIDDEN', NOT_YOURS);
 }
 
-const canEditWork = (principal: Principal, createdBy: string | null) => createdBy === principal.user.id || isArchiveEditor(principal);
+/**
+ * Whether this account may change a work's details: the archive's staff always; the account that
+ * entered it only while the work is on its own profile (once it takes the work off, a work tied to
+ * other profiles is the archive's to correct). `onOwnProfile` is that check, made by the caller.
+ */
+const canEditWork = (principal: Principal, createdBy: string | null, onOwnProfile: boolean) => (createdBy === principal.user.id && onOwnProfile) || isArchiveEditor(principal);
+
+/** Whether the work is tied to the profile this account owns. */
+async function onOwnProfile(db: Executor, principal: Principal, entryId: string): Promise<boolean> {
+  const rows = await db.execute<{ ok: boolean }>(sql`
+    SELECT EXISTS (
+      SELECT 1 FROM bibliography_person t JOIN person p ON p.id = t.person_id AND p.deleted_at IS NULL
+       WHERE t.entry_id = ${entryId}::uuid AND p.claimed_by_user_id = ${principal.user.id}::uuid) AS ok`);
+  return rows.rows[0]?.ok === true;
+}
 
 // --- Reads -------------------------------------------------------------------------------------
 
@@ -271,10 +285,13 @@ async function editorWorks(db: Executor, principal: Principal, personId: string)
     .innerJoin(bibliographyEntry, eq(bibliographyEntry.id, bibliographyPerson.entryId))
     .where(eq(bibliographyPerson.personId, personId))
     .orderBy(sql`${bibliographyEntry.year} DESC NULLS LAST`, asc(sql`lower(${bibliographyEntry.title})`), asc(bibliographyEntry.id));
+  // On the account's own profile every work is on its own profile; on a record of the archive only
+  // the archive's staff edit (canEditWork lets them whatever the second argument).
+  const own = await db.select({ id: person.id }).from(person).where(and(eq(person.id, personId), eq(person.claimedByUserId, principal.user.id)));
   return rows.map(({ createdBy, removedReason, ...r }) => ({
     ...r,
     removed: removedReason === null ? null : { reason: removedReason },
-    canEdit: removedReason === null && canEditWork(principal, createdBy),
+    canEdit: removedReason === null && canEditWork(principal, createdBy, own.length > 0),
   }));
 }
 
@@ -306,7 +323,7 @@ export async function archiveBibliography(principal: Principal | null, raw: z.in
 
 /** bibliography.search: works of the catalogue whose title, English title or authors hold the words (10 at most, not removed). */
 export async function searchBibliography(principal: Principal | null, raw: z.input<typeof searchBibliographyInput>): Promise<{ hits: CatalogueHit[] }> {
-  requireUser(principal);
+  const p = requireUser(principal);
   const parsed = searchBibliographyInput.safeParse(raw);
   if (!parsed.success) return { hits: [] };
   const words = oneLine(parsed.data.q)
@@ -317,8 +334,25 @@ export async function searchBibliography(principal: Principal | null, raw: z.inp
   if (words.join('').length < 2) return { hits: [] };
   const like = (w: string) => `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const each = words.map((w) => sql`(lower(${bibliographyEntry.title}) LIKE ${like(w)} OR lower(coalesce(${bibliographyEntry.titleEn}, '')) LIKE ${like(w)} OR lower(coalesce(${bibliographyEntry.authors}, '')) LIKE ${like(w)} OR coalesce(${bibliographyEntry.isbn}, '') = ${w.replace(/[\s-]/g, '').toUpperCase()})`);
-  const personId = parsed.data.personId ?? null;
-  const rows = await getDb()
+  const db = getDb();
+  // `tied` answers only for a profile this account may change (its own, or for the archive a record no account owns).
+  let personId: string | null = null;
+  if (parsed.data.personId) {
+    try {
+      personId = (await profileFor(db, p, parsed.data.personId)).id;
+    } catch (error) {
+      if (!(error instanceof ServiceError)) throw error;
+    }
+  }
+  // The archive's staff see the whole catalogue; anyone else a work only while it is on a public
+  // profile or on the account's own (a work only on hidden profiles stays out of sight).
+  const visible = isArchiveEditor(p)
+    ? sql`true`
+    : sql`EXISTS (SELECT 1 FROM bibliography_person v
+                   WHERE v.entry_id = bibliography_entry.id
+                     AND (v.person_id IN (SELECT id FROM v_public_person)
+                          OR v.person_id IN (SELECT id FROM person WHERE claimed_by_user_id = ${p.user.id}::uuid AND deleted_at IS NULL)))`;
+  const rows = await db
     .select({
       id: bibliographyEntry.id,
       ...DETAILS,
@@ -327,7 +361,7 @@ export async function searchBibliography(principal: Principal | null, raw: z.inp
         : sql<boolean>`false`,
     })
     .from(bibliographyEntry)
-    .where(and(isNull(bibliographyEntry.removedAt), ...each))
+    .where(and(isNull(bibliographyEntry.removedAt), visible, ...each))
     .orderBy(asc(sql`lower(${bibliographyEntry.title})`), sql`${bibliographyEntry.year} DESC NULLS LAST`, asc(bibliographyEntry.id))
     .limit(10);
   return { hits: rows };
@@ -486,7 +520,7 @@ export async function updateBibliographyEntry(principal: Principal | null, raw: 
       .for('update');
     if (!row) throw new ServiceError('NOT_FOUND', NO_WORK);
     if (row.removedAt) throw new ServiceError('CONFLICT', REMOVED, { form: REMOVED });
-    if (!canEditWork(p, row.createdBy)) throw new ServiceError('FORBIDDEN', NOT_EDITABLE);
+    if (!canEditWork(p, row.createdBy, row.createdBy === p.user.id && (await onOwnProfile(tx, p, row.id)))) throw new ServiceError('FORBIDDEN', NOT_EDITABLE);
     const changedFields = (Object.keys(work) as (keyof BibliographyDetails)[]).filter((k) => row[k] !== work[k]);
     if (changedFields.length === 0) return { changed: false, people: [] as string[] };
     await tx.update(bibliographyEntry).set({ ...work, updatedAt: new Date() }).where(eq(bibliographyEntry.id, row.id));
@@ -527,7 +561,7 @@ export async function tieBibliographyEntry(principal: Principal | null, raw: z.i
       .select({ id: bibliographyPerson.id, role: bibliographyPerson.role })
       .from(bibliographyPerson)
       .where(and(eq(bibliographyPerson.entryId, work.id), eq(bibliographyPerson.personId, profile.id)));
-    if (tie?.role === role) return { changed: false, personId: profile.id };
+    if (tie?.role === role) return { changed: false, people: [] as string[] };
     if (work.removedAt) throw new ServiceError('CONFLICT', REMOVED, { form: REMOVED });
     if (tie) {
       await tx.update(bibliographyPerson).set({ role, updatedAt: new Date() }).where(eq(bibliographyPerson.id, tie.id));
@@ -546,9 +580,10 @@ export async function tieBibliographyEntry(principal: Principal | null, raw: z.i
       before: tie ? { personId: profile.id, role: tie.role } : null,
       after: { personId: profile.id, role },
     });
-    return { changed: true, personId: profile.id };
+    // Every profile of the work lists the others ("Also on the profiles of"): all of them change.
+    return { changed: true, people: [profile.id, ...(await tiedPeople(tx, work.id))] };
   });
-  if (outcome.changed) invalidatePublic([personTag(outcome.personId)], 'procedure');
+  if (outcome.changed) invalidatePublic(outcome.people.map(personTag), 'procedure');
   return { id: parsed.data.entryId, changed: outcome.changed };
 }
 
@@ -567,7 +602,7 @@ export async function untieBibliographyEntry(principal: Principal | null, raw: z
       .delete(bibliographyPerson)
       .where(and(eq(bibliographyPerson.entryId, parsed.data.entryId), eq(bibliographyPerson.personId, profile.id)))
       .returning({ role: bibliographyPerson.role });
-    if (gone.length === 0) return { changed: false, personId: profile.id };
+    if (gone.length === 0) return { changed: false, people: [] as string[] };
     await writeAudit(tx, {
       action: 'bibliography.untie',
       actorUserId: p.user.id,
@@ -579,9 +614,9 @@ export async function untieBibliographyEntry(principal: Principal | null, raw: z
       before: { personId: profile.id, role: gone[0]!.role },
       after: null,
     });
-    return { changed: true, personId: profile.id };
+    return { changed: true, people: [profile.id, ...(await tiedPeople(tx, parsed.data.entryId))] };
   });
-  if (outcome.changed) invalidatePublic([personTag(outcome.personId)], 'procedure');
+  if (outcome.changed) invalidatePublic(outcome.people.map(personTag), 'procedure');
   return { id: parsed.data.entryId, changed: outcome.changed };
 }
 

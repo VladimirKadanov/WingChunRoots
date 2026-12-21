@@ -590,7 +590,7 @@ export const BG_ARCHIVE: AdminDict = {
   "No such profile.": "Няма такъв профил.",
   "That work is no longer in the catalogue. Reload the page.": "Този труд вече не е в каталога. Презаредете страницата.",
   "You can add books and articles only to your own profile, or, for the archive, to a record no account owns.": "Можете да добавяте книги и статии само към собствения си профил или, за архива, към запис без акаунт.",
-  "Only the account that entered this work, or the archive, changes its details.": "Само акаунтът, въвел този труд, или архивът променят данните му.",
+  "Only the account that entered this work, while it is on its own profile, or the archive, changes its details.": "Само акаунтът, въвел този труд, докато е в собствения му профил, или архивът променят данните му.",
   "The moderators took this work off the public pages. It can no longer be changed or added.": "Модераторите свалиха този труд от публичните страници. Вече не може да се променя или добавя.",
   "Enter the title, at most 300 characters.": "Въведете заглавието, до 300 знака.",
   "At most 300 characters.": "До 300 знака.",

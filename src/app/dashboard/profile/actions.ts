@@ -11,7 +11,7 @@ import { refresh } from 'next/cache';
 import { headers } from 'next/headers';
 import { redirect, unstable_rethrow } from 'next/navigation';
 
-import { addFormId, editFormId, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
+import { addFormId, editFormId, SEARCH_PARAM, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
 import { postedWork, workInput } from '@/lib/bibliography-form';
 import { type FormState, outcomeTarget } from '@/lib/form-state';
 import { flattenValues, formFieldOf, profileFormFromData, toUpdateInput } from '@/lib/profile-form';
@@ -166,8 +166,9 @@ const uuidOf = (form: FormData, name: string) => {
 };
 
 /** One books-and-articles call: a refusal goes back to its form, a success to the section's note. */
-async function runWorks(formName: string, values: Record<string, string>, call: (c: ReturnType<typeof serverClient>) => Promise<string>): Promise<void> {
-  const page = '/dashboard/profile';
+async function runWorks(formName: string, values: Record<string, string>, call: (c: ReturnType<typeof serverClient>) => Promise<string>, query = ''): Promise<void> {
+  // A tie found by a catalogue search fails back to the page with that search, where its form is.
+  const page = query ? `/dashboard/profile?${SEARCH_PARAM}=${encodeURIComponent(query)}` : '/dashboard/profile';
   let done: string;
   try {
     done = await call(serverClient(await headers(), await getRequestPrincipal()));
@@ -179,7 +180,7 @@ async function runWorks(formName: string, values: Record<string, string>, call: 
     return;
   }
   refresh();
-  redirect(`${page}?works-done=${done}#${PROFILE_WORKS_PREFIX}-done`);
+  redirect(`/dashboard/profile?works-done=${done}#${PROFILE_WORKS_PREFIX}-done`);
 }
 
 /** "Add the work" (bibliography.add): a new work of the catalogue, on the account's own profile. */
@@ -209,7 +210,7 @@ export async function tieProfileWorkAction(_previous: FormState, form: FormData)
   await runWorks(tieFormId(PROFILE_WORKS_PREFIX, entryId), { role }, async (c) => {
     await c.bibliography.tie({ personId: uuidOf(form, 'personId'), entryId, role });
     return 'tied';
-  });
+  }, String(form.get(SEARCH_PARAM) ?? '').trim().slice(0, 200));
 }
 
 /** "Remove from this profile" (bibliography.untie): the work stays in the catalogue. */

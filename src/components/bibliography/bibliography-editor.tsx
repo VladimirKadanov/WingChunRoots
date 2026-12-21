@@ -329,6 +329,7 @@ export function BibliographyEditor({
                             <input type="hidden" name="personId" value={view.personId} />
                             <input type="hidden" name="slug" value={view.slug} />
                             <input type="hidden" name="entryId" value={hit.id} />
+                            <input type="hidden" name={SEARCH_PARAM} value={query} />
                             <div className="min-w-0 grow basis-64">
                               <RoleField t={t} form={form} state={state} value="about" />
                             </div>

@@ -14,7 +14,7 @@ import { randomBytes } from 'node:crypto';
 import { headers } from 'next/headers';
 import { redirect, unstable_rethrow } from 'next/navigation';
 
-import { addFormId, editFormId, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
+import { addFormId, editFormId, SEARCH_PARAM, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
 import { atOutcome } from '@/components/relationships/outcome-id';
 import { postedWork, workInput } from '@/lib/bibliography-form';
 import { textValue } from '@/lib/form-data';
@@ -43,8 +43,11 @@ async function client() {
 }
 
 /** Runs one call; a refusal goes back to its form on the record's page, a success to the outcome. */
-async function run(form: FormData, formName: string, values: Record<string, string>, call: (c: Awaited<ReturnType<typeof client>>) => Promise<string>): Promise<never> {
+async function run(form: FormData, formName: string, values: Record<string, string>, call: (c: Awaited<ReturnType<typeof client>>) => Promise<string>, keepSearch = false): Promise<never> {
   const page = recordPage(form);
+  // A tie found by a catalogue search fails back to the page with that search, where its form is.
+  const query = keepSearch ? textValue(form, SEARCH_PARAM, 200) : '';
+  const failPage = query && page.startsWith('/admin/review/records/') ? `${page}?${SEARCH_PARAM}=${encodeURIComponent(query)}` : page;
   let done: string;
   try {
     done = await call(await client());
@@ -53,7 +56,7 @@ async function run(form: FormData, formName: string, values: Record<string, stri
     if (rpcErrorCode(error) === 'UNAUTHORIZED') redirect(`/sign-in?next=${encodeURIComponent(page)}`);
     if (rpcErrorCode(error) === 'SECOND_FACTOR_REQUIRED') redirect(`/account/security?next=${encodeURIComponent(page)}`);
     const state = formStateFromFailure(error, values);
-    return keepFormResult({ form: formName, page, anchor: outcomeTarget(formName, state, true) }, state);
+    return keepFormResult({ form: formName, page: failPage, anchor: outcomeTarget(formName, state, true) }, state);
   }
   redirect(doneAt(page, done));
 }
@@ -236,7 +239,7 @@ export async function tieRecordWorkAction(_previous: FormState, form: FormData):
   await run(form, tieFormId(RECORD_WORKS_PREFIX, entryId), { role }, async (c) => {
     await c.bibliography.tie({ personId: uuid(form, 'personId'), entryId, role });
     return 'work-tied';
-  });
+  }, true);
 }
 
 /** "Remove from this profile" (bibliography.untie): the work stays in the catalogue. */

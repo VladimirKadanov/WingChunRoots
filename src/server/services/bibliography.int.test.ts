@@ -128,6 +128,15 @@ describe('books and articles (ADR 0099)', () => {
     expect((await myBibliography(a.principal)).works.some((w) => w.id === work.id)).toBe(true);
   });
 
+  it('stops the account that entered a work changing it once the work is off its own profile', async () => {
+    const a = await member('works-gone-a');
+    const b = await member('works-gone-b');
+    const work = await addBibliographyEntry(a.principal, { personId: a.personId, role: 'author', work: { kind: 'book', title: title('Demo Left Book') } }, meta);
+    await tieBibliographyEntry(b.principal, { personId: b.personId, entryId: work.id, role: 'about' }, meta);
+    await untieBibliographyEntry(a.principal, { personId: a.personId, entryId: work.id }, meta);
+    expect((await failure(updateBibliographyEntry(a.principal, { entryId: work.id, work: { kind: 'book', title: 'Demo Rewritten' } }, meta))).code).toBe('FORBIDDEN');
+  });
+
   it('checks the fields and refuses a second work with the same title and year unless told it is another', async () => {
     const a = await member('works-fields');
     const bad = await failure(
@@ -151,6 +160,24 @@ describe('books and articles (ADR 0099)', () => {
     const hidden = await member('works-hidden', { hidden: true });
     await addBibliographyEntry(hidden.principal, { personId: hidden.personId, role: 'author', work: { kind: 'book', title: title('Demo Hidden Book') } }, meta);
     expect((await failure(profileBibliography(null, { slug: hidden.slug }))).code).toBe('NOT_FOUND');
+  });
+
+  it('finds in the catalogue a work only on a hidden profile for its own account and the archive, not for others', async () => {
+    const hidden = await member('works-hidden-search', { hidden: true });
+    const other = await member('works-hidden-other');
+    const name = title('Demo Unseen Treatise');
+    await addBibliographyEntry(hidden.principal, { personId: hidden.personId, role: 'author', work: { kind: 'book', title: name } }, meta);
+    const found = async (p: typeof other.principal, personId?: string) => (await searchBibliography(p, { q: name, personId })).hits.length;
+    expect(await found(hidden.principal, hidden.personId)).toBe(1);
+    expect(await found(archivist.principal)).toBe(1);
+    expect(await found(other.principal, other.personId)).toBe(0);
+    // Another person's profile id is not an answer to "is it on this profile".
+    const record = await publicRecord('Demo Search Record');
+    const seen = title('Demo Seen Book');
+    await addBibliographyEntry(archivist.principal, { personId: record.id, role: 'about', work: { kind: 'book', title: seen } }, meta);
+    const hits = (await searchBibliography(other.principal, { q: seen, personId: record.id })).hits;
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.tied).toBe(false);
   });
 
   it('lets the moderators take a work off every public page, telling the account that entered it', async () => {
