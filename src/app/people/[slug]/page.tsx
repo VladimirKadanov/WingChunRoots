@@ -649,7 +649,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
       {profile.bio ? <About bio={profile.bio} /> : null}
       <ProfileLinks slug={profile.slug} links={links} staff={linksStaff} removed={linksStaff && query['link-removed'] === '1'} initial={linkOutcome} />
       <ProfileVideos slug={profile.slug} videos={videos} playing={playing} staff={linksStaff} removed={linksStaff && query['video-removed'] === '1'} initial={videoOutcome} />
-      <ProfileBibliography slug={profile.slug} name={profile.displayName} works={works} staff={linksStaff} removed={linksStaff && query['work-removed'] === '1'} initial={workOutcome} />
+      <ProfileBibliography slug={profile.slug} name={profile.displayName} works={works} staff={linksStaff} removed={linksStaff ? (query['work-removed'] === '1' ? 'work' : query['work-removed'] === 'cover' ? 'cover' : null) : null} initial={workOutcome} />
       {passport ? (
         <PassportView
           passport={passport}

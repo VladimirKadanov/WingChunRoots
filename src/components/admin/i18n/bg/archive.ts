@@ -537,6 +537,12 @@ export const BG_ARCHIVE: AdminDict = {
   "That rank is no longer on this record. Reload the page.": "Този ранг вече не е на записа. Презаредете страницата.",
   "This is a member’s own record. Its ranks are recorded by its teachers and organizations.": "Това е собствен запис на член. Ранговете му се записват от неговите учители и организации.",
   // ADR 0100: books and articles of a record (src/components/bibliography).
+  // ADR 0101: the cover picture of a work.
+  "Cover picture": "Корица",
+  "New cover picture": "Нова корица",
+  "A JPEG, PNG or WebP of at most 5 MB: the front of the book or the first page of the article.": "JPEG, PNG или WebP до 5 MB: предната корица на книгата или първата страница на статията.",
+  "Remove the cover picture": "Махни корицата",
+  "The work is added to the catalogue and to this record, but its cover picture could not be used. Open Change under the work to choose another picture.": "Трудът е добавен в каталога и към този запис, но корицата не можа да се използва. Отворете „Промени“ под труда, за да изберете друга снимка.",
   "The work is added to the catalogue and to this record.": "Трудът е добавен в каталога и към този запис.",
   "The work is saved.": "Трудът е запазен.",
   "The work is added to this record.": "Трудът е добавен към този запис.",

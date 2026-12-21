@@ -39,9 +39,10 @@ export interface DemoPhoto {
   /**
    * M16: `profile` (the M14 photo), `gallery` (another photo of the person), `logo` or `room` (a
    * school's); M17: `poster` (an event's, by the event's slug; sha256 and sizeBytes of the whole image);
-   * ADR 0052: `organization_logo` (an organization's, by its slug).
+   * ADR 0052: `organization_logo` (an organization's, by its slug); ADR 0101: `bibliography_cover`
+   * (the cover of the demo book about the person of `slug`).
    */
-  role: 'profile' | 'gallery' | 'logo' | 'room' | 'poster' | 'organization_logo';
+  role: 'profile' | 'gallery' | 'logo' | 'room' | 'poster' | 'organization_logo' | 'bibliography_cover';
 }
 
 /**
@@ -74,6 +75,8 @@ export const DEMO_ORGANIZATION_LOGOS: readonly string[] = ['demo-association-sou
 
 /** M17 (D20): the demo events with a generated poster (an abstract room, never a photograph). */
 export const DEMO_EVENT_POSTERS: readonly string[] = ['demo-seminar-chum-kiu-sofia', 'demo-federation-summer-camp'];
+/** ADR 0101 (D20): one fictional demo book, about this demo person, with a generated cover. */
+export const DEMO_BOOK_PERSON = 'demo-converging';
 
 export async function putAll(store: ObjectStore, storageKey: string, files: Record<string, Uint8Array>): Promise<void> {
   for (const [name, bytes] of Object.entries(files)) {
@@ -92,7 +95,7 @@ async function demoPhoto(
   caption: string | null,
 ): Promise<DemoPhoto> {
   const seed = digest(key);
-  const isLogo = role === 'logo' || role === 'organization_logo';
+  const isLogo = role === 'logo' || role === 'organization_logo' || role === 'bibliography_cover';
   const original = isLogo ? await demoLogo(seed.readUInt32BE(0)) : role === 'profile' ? await demoPortrait(seed.readUInt32BE(0)) : await demoRoom(seed.readUInt32BE(0));
   const storageKey = `photos/${seed.subarray(4, 28).toString('hex')}`;
   let side: number;
@@ -132,7 +135,8 @@ async function demoPhoto(
 /**
  * Renders the demo photos and writes their files to the photo store; returns their rows' values:
  * the profile photos of M14, then (M16) the other gallery photos and the schools' logos and rooms,
- * then (M17) the events' posters and (ADR 0052) the organizations' logos.
+ * then (M17) the events' posters, (ADR 0052) the organizations' logos and (ADR 0101) the demo
+ * book's cover.
  */
 export async function writeDemoPhotos(store: ObjectStore = getPhotoStore()): Promise<DemoPhoto[]> {
   const out: DemoPhoto[] = [];
@@ -152,5 +156,6 @@ export async function writeDemoPhotos(store: ObjectStore = getPhotoStore()): Pro
   for (const slug of DEMO_EVENT_POSTERS) out.push(await demoPhoto(store, `wingchunroots:demo-event-poster:v1:${slug}`, index++, 'poster', slug, 0, null));
   index = 400;
   for (const slug of DEMO_ORGANIZATION_LOGOS) out.push(await demoPhoto(store, `wingchunroots:demo-organization-logo:v1:${slug}`, index++, 'organization_logo', slug, 0, null));
+  out.push(await demoPhoto(store, `wingchunroots:demo-bibliography-cover:v1:${DEMO_BOOK_PERSON}`, 500, 'bibliography_cover', DEMO_BOOK_PERSON, 0, null));
   return out;
 }

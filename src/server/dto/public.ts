@@ -337,6 +337,8 @@ const bibliographyRowSchema = z.object({
   isbn: z.string().nullable(),
   url: z.string().nullable(),
   note: z.string().nullable(),
+  /** ADR 0101: the cover picture's two renditions, or null. */
+  cover: z.object({ small: z.string(), large: z.string() }).nullable(),
   people: z.array(z.object({ slug: z.string(), displayName: z.string(), role: bibliographyRole })),
 });
 export const profileBibliographySchema = z.object({ works: z.array(bibliographyRowSchema) });

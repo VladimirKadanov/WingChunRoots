@@ -143,6 +143,7 @@ import {
   libraryCatalogue,
   libraryInput,
 } from '../services/bibliography';
+import { removeBibliographyCover, removeCoverInput, setBibliographyCover, setCoverInput } from '../services/bibliography-covers';
 import { archiveRanks, archiveRanksInput, archiveSetRanksInput, setArchiveRanks } from '../services/archive-ranks';
 import { archiveSetTeacherUnknownInput, archiveTeacherUnknown, archiveTeacherUnknownInput, setArchiveTeacherUnknown } from '../services/archive-teacher-unknown';
 import { addArchivePhoto, archiveAddPhotoInput, archiveMedia, archiveMediaInput, archiveSetProfilePhotoInput, archiveSetVideosInput, setArchiveProfilePhoto, setArchiveVideos } from '../services/archive-media';
@@ -1283,6 +1284,19 @@ export const router = {
       .input(libraryInput)
       .output(librarySchema)
       .handler(({ context, input }) => libraryCatalogue(context.principal, input)),
+    setCover: signedIn
+      .route({
+        method: 'POST',
+        path: '/bibliography/cover',
+        summary:
+          "Set a work's cover picture (multipart `entryId`, `file`: JPEG, PNG or WebP, at most 5 MB), replacing the old one: whoever may change the work's details; metadata removed, WebP renditions; audited",
+      })
+      .input(setCoverInput)
+      .handler(({ context, input }) => setBibliographyCover(context.principal, input, context.meta)),
+    removeCover: signedIn
+      .route({ method: 'POST', path: '/bibliography/cover/remove', summary: "Remove a work's cover picture: whoever may change the work, or staff with a verified second factor with a reason sent to the account that entered it; audited" })
+      .input(removeCoverInput)
+      .handler(({ context, input }) => removeBibliographyCover(context.principal, input, context.meta)),
     search: signedIn
       .route({ method: 'GET', path: '/bibliography/search', summary: 'Works of the catalogue whose title, English title, authors or ISBN match the words (at most 10; removed works left out)' })
       .input(searchBibliographyInput)

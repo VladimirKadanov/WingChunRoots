@@ -3,7 +3,8 @@
 // `bibliography_person`: the person wrote it, it is about them, or it mentions them. The archive's
 // staff tie works to the records the archive keeps; a member ties works to their own profile, free.
 // A member's entry is public at once; staff with a verified second factor take a work off the
-// public pages with a reason (kept, never deleted; its creator is told).
+// public pages with a reason (kept, never deleted; its creator is told). ADR 0101: a work may have
+// a cover picture, stored like an organization's logo.
 
 import { sql } from 'drizzle-orm';
 import { check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
@@ -52,6 +53,14 @@ export const bibliographyEntry = pgTable(
     removedAt: timestamp('removed_at', { withTimezone: true }),
     removedByUserId: uuid('removed_by_user_id').references(() => authUser.id, { onDelete: 'restrict' }),
     removedReason: text('removed_reason'),
+    /**
+     * ADR 0101: the cover picture, if any: where its WebP renditions (96 and 512, the whole cover on
+     * a transparent square) are kept in the photo store, the hash of the 512 one (its address), and
+     * the side of that square. Never the original file or its name.
+     */
+    coverStorageKey: text('cover_storage_key'),
+    coverSha256: text('cover_sha256'),
+    coverSide: integer('cover_side'),
     ...timestamps(),
   },
   (t) => [
@@ -67,6 +76,7 @@ export const bibliographyEntry = pgTable(
     check('bibliography_entry_note_length', len(t.note, BIBLIOGRAPHY_NOTE_MAX)),
     check('bibliography_entry_removed', sql`(${t.removedAt} IS NULL) = (${t.removedReason} IS NULL)`),
     check('bibliography_entry_removed_reason_length', len(t.removedReason, 1000)),
+    check('bibliography_entry_cover', sql`(${t.coverStorageKey} IS NULL) = (${t.coverSha256} IS NULL) AND (${t.coverSha256} IS NULL) = (${t.coverSide} IS NULL)`),
     index('bibliography_entry_created_by_user_id_idx').on(t.createdByUserId),
     index('bibliography_entry_removed_by_user_id_idx').on(t.removedByUserId),
   ],

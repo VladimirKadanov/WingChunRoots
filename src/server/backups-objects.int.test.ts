@@ -103,7 +103,7 @@ describe('what the archive lists in the seeded database', () => {
     expect(list.length).toBeGreaterThanOrEqual(OBJECT_FAMILIES.length);
   });
 
-  it('does not list rows whose files were deleted: replaced or removed photos, withdrawn certificates, removed posters, deleted evidence', async () => {
+  it('does not list rows whose files were deleted: replaced or removed photos, withdrawn certificates, removed posters, removed covers, deleted evidence', async () => {
     const before = await listed();
     await withClient(db.url, async (c) => {
       await c.query("UPDATE person_photo SET status = 'removed', removed_at = now() WHERE id = (SELECT id FROM person_photo WHERE status = 'active' ORDER BY id LIMIT 1)");
@@ -112,6 +112,9 @@ describe('what the archive lists in the seeded database', () => {
       await c.query("UPDATE passport_certificate SET status = 'withdrawn', withdrawn_at = now() WHERE id = (SELECT id FROM passport_certificate WHERE status = 'active' ORDER BY id LIMIT 1)");
       await c.query(
         "UPDATE event SET poster_storage_key = NULL, poster_sha256 = NULL, poster_width = NULL, poster_height = NULL, poster_size_bytes = NULL WHERE id = (SELECT id FROM event WHERE poster_storage_key IS NOT NULL ORDER BY id LIMIT 1)",
+      );
+      await c.query(
+        'UPDATE bibliography_entry SET cover_storage_key = NULL, cover_sha256 = NULL, cover_side = NULL WHERE id = (SELECT id FROM bibliography_entry WHERE cover_storage_key IS NOT NULL ORDER BY id LIMIT 1)',
       );
       await c.query('UPDATE evidence_file SET deleted_at = now() WHERE storage_key = $1', [evidenceKey]);
     });

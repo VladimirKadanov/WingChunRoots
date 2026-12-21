@@ -16,7 +16,7 @@ import { redirect, unstable_rethrow } from 'next/navigation';
 
 import { addFormId, editFormId, SEARCH_PARAM, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
 import { atOutcome } from '@/components/relationships/outcome-id';
-import { postedWork, workInput } from '@/lib/bibliography-form';
+import { postedCover, postedWork, workInput } from '@/lib/bibliography-form';
 import { textValue } from '@/lib/form-data';
 import { type FormState, outcomeTarget } from '@/lib/form-state';
 import { getRequestPrincipal } from '@/server/auth/web';
@@ -216,7 +216,18 @@ export async function saveRecordTeacherUnknownAction(_previous: FormState, form:
 export async function addRecordWorkAction(_previous: FormState, form: FormData): Promise<void> {
   const posted = postedWork(form);
   await run(form, addFormId(RECORD_WORKS_PREFIX), posted.values, async (c) => {
-    await c.bibliography.add({ personId: uuid(form, 'personId'), role: posted.role, work: workInput(posted.work), allowDuplicate: posted.allowDuplicate });
+    const added = await c.bibliography.add({ personId: uuid(form, 'personId'), role: posted.role, work: workInput(posted.work), allowDuplicate: posted.allowDuplicate });
+    // ADR 0101: the cover after the work. The work stays when its picture is refused: the page says
+    // so, and "Change" under the work takes another picture.
+    const cover = postedCover(form);
+    if (cover.file) {
+      try {
+        await c.bibliography.setCover({ entryId: added.id, file: cover.file });
+      } catch (error) {
+        unstable_rethrow(error);
+        return 'work-added-no-cover';
+      }
+    }
     return 'work-added';
   });
 }
@@ -227,6 +238,11 @@ export async function saveRecordWorkAction(_previous: FormState, form: FormData)
   const entryId = uuid(form, 'entryId');
   await run(form, editFormId(RECORD_WORKS_PREFIX, entryId), posted.values, async (c) => {
     if (form.get('details') === '1') await c.bibliography.update({ entryId, work: workInput(posted.work) });
+    if (form.get('details') === '1') {
+      const cover = postedCover(form);
+      if (cover.remove) await c.bibliography.removeCover({ entryId });
+      else if (cover.file) await c.bibliography.setCover({ entryId, file: cover.file });
+    }
     await c.bibliography.tie({ personId: uuid(form, 'personId'), entryId, role: posted.role });
     return 'work-saved';
   });

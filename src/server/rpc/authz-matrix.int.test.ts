@@ -850,6 +850,25 @@ const ROWS: Row[] = [
     expect: { ...signedInOnly, owner: 'ok', member: 'FORBIDDEN', moderator: 'FORBIDDEN', archivist: 'ok', admin: 'ok', adminNo2fa: 'FORBIDDEN' },
   },
   {
+    path: 'bibliography.setCover',
+    make: async () => {
+      const owner = await actor('works-cover');
+      const work = await addBibliographyEntry(owner.principal, { personId: owner.personId!, role: 'author', work: { kind: 'book', title: `Demo Matrix Book ${key()}` } }, meta);
+      return { owner, input: { entryId: work.id } };
+    },
+    expect: { ...signedInOnly, owner: 'ok', member: 'FORBIDDEN', moderator: 'FORBIDDEN', archivist: 'ok', admin: 'ok', adminNo2fa: 'FORBIDDEN' },
+  },
+  {
+    path: 'bibliography.removeCover',
+    make: async () => {
+      const owner = await actor('works-uncover');
+      const work = await addBibliographyEntry(owner.principal, { personId: owner.personId!, role: 'author', work: { kind: 'book', title: `Demo Matrix Book ${key()}` } }, meta);
+      return { owner, input: { entryId: work.id } };
+    },
+    // Staff who may not change the work moderate with a reason only (none given here).
+    expect: { ...signedInOnly, owner: 'ok', member: 'FORBIDDEN', moderator: 'BAD_REQUEST', archivist: 'ok', admin: 'ok', adminNo2fa: 'FORBIDDEN' },
+  },
+  {
     path: 'bibliography.tie',
     make: async () => {
       const writer = await actor('works-writer');
@@ -2995,6 +3014,8 @@ describe('the authorization matrix (M13)', () => {
                     ? await viaPhotoUpload(caller?.token ?? null, '/api/v1/organizations/photos/upload', made.input as Record<string, string>)
                     : row.path === 'events.uploadPoster'
                       ? await viaPhotoUpload(caller?.token ?? null, '/api/v1/events/poster/upload', made.input as Record<string, string>)
+                    : row.path === 'bibliography.setCover'
+                      ? await viaPhotoUpload(caller?.token ?? null, '/api/v1/bibliography/cover', made.input as Record<string, string>)
                     : row.path === 'archiveEditor.addPhoto'
                       ? await viaPhotoUpload(caller?.token ?? null, '/api/v1/archive-editor/records/photos/add', made.input as Record<string, string>)
                     : row.path === 'passport.uploadCertificate'

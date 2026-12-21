@@ -2,9 +2,10 @@
 // language (lang attribute), the English title when there is one, then what kind of work it is,
 // the authors, where it appeared, the year and the language, the ISBN, a link and the note. Used by
 // the public profile (English) and by the editors of the archive and of /dashboard/profile, which
-// pass their own translating function. A Server Component: no JavaScript.
+// pass their own translating function. A Server Component: no JavaScript. ADR 0101: with a cover
+// picture, the cover stands beside it.
 
-import type { BibliographyDetails, BibliographyKind } from '@/server/services/bibliography';
+import type { BibliographyCover, BibliographyDetails, BibliographyKind } from '@/server/services/bibliography';
 import { languageName } from '@/lib/bibliography-langs';
 
 export type Translate = (text: string, vars?: Readonly<Record<string, string | number>>) => string;
@@ -36,7 +37,43 @@ function hostOf(url: string): string {
   }
 }
 
-export function Citation({ t, locale, work }: { t: Translate; locale: string; work: BibliographyDetails }) {
+/**
+ * ADR 0101: the cover beside the citation, the whole picture on its transparent square (never
+ * cropped). Decorative: the title next to it names the work, so it has no text of its own.
+ */
+function Cover({ cover }: { cover: BibliographyCover }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- the app's own WebP renditions, already sized; no image optimizer for them
+    <img
+      src={cover.small}
+      srcSet={`${cover.small} 96w, ${cover.large} 512w`}
+      sizes="80px"
+      width={80}
+      height={80}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      className="size-20 shrink-0 object-contain"
+      data-testid="work-cover"
+    />
+  );
+}
+
+export function Citation({ t, locale, work }: { t: Translate; locale: string; work: BibliographyDetails & { cover?: BibliographyCover | null } }) {
+  if (work.cover) {
+    return (
+      <div className="flex items-start gap-3">
+        <Cover cover={work.cover} />
+        <div className="min-w-0 grow">
+          <CitationText t={t} locale={locale} work={work} />
+        </div>
+      </div>
+    );
+  }
+  return <CitationText t={t} locale={locale} work={work} />;
+}
+
+function CitationText({ t, locale, work }: { t: Translate; locale: string; work: BibliographyDetails }) {
   const meta = [kindLabel(t, work.kind), work.authors, work.container, work.year === null ? null : String(work.year), work.lang ? languageName(work.lang, locale) : null].filter(
     (part): part is string => Boolean(part),
   );

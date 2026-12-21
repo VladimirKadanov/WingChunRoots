@@ -75,7 +75,8 @@ export function ProfileBibliography({
   name: string;
   works: readonly Work[];
   staff: boolean;
-  removed: boolean;
+  /** What staff just took down: a whole work, or only a cover picture (ADR 0101). */
+  removed: 'work' | 'cover' | null;
   initial: FormState | null;
 }) {
   if (works.length === 0 && !removed) return null;
@@ -86,7 +87,9 @@ export function ProfileBibliography({
       </h2>
       {removed && staff ? (
         <p role="status" className="text-sm font-semibold" data-testid="profile-work-removed">
-          The work was taken off the public pages. The account that entered it was told why.
+          {removed === 'cover'
+            ? 'The cover picture was removed. The account that entered the work was told why.'
+            : 'The work was taken off the public pages. The account that entered it was told why.'}
         </p>
       ) : null}
       <Group title={`Written by ${name}`} works={works.filter((w) => w.role === 'author')} />
@@ -180,10 +183,15 @@ function RemoveWorkForm({ slug, works, initial }: { slug: string; works: readonl
         />
         <Problem id={`${reasonId}-error`} text={reasonError} />
       </div>
-      <div>
+      <div className="flex flex-wrap gap-3">
         <button type="submit" className={cx(buttonVariants({ variant: 'danger', size: 'lg' }), 'w-full sm:w-auto sm:min-w-48')} data-testid="profile-work-remove-submit">
           Remove the work
         </button>
+        {works.some((w) => w.cover) ? (
+          <button type="submit" name="what" value="cover" className={cx(buttonVariants({ variant: 'secondary', size: 'lg' }), 'w-full sm:w-auto')} data-testid="profile-work-remove-cover">
+            Remove only the cover picture
+          </button>
+        ) : null}
       </div>
     </form>
   );
