@@ -26,9 +26,13 @@ import { readFormResult } from '@/server/forms/flash';
 import { pageRead, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
 import { ARCHIVE_FORM, RESTORE_FORM, TAKEDOWN_FORM } from '../../form-ids';
-import { RECORD_PART_END_FORM, RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_RANKS_FORM, RECORD_TEACHER_UNKNOWN_FORM, RECORD_VIDEOS_FORM } from '../../../archive/form-ids';
+import { RECORD_PART_END_FORM, RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_RANKS_FORM, RECORD_TEACHER_UNKNOWN_FORM, RECORD_VIDEOS_FORM, RECORD_WORKS_PREFIX } from '../../../archive/form-ids';
 import { PhotosSection, PublishSection, RanksSection, TeacherUnknownSection, VideosSection } from './record-extras';
+import { addRecordWorkAction, saveRecordWorkAction, tieRecordWorkAction, untieRecordWorkAction } from '../../../archive/record-actions';
 import { PartsSection } from './record-parts';
+import { BibliographyEditor } from '@/components/bibliography/bibliography-editor';
+import { addFormId, editFormId, SEARCH_PARAM, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
+import type { FormState } from '@/lib/form-state';
 import { ArchiveForm, TakeDownForm } from '../../forms';
 import { translateState } from '../../text';
 import { loadErrorWords } from '@/components/admin/i18n/load-error-words';
@@ -135,7 +139,15 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
                             ? t('Saved: the teacher is not known. The profile and the lineage view say so.')
                             : query.done === 'teacher-unknown-cleared'
                               ? t('The mark is cleared.')
-                              : null;
+                              : query.done === 'work-added'
+                                ? t('The work is added to the catalogue and to this record.')
+                                : query.done === 'work-saved'
+                                  ? t('The work is saved.')
+                                  : query.done === 'work-tied'
+                                    ? t('The work is added to this record.')
+                                    : query.done === 'work-untied'
+                                      ? t('The work is off this record. It stays in the catalogue.')
+                                      : null;
   // Owner feedback 2026-12-11 (ADR 0092): the archive's own parts of the record, for its editors.
   const media = record.editable ? await pageRead(orMissing(serverClient(await headers(), guard.principal).archiveEditor.media({ slug: record.slug }))) : null;
   const archiveMedia = media && media !== 'missing' && media.editable ? media : null;
@@ -170,6 +182,23 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
     const result = translated(await readFormResult(`${RECORD_PART_END_FORM}-${part.id}`, query.outcome));
     if (result) partResults.set(part.id, result);
   }
+  // ADR 0099: the books and articles of the record, and the catalogue search.
+  const worksRead = archiveMedia ? await pageRead(orMissing(serverClient(await headers(), guard.principal).archiveEditor.bibliography({ slug: record.slug }))) : null;
+  const works = worksRead && worksRead !== 'missing' && worksRead.editable ? worksRead : null;
+  const worksQuery = typeof query[SEARCH_PARAM] === 'string' ? query[SEARCH_PARAM].slice(0, 200) : '';
+  const worksHits = works && worksQuery.trim() ? ((await pageRead(serverClient(await headers(), guard.principal).bibliography.search({ q: worksQuery, personId: works.personId })))?.hits ?? []) : null;
+  const worksStates = new Map<string, FormState>();
+  if (works) {
+    const ids = [
+      addFormId(RECORD_WORKS_PREFIX),
+      ...works.works.flatMap((w) => [editFormId(RECORD_WORKS_PREFIX, w.id), untieFormId(RECORD_WORKS_PREFIX, w.id)]),
+      ...(worksHits ?? []).map((h) => tieFormId(RECORD_WORKS_PREFIX, h.id)),
+    ];
+    for (const id of ids) {
+      const result = await readFormResult(id, query.outcome);
+      if (result) worksStates.set(id, result);
+    }
+  }
   const showPublish = archiveMedia !== null && record.visibility !== 'public' && !record.takeDown.held;
 
   return (
@@ -202,6 +231,19 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
         {archiveRanks ? <RanksSection t={t} ranks={archiveRanks} state={ranksResult} /> : null}
         {archiveMedia ? <PhotosSection t={t} media={archiveMedia} results={photoResults} /> : null}
         {archiveMedia ? <VideosSection t={t} media={archiveMedia} state={videosResult} /> : null}
+        {works ? (
+          <BibliographyEditor
+            t={t}
+            locale={t.locale}
+            view={works}
+            forms={{ prefix: RECORD_WORKS_PREFIX, page: `/admin/review/records/${record.slug}`, add: addRecordWorkAction, save: saveRecordWorkAction, tie: tieRecordWorkAction, untie: untieRecordWorkAction }}
+            states={worksStates}
+            query={worksQuery}
+            hits={worksHits}
+            done={null}
+            headingClassName="font-display text-2xl"
+          />
+        ) : null}
         {record.files.length > 0 ? (
           <section aria-labelledby="record-evidence" className="grid gap-2">
             <h2 id="record-evidence" className="font-display text-2xl">

@@ -3,7 +3,8 @@
 // whether the profile is public. Data from profile.get; saved through the profile.update procedure
 // by a thin Server Action (./actions.ts). Records kept by the archive are corrected by archivists
 // (M10a). ADR 0047: the links of a featured profile (profile.links, profile.setLinks) below the
-// editor; ADR 0050: the videos (profile.videos, profile.setVideos); ADR 0049: the Supporter badge choice (profile.supporter, profile.setSupporter) below them. Reads the session: rendered per request.
+// editor; ADR 0050: the videos (profile.videos, profile.setVideos); ADR 0049: the Supporter badge choice (profile.supporter, profile.setSupporter) below them;
+// ADR 0099: the books and articles (profile.bibliography, bibliography.*), free for every account. Reads the session: rendered per request.
 
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
@@ -12,13 +13,18 @@ import Link from 'next/link';
 import { LoadError } from '@/components/account/load-error';
 import { PROFILE_LOAD_ERROR } from '@/components/account/load-errors/profile';
 import { PageRedirect } from '@/components/account/page-redirect';
+import { BibliographyEditor } from '@/components/bibliography/bibliography-editor';
+import { english } from '@/components/bibliography/citation';
+import { addFormId, editFormId, SEARCH_PARAM, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
 import { buttonVariants } from '@/components/ui/button-variants';
+import type { FormState } from '@/lib/form-state';
 import type { ProfileFormValues } from '@/lib/profile-form';
 import { guardRoute } from '@/server/auth/web';
 import { readFormResult } from '@/server/forms/flash';
 import { pageRead } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
-import { PROFILE_LINKS_FORM, PROFILE_SUPPORTER_FORM, PROFILE_VIDEOS_FORM } from './form-ids';
+import { addProfileWorkAction, saveProfileWorkAction, tieProfileWorkAction, untieProfileWorkAction } from './actions';
+import { PROFILE_LINKS_FORM, PROFILE_SUPPORTER_FORM, PROFILE_VIDEOS_FORM, PROFILE_WORKS_PREFIX } from './form-ids';
 import { LinksForm } from './links-form';
 import { ProfileEditor } from './profile-editor';
 import { SupporterForm } from './supporter-form';
@@ -32,6 +38,14 @@ export const metadata: Metadata = {
 };
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
+
+/** What the last books-and-articles change did (the `works-done` of the address, ADR 0099). */
+const WORKS_DONE: Readonly<Record<string, string>> = {
+  added: 'The work is added to the catalogue and to your profile.',
+  saved: 'The work is saved.',
+  tied: 'The work is added to your profile.',
+  untied: 'The work is off your profile. It stays in the catalogue.',
+};
 
 export default async function ProfilePage({ searchParams }: { searchParams: Search }) {
   const guard = await guardRoute('/dashboard/profile');
@@ -60,14 +74,27 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
   }
 
   const { profile, options } = view;
-  const [links, linksResult, supporter, supporterResult, videos, videosResult] = await Promise.all([
+  const worksQuery = typeof query[SEARCH_PARAM] === 'string' ? query[SEARCH_PARAM].slice(0, 200) : '';
+  const [links, linksResult, supporter, supporterResult, videos, videosResult, works] = await Promise.all([
     pageRead(client.profile.links()),
     readFormResult(PROFILE_LINKS_FORM, query.outcome),
     pageRead(client.profile.supporter()),
     readFormResult(PROFILE_SUPPORTER_FORM, query.outcome),
     pageRead(client.profile.videos()),
     readFormResult(PROFILE_VIDEOS_FORM, query.outcome),
+    pageRead(client.profile.bibliography()),
   ]);
+  const worksHits = works && worksQuery.trim() ? ((await pageRead(client.bibliography.search({ q: worksQuery, personId: works.personId })))?.hits ?? []) : null;
+  const worksStates = new Map<string, FormState>();
+  for (const id of [
+    addFormId(PROFILE_WORKS_PREFIX),
+    ...(works?.works ?? []).flatMap((w) => [editFormId(PROFILE_WORKS_PREFIX, w.id), untieFormId(PROFILE_WORKS_PREFIX, w.id)]),
+    ...(worksHits ?? []).map((h) => tieFormId(PROFILE_WORKS_PREFIX, h.id)),
+  ]) {
+    const result = await readFormResult(id, query.outcome);
+    if (result) worksStates.set(id, result);
+  }
+  const worksDone = WORKS_DONE[String(query['works-done'])] ?? null;
   const initialValues: ProfileFormValues = {
     names: profile.names.map((n) => ({
       value: n.value,
@@ -116,6 +143,21 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
         {videos && (videos.limit > 0 || videos.videos.length > 0) ? (
           <div className="mt-10 border-t border-border-subtle pt-8">
             <VideosForm videos={videos.videos} limit={videos.limit} initial={videosResult} />
+          </div>
+        ) : null}
+        {works ? (
+          <div className="mt-10 border-t border-border-subtle pt-8">
+            <BibliographyEditor
+              t={english}
+              locale="en"
+              view={works}
+              forms={{ prefix: PROFILE_WORKS_PREFIX, page: '/dashboard/profile', add: addProfileWorkAction, save: saveProfileWorkAction, tie: tieProfileWorkAction, untie: untieProfileWorkAction }}
+              states={worksStates}
+              query={worksQuery}
+              hits={worksHits}
+              done={worksDone}
+              headingClassName="font-display text-section"
+            />
           </div>
         ) : null}
         {supporter && (supporter.allowed || supporter.show) ? (

@@ -87,6 +87,8 @@ import {
   personPhoto,
   personRedirect,
   personVideo,
+  bibliographyEntry,
+  bibliographyPerson,
   partTeaching,
   pilotAccessRequest,
   livingRecordConsent,
@@ -187,6 +189,9 @@ export const RESETTABLE_TABLES: readonly PgTable[] = [
   personPhoto,
   // ADR 0050: the videos of a profile (no demo rows).
   personVideo,
+  // ADR 0099: the books and articles catalogue (no demo rows).
+  bibliographyPerson,
+  bibliographyEntry,
   // ADR 0095: the parts of the system the archive recorded (no demo rows).
   partTeaching,
   // ADR 0098: the consent behind a living archive record, and "teacher not known" (no demo rows).

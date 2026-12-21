@@ -318,6 +318,34 @@ export function toPublicProfileParts(value: ProfilePartsDto): ProfilePartsDto {
   return profilePartsSchema.parse(value);
 }
 
+/**
+ * ADR 0099: the books and articles tied to a public person, as cited, with the other public people
+ * each work is tied to (address and Latin name only). Never who entered a work, a removed work or
+ * the moderators' reason.
+ */
+const bibliographyRole = z.enum(['author', 'about', 'mentioned']);
+const bibliographyRowSchema = z.object({
+  id: z.uuid(),
+  role: bibliographyRole,
+  kind: z.enum(['book', 'article', 'chapter', 'thesis', 'other']),
+  title: z.string(),
+  lang: z.string().nullable(),
+  titleEn: z.string().nullable(),
+  authors: z.string().nullable(),
+  year: z.number().int().nullable(),
+  container: z.string().nullable(),
+  isbn: z.string().nullable(),
+  url: z.string().nullable(),
+  note: z.string().nullable(),
+  people: z.array(z.object({ slug: z.string(), displayName: z.string(), role: bibliographyRole })),
+});
+export const profileBibliographySchema = z.object({ works: z.array(bibliographyRowSchema) });
+export type ProfileBibliographyDto = z.infer<typeof profileBibliographySchema>;
+
+export function toPublicProfileBibliography(value: ProfileBibliographyDto): ProfileBibliographyDto {
+  return profileBibliographySchema.parse(value);
+}
+
 /** ADR 0049: whether a public person shows the Supporter badge. */
 export const supporterSchema = z.object({ supporter: z.boolean() });
 export type SupporterDto = z.infer<typeof supporterSchema>;

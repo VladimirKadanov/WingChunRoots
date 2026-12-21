@@ -185,3 +185,62 @@ test('@M26 an archivist records the ranks of a historical record with their desc
 
   await Promise.all([context.close(), visitor.close()]);
 });
+
+test('@M26 an archivist adds a book about a historical record from the catalogue form; the public profile lists it; staff take it down with a reason', async ({ browser }) => {
+  // Owner decision 2026-12-21 (docs/adr/0099-bibliography.md).
+  const tag = capital(letters(8));
+  const { context, page } = await signedIn(browser, 'archivist');
+  const name = `Demo Written About ${tag}`;
+  const slug = await createRecord(page, name);
+  const title = `Demo Notes on the Forms ${tag}`;
+
+  await page.goto(`/admin/review/records/${slug}`);
+  const editor = visible(page.getByTestId('works-editor'));
+  await expect(editor.getByTestId('works-empty')).toBeVisible();
+  const add = editor.getByTestId('works-add-form');
+  await add.getByLabel('How the work concerns this person').selectOption({ label: 'About this person' });
+  await add.getByLabel(/^Title/).first().fill(title);
+  await add.getByLabel(/^Authors/).fill('Demo Author');
+  await add.getByLabel(/^Year/).fill('1999');
+  await add.getByLabel(/^ISBN/).fill('12345');
+  await add.getByTestId('works-add').click();
+  // A wrong ISBN is refused at its own field; the form keeps what was typed.
+  const refused = visible(page.getByTestId('works-add-form'));
+  await expect(refused.getByText('Enter an ISBN of 10 or 13 digits')).toBeVisible();
+  await expect(refused.getByLabel(/^Title/).first()).toHaveValue(title);
+  await refused.getByLabel(/^ISBN/).fill('978-0-306-40615-7');
+  await refused.getByTestId('works-add').click();
+  await page.waitForURL(/[?&]done=work-added/);
+  await expect(visible(page.getByTestId('record-outcome'))).toContainText('The work is added');
+  const entry = visible(page.getByTestId('works-list')).getByTestId('works-entry');
+  await expect(entry).toHaveCount(1);
+  await expect(entry).toContainText(title);
+  await expect(entry).toContainText('ISBN 9780306406157');
+  // The catalogue search finds it and says it is already here.
+  const search = visible(page.getByTestId('works-search-form'));
+  await search.getByLabel('Title, author or ISBN').fill(`Notes ${tag}`);
+  await search.getByRole('button', { name: 'Search' }).click();
+  await expect(visible(page.getByTestId('works-hits')).getByTestId('works-hit')).toContainText('Already on this profile.');
+  await expectNoAxeViolations(page, 'the record page with a book');
+
+  // The public profile: "About …", and no moderation for a visitor.
+  const visitor = await browser.newContext({ baseURL: BASE_URL });
+  const anonymous = await visitor.newPage();
+  expect((await anonymous.goto(`/people/${slug}`))?.status()).toBe(200);
+  const works = anonymous.getByTestId('profile-works');
+  await expect(works.getByRole('heading', { name: `About ${name}` })).toBeVisible();
+  await expect(works.getByTestId('profile-work')).toContainText(title);
+  await expect(anonymous.getByTestId('profile-works-moderation')).toHaveCount(0);
+
+  // Staff with a verified second factor take it down with a reason; it leaves the profile.
+  const moderator = await signedIn(browser, 'admin');
+  await moderator.page.goto(`/people/${slug}`);
+  const moderation = moderator.page.getByTestId('profile-work-remove-form');
+  await moderation.getByLabel('Reason').fill('A fictional duplicate of another entry.');
+  await moderation.getByTestId('profile-work-remove-submit').click();
+  await moderator.page.waitForURL(/[?&]work-removed=1/);
+  await expect(moderator.page.getByTestId('profile-work-removed')).toBeVisible();
+  await expect(moderator.page.getByTestId('profile-work')).toHaveCount(0);
+
+  await Promise.all([context.close(), visitor.close(), moderator.context.close()]);
+});

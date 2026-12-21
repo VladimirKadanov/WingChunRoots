@@ -238,6 +238,10 @@ export const USER_REFERENCES: readonly UserReference[] = [
   // ADR 0098.
   { table: 'unknown_teacher', column: 'created_by_user_id', action: 'clear', why: 'a "teacher not known" mark the account set in the archive' },
   { table: 'living_record_consent', column: 'recorded_by_user_id', action: 'clear', why: 'a living record\'s consent the account recorded' },
+  // ADR 0099: a work the account entered, tied or removed stays in the catalogue and on the other profiles.
+  { table: 'bibliography_entry', column: 'created_by_user_id', action: 'clear', why: 'a book or article the account entered in the catalogue' },
+  { table: 'bibliography_entry', column: 'removed_by_user_id', action: 'clear', why: 'a work the account took off the public pages' },
+  { table: 'bibliography_person', column: 'added_by_user_id', action: 'clear', why: 'a work the account tied to a profile' },
   { table: 'passport_certificate', column: 'created_by_user_id', action: 'clear', why: 'passport entries the account wrote' },
   { table: 'passport_certificate', column: 'withdrawn_by_user_id', action: 'clear', why: 'as above' },
   { table: 'passport_certificate', column: 'removed_by_user_id', action: 'clear', why: 'as above' },
