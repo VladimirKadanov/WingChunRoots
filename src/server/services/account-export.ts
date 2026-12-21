@@ -124,7 +124,7 @@ export async function exportAccountData(principal: Principal | null, meta: Reque
             biographies: await q(sql`SELECT b.lang, b.body, b.updated_at FROM person_bio b WHERE b.person_id = ${personId}::uuid`),
             links: await q(sql`SELECT l.label, l.url, l.position FROM person_link l WHERE l.person_id = ${personId}::uuid ORDER BY l.position`),
             videos: await q(sql`SELECT v.provider, v.video_id, v.title, v.position FROM person_video v WHERE v.person_id = ${personId}::uuid ORDER BY v.position`),
-            // ADR 0099: the books and articles on the profile, and how each concerns the person.
+            // ADR 0100: the books and articles on the profile, and how each concerns the person.
             publications: await q(sql`
               SELECT t.role, w.kind, w.title, w.lang, w.title_en, w.authors, w.year, w.container, w.isbn, w.url, w.note,
                      (w.created_by_user_id = ${uid}::uuid) AS entered_by_you, w.removed_at, w.removed_reason, t.created_at

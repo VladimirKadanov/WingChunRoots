@@ -1,4 +1,4 @@
-// Books and articles (owner decision 2026-12-21, docs/adr/0099-bibliography.md), against a migrated
+// Books and articles (owner decision 2026-12-21, docs/adr/0100-bibliography.md), against a migrated
 // throwaway database: one work tied to several profiles, who may add, change, tie and untie (an
 // account on its own profile, the archive's staff on a record no account owns), the field checks,
 // the duplicate check, the public list (public people only, the other people of each work), the
@@ -65,7 +65,7 @@ async function publicRecord(name: string) {
   return r;
 }
 
-describe('books and articles (ADR 0099)', () => {
+describe('books and articles (ADR 0100)', () => {
   it('ties one work to several profiles and shows it on each public profile, with the others', async () => {
     const writer = await member('works-writer');
     const master = await publicRecord('Demo Works Master');

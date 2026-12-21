@@ -189,7 +189,7 @@ export const RESETTABLE_TABLES: readonly PgTable[] = [
   personPhoto,
   // ADR 0050: the videos of a profile (no demo rows).
   personVideo,
-  // ADR 0099: the books and articles catalogue (no demo rows).
+  // ADR 0100: the books and articles catalogue (no demo rows).
   bibliographyPerson,
   bibliographyEntry,
   // ADR 0095: the parts of the system the archive recorded (no demo rows).

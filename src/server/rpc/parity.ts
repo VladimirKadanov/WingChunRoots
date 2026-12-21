@@ -190,7 +190,7 @@ export const SERVER_ACTION_TARGETS: Readonly<Record<string, ActionTarget>> = {
   'src/app/dashboard/profile/actions.ts#saveProfileVideosAction': { rpc: ['profile.setVideos'] },
   'src/app/people/[slug]/video-actions.ts#removeProfileVideoAction': { rpc: ['profile.removeVideo'] },
   'src/app/people/[slug]/link-actions.ts#removeProfileLinkAction': { rpc: ['profile.removeLink'] },
-  // ADR 0099: books and articles, on a member's own profile, on an archive record and (staff) off the public pages.
+  // ADR 0100: books and articles, on a member's own profile, on an archive record and (staff) off the public pages.
   'src/app/dashboard/profile/actions.ts#addProfileWorkAction': { rpc: ['bibliography.add'] },
   'src/app/dashboard/profile/actions.ts#saveProfileWorkAction': { rpc: ['bibliography.update', 'bibliography.tie'] },
   'src/app/dashboard/profile/actions.ts#tieProfileWorkAction': { rpc: ['bibliography.tie'] },

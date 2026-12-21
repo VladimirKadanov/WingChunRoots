@@ -405,7 +405,7 @@ async function readParts(profile: PersonProfileDto): Promise<ProfilePartsDto | n
 }
 
 /**
- * ADR 0099: the books and articles tied to a public person (people.bibliography). Any failure only
+ * ADR 0100: the books and articles tied to a public person (people.bibliography). Any failure only
  * leaves them out.
  */
 async function readWorks(profile: PersonProfileDto): Promise<ProfileBibliographyDto['works']> {

@@ -1,4 +1,4 @@
-// "Books and articles" of a public profile (owner decision 2026-12-21, docs/adr/0099-bibliography.md):
+// "Books and articles" of a public profile (owner decision 2026-12-21, docs/adr/0100-bibliography.md):
 // the works of the shared catalogue tied to this person, grouped by how they concern the person
 // (written by them, about them, mentioning them), the newest first, each with the other public
 // people it is tied to. Links open in the same tab and are marked as entered by members (rel

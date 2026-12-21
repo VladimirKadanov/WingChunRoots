@@ -1,4 +1,4 @@
-// Books and articles (owner decision 2026-12-21, docs/adr/0099-bibliography.md): one catalogue of
+// Books and articles (owner decision 2026-12-21, docs/adr/0100-bibliography.md): one catalogue of
 // works (a book, an article, a chapter, a thesis), each entered once and tied to every person it
 // concerns: the person wrote it (`author`), it is about them (`about`), or it mentions them
 // (`mentioned`). The same work then shows on each of those profiles.

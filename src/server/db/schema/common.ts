@@ -164,7 +164,7 @@ export const VIDEO_PROVIDERS = ['youtube', 'vimeo'] as const;
 export const PROFILE_VIDEOS_MAX = 20;
 export const PROFILE_VIDEO_TITLE_MAX = 100;
 /**
- * ADR 0099: the books and articles catalogue. What a work is, how it is tied to a person (the person
+ * ADR 0100: the books and articles catalogue. What a work is, how it is tied to a person (the person
  * wrote it, it is about them, it mentions them), and the longest of each field. One work is entered
  * once and tied to every person it concerns.
  */

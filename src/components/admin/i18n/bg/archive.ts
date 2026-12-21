@@ -537,7 +537,7 @@ export const BG_ARCHIVE: AdminDict = {
   "Add at most 10 ranks.": "Добавете най-много 10 ранга.",
   "That rank is no longer on this record. Reload the page.": "Този ранг вече не е на записа. Презаредете страницата.",
   "This is a member’s own record. Its ranks are recorded by its teachers and organizations.": "Това е собствен запис на член. Ранговете му се записват от неговите учители и организации.",
-  // ADR 0099: books and articles of a record (src/components/bibliography).
+  // ADR 0100: books and articles of a record (src/components/bibliography).
   "The work is added to the catalogue and to this record.": "Трудът е добавен в каталога и към този запис.",
   "The work is saved.": "Трудът е запазен.",
   "The work is added to this record.": "Трудът е добавен към този запис.",

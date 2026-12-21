@@ -17,7 +17,7 @@
 //     the result (plan §6.3) and the global verify lock is held, as for any verified link;
 //   - its parts of the system (ADR 0095) move too; a part the kept record already has, or one between
 //     the two records, is ended (reason 'merge');
-//   - its books and articles (ADR 0099) move too; a work both records have stays once;
+//   - its books and articles (ADR 0100) move too; a work both records have stays once;
 //   - its names become other spellings of the kept record (the primary one an alias), except the ones
 //     it already has; the search keys of both are written again (M07);
 //   - a biography moves in a language the kept record has none in; the kept record's own stays;
@@ -69,7 +69,7 @@ const HANDLED = new Set([
   'person_redirect',
   // ADR 0095: parts of the system (the long pole) move like links.
   'part_teaching',
-  // ADR 0099: the record's ties to books and articles move to the kept record.
+  // ADR 0100: the record's ties to books and articles move to the kept record.
   'bibliography_person',
   // ADR 0098: the "teacher not known" mark and a living record's consent move to the kept record.
   'unknown_teacher',
@@ -236,7 +236,7 @@ export async function mergeArchiveRecord(principal: Principal | null, raw: Merge
       movedParts += 1;
       tags.add(personTag(teacherId === into.id ? studentId : teacherId));
     }
-    // ADR 0099: the books and articles move; a work both records have stays once.
+    // ADR 0100: the books and articles move; a work both records have stays once.
     const movedWorks = await moveBibliographyTies(tx, from.id, into.id);
 
     // Names: other spellings of the kept record, unless it has them already.

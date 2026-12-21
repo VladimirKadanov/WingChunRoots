@@ -818,7 +818,7 @@ const ROWS: Row[] = [
   { path: 'people.videos', make: async () => ({ input: { slug: (await verifiedLink()).teacher.slug! } }), expect: everyone },
   // ADR 0095: the parts of the system of a public person (the same answer for everyone).
   { path: 'people.parts', make: async () => ({ input: { slug: (await verifiedLink()).teacher.slug! } }), expect: everyone },
-  // ADR 0099: books and articles. The public list is the same for everyone; an account adds works to
+  // ADR 0100: books and articles. The public list is the same for everyone; an account adds works to
   // its own profile (free), the archive's staff to a record no account owns; moderators remove a work.
   { path: 'people.bibliography', make: async () => ({ input: { slug: (await verifiedLink()).teacher.slug! } }), expect: everyone },
   { path: 'profile.bibliography', make: async () => ({ owner: await actor('works-own'), input: undefined }), expect: { ...signedInOnly, owner: 'ok', member: 'ok' } },
@@ -891,7 +891,7 @@ const ROWS: Row[] = [
     make: async () => {
       const owner = await actor('works-removed');
       const work = await addBibliographyEntry(owner.principal, { personId: owner.personId!, role: 'author', work: { kind: 'book', title: `Demo Matrix Book ${key()}` } }, meta);
-      return { input: { entryId: work.id, reason: 'ADR 0099 authorization matrix (fictional)' } };
+      return { input: { entryId: work.id, reason: 'ADR 0100 authorization matrix (fictional)' } };
     },
     expect: staffOnly({ moderator: 'ok', archivist: 'ok', admin: 'ok' }),
   },
@@ -1687,7 +1687,7 @@ const ROWS: Row[] = [
     },
     expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
   },
-  // ADR 0099: the books and articles of a record, for the staff who keep the archive.
+  // ADR 0100: the books and articles of a record, for the staff who keep the archive.
   {
     path: 'archiveEditor.bibliography',
     make: async () => {
@@ -3416,7 +3416,7 @@ const ACTIONS: { action: string; row: string; form: FormFrom; roles: Who[]; call
     form: (i) => ({ id: String(i.id), reason: String(i.reason), slug: 'demo-matrix' }),
     roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'admin'],
   },
-  // ADR 0099: books and articles (the change form without details posts only the role: bibliography.tie).
+  // ADR 0100: books and articles (the change form without details posts only the role: bibliography.tie).
   { action: 'src/app/dashboard/profile/actions.ts#addProfileWorkAction', row: 'bibliography.add', form: (i) => ({ personId: String(i.personId), role: String(i.role), 'work.kind': String((i.work as { kind: string }).kind), 'work.title': String((i.work as { title: string }).title) }), roles: ['anonymous', 'member', 'owner'] },
   { action: 'src/app/dashboard/profile/actions.ts#saveProfileWorkAction', row: 'bibliography.tie', form: same, roles: ['anonymous', 'member', 'owner'] },
   { action: 'src/app/dashboard/profile/actions.ts#tieProfileWorkAction', row: 'bibliography.tie', form: same, roles: ['anonymous', 'member', 'owner'] },

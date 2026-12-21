@@ -187,7 +187,7 @@ test('@M26 an archivist records the ranks of a historical record with their desc
 });
 
 test('@M26 an archivist adds a book about a historical record from the catalogue form; the public profile lists it; staff take it down with a reason', async ({ browser }) => {
-  // Owner decision 2026-12-21 (docs/adr/0099-bibliography.md).
+  // Owner decision 2026-12-21 (docs/adr/0100-bibliography.md).
   const tag = capital(letters(8));
   const { context, page } = await signedIn(browser, 'archivist');
   const name = `Demo Written About ${tag}`;

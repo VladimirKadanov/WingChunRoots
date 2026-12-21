@@ -1,7 +1,7 @@
 'use server';
 
 // Staff's "Remove a book or article" on a person's profile (owner decision 2026-12-21,
-// docs/adr/0099-bibliography.md): one work of the catalogue, off every public page, with a reason
+// docs/adr/0100-bibliography.md): one work of the catalogue, off every public page, with a reason
 // kept in the audit log and sent to the account that entered it. A thin Server Action over
 // bibliography.remove; the service checks the role and the second factor again.
 

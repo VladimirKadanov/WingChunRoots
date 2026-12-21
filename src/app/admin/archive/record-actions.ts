@@ -4,7 +4,7 @@
 // 2026-12-11, docs/adr/0092-archive-records-public.md): thin wrappers over archiveEditor.publishRecord,
 // archiveEditor.addPhoto, archiveEditor.setProfilePhoto, gallery.remove, archiveEditor.setVideos,
 // archiveEditor.setRanks (ADR 0094), archiveEditor.endPart (ADR 0095), archiveEditor.setTeacherUnknown (ADR 0098)
-// and bibliography.add, .update, .tie and .untie (ADR 0099)
+// and bibliography.add, .update, .tie and .untie (ADR 0100)
 // (src/server/rpc/parity.ts), called in-process with this request's session, so the forms and
 // /api/v1 run the same checks. The forms are Server Components: every answer goes back through the
 // page (keepFormResult), opened at the form's message or, on success, at the outcome note.
@@ -210,7 +210,7 @@ export async function saveRecordTeacherUnknownAction(_previous: FormState, form:
   });
 }
 
-// --- Books and articles (ADR 0099) ----------------------------------------------------------------
+// --- Books and articles (ADR 0100) ----------------------------------------------------------------
 
 /** "Add the work" (bibliography.add): a new work of the catalogue, tied to this record. */
 export async function addRecordWorkAction(_previous: FormState, form: FormData): Promise<void> {

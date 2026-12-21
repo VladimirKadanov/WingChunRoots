@@ -1,4 +1,4 @@
-// One work of the books and articles catalogue as it is cited (ADR 0099): the title in its own
+// One work of the books and articles catalogue as it is cited (ADR 0100): the title in its own
 // language (lang attribute), the English title when there is one, then what kind of work it is,
 // the authors, where it appeared, the year and the language, the ISBN, a link and the note. Used by
 // the public profile (English) and by the editors of the archive and of /dashboard/profile, which

@@ -1,4 +1,4 @@
-// ADR 0099 (owner decision 2026-12-21): the books and articles catalogue. A work (a book, an article,
+// ADR 0100 (owner decision 2026-12-21): the books and articles catalogue. A work (a book, an article,
 // a chapter, a thesis) is entered once, in `bibliography_entry`, and tied to every person it concerns in
 // `bibliography_person`: the person wrote it, it is about them, or it mentions them. The archive's
 // staff tie works to the records the archive keeps; a member ties works to their own profile, free.

@@ -319,7 +319,7 @@ export function toPublicProfileParts(value: ProfilePartsDto): ProfilePartsDto {
 }
 
 /**
- * ADR 0099: the books and articles tied to a public person, as cited, with the other public people
+ * ADR 0100: the books and articles tied to a public person, as cited, with the other public people
  * each work is tied to (address and Latin name only). Never who entered a work, a removed work or
  * the moderators' reason.
  */

@@ -4,7 +4,7 @@
 // by a thin Server Action (./actions.ts). Records kept by the archive are corrected by archivists
 // (M10a). ADR 0047: the links of a featured profile (profile.links, profile.setLinks) below the
 // editor; ADR 0050: the videos (profile.videos, profile.setVideos); ADR 0049: the Supporter badge choice (profile.supporter, profile.setSupporter) below them;
-// ADR 0099: the books and articles (profile.bibliography, bibliography.*), free for every account. Reads the session: rendered per request.
+// ADR 0100: the books and articles (profile.bibliography, bibliography.*), free for every account. Reads the session: rendered per request.
 
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
-/** What the last books-and-articles change did (the `works-done` of the address, ADR 0099). */
+/** What the last books-and-articles change did (the `works-done` of the address, ADR 0100). */
 const WORKS_DONE: Readonly<Record<string, string>> = {
   added: 'The work is added to the catalogue and to your profile.',
   saved: 'The work is saved.',

@@ -1,4 +1,4 @@
-// The fields of a books-and-articles form (ADR 0099), read from a post the same way on the archive's
+// The fields of a books-and-articles form (ADR 0100), read from a post the same way on the archive's
 // record page and on /dashboard/profile: the details of a work (`work.<field>`), how it concerns the
 // person (`role`) and "It is a different work" (`allowDuplicate`). Pure TypeScript.
 

@@ -10,5 +10,5 @@ export const PROFILE_SUPPORTER_FORM = 'profile-supporter';
 /** "Save videos" of a profile (docs/adr/0050-video-embeds.md). */
 export const PROFILE_VIDEOS_FORM = 'profile-videos';
 
-/** The id stem of the books-and-articles forms (docs/adr/0099-bibliography.md, src/components/bibliography). */
+/** The id stem of the books-and-articles forms (docs/adr/0100-bibliography.md, src/components/bibliography). */
 export const PROFILE_WORKS_PREFIX = 'profile-works';

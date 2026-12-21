@@ -1,4 +1,4 @@
-// The ids of the books-and-articles forms (ADR 0099), from the page's id stem: one add form, and one
+// The ids of the books-and-articles forms (ADR 0100), from the page's id stem: one add form, and one
 // change, tie and untie form per work. Fixed ids, so a post without JavaScript comes back to its
 // form (src/server/forms/flash.ts). Pure TypeScript, for the pages and their Server Actions.
 

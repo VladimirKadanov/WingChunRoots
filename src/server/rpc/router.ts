@@ -576,7 +576,7 @@ export const router = {
       .route({ method: 'POST', path: '/profile/links/remove', summary: 'Remove one profile link with a reason its owner is sent (staff with a verified second factor); audited' })
       .input(removeProfileLinkInput)
       .handler(({ context, input }) => removeProfileLink(context.principal, input, context.meta)),
-    // ADR 0099: the books and articles on the account's own profile (free for every account).
+    // ADR 0100: the books and articles on the account's own profile (free for every account).
     bibliography: signedIn
       .route({ method: 'GET', path: '/profile/bibliography', summary: "The books and articles on the account's own profile, and which of them it may edit" })
       .handler(({ context }) => myBibliography(context.principal)),
@@ -733,7 +733,7 @@ export const router = {
       .input(profilePartsInput)
       .output(profilePartsSchema)
       .handler(({ context, input }) => profileParts(context.principal, input)),
-    // ADR 0099: the books and articles of a public person, from the shared catalogue.
+    // ADR 0100: the books and articles of a public person, from the shared catalogue.
     bibliography: base
       .route({ method: 'GET', path: '/people/{slug}/bibliography', summary: 'The books and articles a public person wrote, that are about them or that mention them, with the other public people of each work (404 unless public)' })
       .input(profileBibliographyInput)
@@ -1273,7 +1273,7 @@ export const router = {
       .handler(({ context, input }) => proposeRecordChange(context.principal, input, context.meta)),
   },
   // M10a: the archival edit (plan §6.6): only an archivist edits a record kept by the platform or unclaimed.
-  // ADR 0099: the books and articles catalogue. A work is entered once and tied to every profile it
+  // ADR 0100: the books and articles catalogue. A work is entered once and tied to every profile it
   // concerns; an account ties works to its own profile, the archive's staff to records no account owns.
   bibliography: {
     search: signedIn
@@ -1403,7 +1403,7 @@ export const router = {
       .route({ method: 'POST', path: '/archive-editor/parts/end', summary: 'End a part of the system entered in the archive by mistake, with a reason (kept, never deleted); audited' })
       .input(endPartInput)
       .handler(({ context, input }) => endArchivePart(context.principal, input, context.meta)),
-    // ADR 0099: the books and articles of a record, for the staff who keep the archive.
+    // ADR 0100: the books and articles of a record, for the staff who keep the archive.
     bibliography: staffWithSecondFactor
       .route({ method: 'GET', path: '/archive-editor/records/{slug}/bibliography', summary: 'The books and articles tied to a record, and whether this staff member may change them (an archivist or an administrator; a record no account owns)' })
       .input(archiveBibliographyInput)

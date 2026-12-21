@@ -27,5 +27,5 @@ export const RECORD_RANKS_FORM = 'archive-record-ranks';
 export const RECORD_RANK_ROWS = 10;
 /** Tester feedback 2026-12-16 (ADR 0098): "Teacher not known" on a record's page. */
 export const RECORD_TEACHER_UNKNOWN_FORM = 'archive-record-teacher-unknown';
-/** ADR 0099: the id stem of the record page's books-and-articles forms (src/components/bibliography). */
+/** ADR 0100: the id stem of the record page's books-and-articles forms (src/components/bibliography). */
 export const RECORD_WORKS_PREFIX = 'archive-record-works';

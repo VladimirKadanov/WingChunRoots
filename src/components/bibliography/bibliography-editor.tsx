@@ -1,5 +1,5 @@
 // "Books and articles" for the people who keep a profile (owner decision 2026-12-21,
-// docs/adr/0099-bibliography.md): the archive's staff on a record's page, and a member on
+// docs/adr/0100-bibliography.md): the archive's staff on a record's page, and a member on
 // /dashboard/profile. The works on the profile, each with "Change" (how it concerns the person and,
 // for the account that entered it or the archive, its details) and "Remove from this profile"; a
 // search of the catalogue, so a work already entered is tied instead of entered twice; and a form

@@ -182,7 +182,7 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
     const result = translated(await readFormResult(`${RECORD_PART_END_FORM}-${part.id}`, query.outcome));
     if (result) partResults.set(part.id, result);
   }
-  // ADR 0099: the books and articles of the record, and the catalogue search.
+  // ADR 0100: the books and articles of the record, and the catalogue search.
   const worksRead = archiveMedia ? await pageRead(orMissing(serverClient(await headers(), guard.principal).archiveEditor.bibliography({ slug: record.slug }))) : null;
   const works = worksRead && worksRead !== 'missing' && worksRead.editable ? worksRead : null;
   const worksQuery = typeof query[SEARCH_PARAM] === 'string' ? query[SEARCH_PARAM].slice(0, 200) : '';

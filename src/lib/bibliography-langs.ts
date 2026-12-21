@@ -1,4 +1,4 @@
-// The languages a work of the books and articles catalogue can be in (ADR 0099): language tags, the
+// The languages a work of the books and articles catalogue can be in (ADR 0100): language tags, the
 // title is rendered with the tag as its lang attribute. Their names come from Intl.DisplayNames in
 // the reader's language, so no list of names is kept here. Pure TypeScript, for the service and
 // the forms.
