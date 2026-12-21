@@ -5,7 +5,7 @@
 
 import { randomBytes } from 'node:crypto';
 
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import * as z from 'zod';
 
 import { writeAudit } from '../audit';
@@ -93,6 +93,11 @@ export const onboardInput = z
     showPublicly: z.boolean().default(false),
     /** Journey review 2026-11-26 (P2-1, ADR 0079): "I'm new to Wing Chun"; private. */
     newToWingChun: z.boolean().default(false),
+    /**
+     * Owner decision 2026-12-21 (ADR 0099): a public record nobody has claimed carries this name,
+     * and the person says it is someone else. Without it onboarding stops once and offers the claim.
+     */
+    notThem: z.boolean().default(false),
   })
   .superRefine((input, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
@@ -123,6 +128,10 @@ export const onboardInput = z
   });
 
 export type OnboardInput = z.input<typeof onboardInput>;
+
+/** ADR 0099: the words of the "Is this you?" stop (the onboarding form shows the claim link beside it). */
+export const notThemMessage = (name: string, slug: string) =>
+  `The record already has a profile named “${name}” that nobody has claimed (/people/${slug}). If it is you, claim it instead of setting up a new one. If it is someone else, tick “This is someone else” and continue.`;
 
 export interface OwnPerson {
   id: string;
@@ -313,6 +322,20 @@ export async function onboard(principal: Principal | null, raw: unknown, meta: R
       'Confirm that you are 18 or older and accept the terms and the authenticity declaration.',
       Object.fromEntries(missing.map((kind) => [kind, 'This confirmation is required.'])),
     );
+  }
+
+  // ADR 0099: "Is this you?" A public record of a living person that nobody has claimed and that
+  // carries one of these names is offered for a claim before a second profile is set up.
+  if (!input.notThem) {
+    const names = [input.primaryName, input.originalName].filter((n): n is string => typeof n === 'string' && n.length > 0).map((n) => n.toLowerCase());
+    const [match] = await db.execute<{ slug: string; name: string }>(sql`
+      SELECT p.slug, n.value AS name
+        FROM person p JOIN person_name n ON n.person_id = p.id
+       WHERE lower(n.value) IN (${sql.join(names.map((n) => sql`${n}`), sql`, `)})
+         AND p.kind = 'living' AND p.life_status = 'living' AND p.stewardship = 'unclaimed' AND p.claimed_by_user_id IS NULL
+         AND p.deleted_at IS NULL AND EXISTS (SELECT 1 FROM v_public_person vp WHERE vp.id = p.id)
+       ORDER BY p.created_at LIMIT 1`).then((r) => r.rows);
+    if (match) throw new ServiceError('BAD_REQUEST', 'Check the highlighted fields.', { notThem: notThemMessage(match.name, match.slug) });
   }
 
   let countryCode = input.countryCode ?? null;

@@ -33,6 +33,8 @@ export async function requestClaimAction(_previous: FormState, form: FormData): 
     const result = await serverClient(await headers(), await getRequestPrincipal()).claims.request({
       personId: UUID.test(personId) ? personId : '',
       note,
+      // ADR 0099: an account with a profile of its own asks for the record to be joined to it.
+      joinOwnProfile: textValue(form, 'join', 4) === '1',
       idempotencyKey: KEY.test(key) ? key : '',
     });
     caseId = result.caseId;

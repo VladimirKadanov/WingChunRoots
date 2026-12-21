@@ -133,6 +133,22 @@ export default async function ClaimProfilePage({ params, searchParams }: { param
           <p>You have already asked to claim this profile. The reviewers have your claim.</p>
           <p>{caseLink(option.viewer.waitingCaseId, 'Follow your claim')}</p>
         </Note>
+      ) : option.viewer.canJoin ? (
+        <>
+          {/* Owner decision 2026-12-21 (ADR 0099): the account has a profile of its own already. */}
+          <div className="grid max-w-[60ch] gap-3 text-ui text-fg-muted" data-testid="claim-join-explainer">
+            <p>
+              Your account has a profile of its own. If this record is about you too, you can ask for it to be joined to your profile: its teachers, students, other
+              spellings and biography move to your profile, and its address leads there.
+            </p>
+            <ul className="grid list-disc gap-1 pl-5">
+              <li>A reviewer checks every request before anything changes. Until then both stay as they are.</li>
+              <li>They may ask you for evidence, such as a certificate or a photo from your school. You answer on the request’s page.</li>
+              <li>Your profile stays as public or as private as you have chosen.</li>
+            </ul>
+          </div>
+          <ClaimForm personId={option.personId} slug={profile.slug} idempotencyKey={randomUUID()} initial={initial} join />
+        </>
       ) : option.viewer.refusal ? (
         <Note testId="claim-refusal">
           <p>{option.viewer.refusal}</p>

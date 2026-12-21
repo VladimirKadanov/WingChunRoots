@@ -19,7 +19,7 @@ const fieldClass = cx(
   'hover:border-fg-muted focus-visible:border-fg aria-invalid:border-danger',
 );
 
-export function ClaimForm({ personId, slug, idempotencyKey, initial }: { personId: string; slug: string; idempotencyKey: string; initial: FormState | null }) {
+export function ClaimForm({ personId, slug, idempotencyKey, initial, join = false }: { personId: string; slug: string; idempotencyKey: string; initial: FormState | null; join?: boolean }) {
   const state = initial ?? IDLE;
   const form = CLAIM_FORM;
   const failed = state.status === 'error';
@@ -41,6 +41,7 @@ export function ClaimForm({ personId, slug, idempotencyKey, initial }: { personI
       <input type="hidden" name="personId" value={personId} />
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+      {join ? <input type="hidden" name="join" value="1" /> : null}
       <div className="grid gap-1.5">
         <label htmlFor={noteId} className="text-sm font-semibold">
           Note for the reviewers
@@ -68,7 +69,7 @@ export function ClaimForm({ personId, slug, idempotencyKey, initial }: { personI
       </div>
       <div>
         <button type="submit" className={cx(buttonVariants({ variant: 'primary', size: 'lg' }), 'w-full sm:w-auto sm:min-w-48')}>
-          Send the claim
+          {join ? 'Ask to join it to my profile' : 'Send the claim'}
         </button>
       </div>
     </form>

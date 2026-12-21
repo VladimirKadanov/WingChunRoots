@@ -50,6 +50,7 @@ export function CreateRecordForm({
   backStudent,
   name,
   initial,
+  admin = false,
 }: {
   scripts: { lang: string; label: string }[];
   back?: string;
@@ -58,6 +59,8 @@ export function CreateRecordForm({
   backStudent?: string;
   name?: string;
   initial?: FormState | null;
+  /** ADR 0099: an administrator may record a living person at their own discretion. */
+  admin?: boolean;
 }) {
   const t = useAdminT();
   const labels = recordLabels(t);
@@ -128,6 +131,7 @@ export function CreateRecordForm({
           <option value="">{t('Choose who agreed')}</option>
           <option value="person">{t('The person')}</option>
           <option value="family">{t('Their family')}</option>
+          {admin ? <option value="admin">{t('Nobody: an administrator decided')}</option> : null}
         </SelectField>
         <TextAreaField
           form={formId}
@@ -136,7 +140,7 @@ export function CreateRecordForm({
           optional
           rows={2}
           maxLength={500}
-          hint={t('When and how they agreed to be listed (in person, by phone, in writing). Staff only. They can claim the record later.')}
+          hint={t('When and how they agreed to be listed (in person, by phone, in writing), or why an administrator decided. Staff only. They can claim the record later.')}
           state={state}
         />
       </fieldset>

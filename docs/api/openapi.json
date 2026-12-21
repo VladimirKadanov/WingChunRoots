@@ -216,6 +216,10 @@
                   "newToWingChun": {
                     "default": false,
                     "type": "boolean"
+                  },
+                  "notThem": {
+                    "default": false,
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -8885,6 +8889,10 @@
                     "type": "string",
                     "maxLength": 4000
                   },
+                  "joinOwnProfile": {
+                    "default": false,
+                    "type": "boolean"
+                  },
                   "idempotencyKey": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{8,64}$"
@@ -12663,6 +12671,32 @@
                       "unknown"
                     ]
                   },
+                  "consentBy": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "person",
+                          "family",
+                          "admin"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "consentNote": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "bio": {
                     "anyOf": [
                       {
@@ -13113,7 +13147,8 @@
                         "type": "string",
                         "enum": [
                           "person",
-                          "family"
+                          "family",
+                          "admin"
                         ]
                       },
                       {

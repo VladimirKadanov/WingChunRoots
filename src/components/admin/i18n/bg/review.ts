@@ -657,4 +657,8 @@ export const BG_REVIEW: AdminDict = {
   'Optional. Only reviewers read it. The profile is held for 30 days: nobody can rename, hide, delete or hand it over. Both sides are told, and have 14 days to bring proof.': 'По избор. Четат я само проверяващите. Профилът се задържа за 30 дни: никой не може да го преименува, скрие, изтрие или прехвърли. Двете страни са уведомени и имат 14 дни за доказателства.',
   'Required. The reporter reads it. Nothing changes for the profile, and its account is never told.': 'Задължително. Подателят я чете. За профила нищо не се променя и акаунтът му никога не се уведомява.',
   'I saw the code on the page': 'Видях кода на страницата',
+  // ADR 0099.
+  "Request": "Искане",
+  "Join this record to the claimant’s own profile: approving moves its links, other spellings and biography there, and its address redirects": "Присъединяване на записа към собствения профил на заявителя: одобрението премества там връзките, другите изписвания и биографията, а адресът му пренасочва",
+  "The claimant no longer has a profile of their own to join this record to. Refuse this claim, or ask them about it.": "Заявителят вече няма собствен профил, към който да се присъедини записът. Откажете иска или го попитайте.",
 };

@@ -1534,13 +1534,14 @@ const ROWS: Row[] = [
     expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
   },
   {
-    // Review 2026-11-14: an unknown record becomes deceased only with the evidence that shows it.
+    // Review 2026-11-14: an unknown record becomes deceased only with the evidence that shows it;
+    // owner decision 2026-12-21 (ADR 0099): an administrator decides on the reason alone.
     path: 'archive.update (an unknown record set to deceased without evidence)',
     make: async () => {
       const c = await historicalClaim('unknown');
       return { input: { personId: c.recordId, primaryName: 'Demo Historical Teacher', lifeStatus: 'deceased', reason: 'A fictional correction.', evidenceIds: [], idempotencyKey: key() } };
     },
-    expect: staffOnly({ archivist: 'BAD_REQUEST', admin: 'BAD_REQUEST' }),
+    expect: staffOnly({ archivist: 'BAD_REQUEST', admin: 'ok' }),
   },
   // M26: the archive editor (an archivist or an administrator with a verified second factor).
   { path: 'archiveEditor.lineages', make: noInput, expect: staffOnly({ archivist: 'ok', admin: 'ok' }) },

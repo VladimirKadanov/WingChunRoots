@@ -414,7 +414,7 @@ export default async function ArchivePeoplePage({ searchParams }: { searchParams
                 </p>
               )
             ) : null}
-            <CreateRecordForm key={draftName} scripts={archiveEditorOptions().scripts.map((script) => ({ lang: script.lang, label: scriptLabel(t, script.label) }))} back={back || undefined} backTeacher={backTeacher || undefined} backStudent={backStudent || undefined} name={draftName || undefined} initial={recordResult} />
+            <CreateRecordForm key={draftName} scripts={archiveEditorOptions().scripts.map((script) => ({ lang: script.lang, label: scriptLabel(t, script.label) }))} back={back || undefined} backTeacher={backTeacher || undefined} backStudent={backStudent || undefined} name={draftName || undefined} initial={recordResult} admin={guard.principal?.user.role === 'admin'} />
           </section>
         ) : null}
       </div>

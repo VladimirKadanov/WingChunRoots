@@ -28,16 +28,16 @@
 //   - person_redirect keeps the old address, and older addresses that pointed at it follow;
 //   - an audit row with ids and counts only (plan §6.4), never a name.
 
-import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import * as z from 'zod';
 
 import { writeAudit } from '../audit';
 import type { Principal } from '../auth/principal';
 import { EXPLORE_START_TAG, invalidatePublic, lineageTag, personTag } from '../cache';
 import { getDb } from '../db';
-import { evidenceLink, lineage, lineageMembership, partTeaching, person, personBio, personName, personRedirect, teachingRelationship } from '../db/schema';
+import { evidenceLink, lineage, lineageMembership, partTeaching, person, personBio, personClaim, personName, personRedirect, teachingRelationship } from '../db/schema';
 import { ACTIVE_RELATIONSHIP_STATUSES, PUBLIC_RELATIONSHIP_STATUSES } from '../db/schema/common';
-import { enqueue } from '../jobs/outbox';
+import { enqueue, type Transaction } from '../jobs/outbox';
 import { QUEUE } from '../jobs/queues';
 import { writePersonKeys } from '../search/store';
 import { ARCHIVE_REASON_MAX, requireArchiveEditor } from './archive-editor';
@@ -54,6 +54,7 @@ export const MERGE_LINKED = 'These two records are linked to each other. End tha
 export const MERGE_OTHER_TIES =
   'This record has more than names, links and evidence (an event, a passport, a school, a claim, an invitation, a follow or an organization). Only a record with names, links and evidence is merged.';
 export const MERGE_PENDING = 'This record has a link that is still waiting (a request or a claim). Decide it first, then merge.';
+export const MERGE_OTHER_CLAIMS = 'Someone else also claims this record. Decide that claim first, then this one.';
 
 /** The tables a merge handles itself; every other reference to person refuses it. */
 const HANDLED = new Set([
@@ -119,7 +120,37 @@ export async function mergeArchiveRecord(principal: Principal | null, raw: Merge
     else if (into.stewardship === 'self' || into.claimedByUserId) fields.intoSlug = MERGE_MEMBER;
     if (Object.keys(fields).length > 0 || !from || !into) throw new ServiceError('BAD_REQUEST', CHECK, fields);
     if (from.id === into.id) throw new ServiceError('BAD_REQUEST', CHECK, { intoSlug: MERGE_SAME });
+    const merged = await mergeRecordsInTx(tx, p, from, into, input.reason, meta, {});
+    return { slug: into.slug, ...merged };
+  });
+  invalidatePublic(outcome.tags, 'procedure');
+  return { slug: outcome.slug, movedLinks: outcome.movedLinks, endedLinks: outcome.endedLinks, movedNames: outcome.movedNames };
+}
 
+export interface MergeOptions {
+  /**
+   * Owner decision 2026-12-21 (ADR 0099): an approved claim joins the record to the claimant's own
+   * profile. The claim of this case is the only claim that may wait on the record (another one is
+   * decided first), and the record's links that still wait (requests to it as a teacher) move along
+   * instead of refusing the merge.
+   */
+  claimCaseId?: string;
+}
+
+/**
+ * The writes of a merge, in the caller's transaction, after its checks, with the global verify lock
+ * held and both records locked: `from` is removed into `into` (see the top of this file).
+ */
+export async function mergeRecordsInTx(
+  tx: Transaction,
+  p: Principal,
+  from: { id: string; slug: string },
+  into: { id: string; slug: string },
+  reason: string,
+  meta: RequestMeta,
+  options: MergeOptions,
+): Promise<{ movedLinks: number; endedLinks: number; movedNames: number; tags: string[] }> {
+  {
     // Every other table that points at the record, from the catalog.
     const refs = await tx.execute<{ table_name: string; column_name: string }>(sql`
       SELECT c.conrelid::regclass::text AS table_name, a.attname::text AS column_name
@@ -127,7 +158,18 @@ export async function mergeArchiveRecord(principal: Principal | null, raw: Merge
        WHERE c.contype = 'f' AND c.confrelid = 'person'::regclass
        ORDER BY 1, 2`);
     for (const ref of refs.rows) {
-      if (HANDLED.has(ref.table_name.replace(/^public\./, '').replace(/"/g, ''))) continue;
+      const table = ref.table_name.replace(/^public\./, '').replace(/"/g, '');
+      if (HANDLED.has(table)) continue;
+      if (table === 'person_claim' && options.claimCaseId) {
+        // ADR 0099: only this claim may wait on the record; decided claims are its history.
+        const others = await tx
+          .select({ id: personClaim.id })
+          .from(personClaim)
+          .where(and(eq(personClaim.personId, from.id), eq(personClaim.status, 'pending'), or(isNull(personClaim.reviewCaseId), ne(personClaim.reviewCaseId, options.claimCaseId))))
+          .limit(1);
+        if (others.length > 0) throw new ServiceError('CONFLICT', MERGE_OTHER_CLAIMS, { form: MERGE_OTHER_CLAIMS });
+        continue;
+      }
       const tied = await tx.execute(sql`SELECT 1 FROM ${sql.identifier(ref.table_name.replace(/"/g, ''))} WHERE ${sql.identifier(ref.column_name)} = ${from.id}::uuid LIMIT 1`);
       if (tied.rows.length > 0) throw new ServiceError('CONFLICT', MERGE_OTHER_TIES, { fromSlug: MERGE_OTHER_TIES });
     }
@@ -146,7 +188,8 @@ export async function mergeArchiveRecord(principal: Principal | null, raw: Merge
       .for('update');
     const active = (s: string) => (ACTIVE_RELATIONSHIP_STATUSES as readonly string[]).includes(s);
     const established = (s: string) => (PUBLIC_RELATIONSHIP_STATUSES as readonly string[]).includes(s);
-    if (links.some((l) => active(l.status) && !established(l.status))) throw new ServiceError('CONFLICT', MERGE_PENDING, { fromSlug: MERGE_PENDING });
+    const movesWaiting = options.claimCaseId !== undefined;
+    if (!movesWaiting && links.some((l) => active(l.status) && !established(l.status))) throw new ServiceError('CONFLICT', MERGE_PENDING, { fromSlug: MERGE_PENDING });
     if (links.some((l) => l.teacherPersonId === into.id || l.studentPersonId === into.id)) {
       throw new ServiceError('CONFLICT', MERGE_LINKED, { intoSlug: MERGE_LINKED });
     }
@@ -173,6 +216,8 @@ export async function mergeArchiveRecord(principal: Principal | null, raw: Merge
       const studentId = l.studentPersonId === from.id ? into.id : l.studentPersonId;
       const key = pairKey(teacherId, studentId, l.lineageId);
       if (active(l.status) && waiting.has(key)) throw new ServiceError('CONFLICT', MERGE_PENDING, { intoSlug: MERGE_PENDING });
+      // ADR 0099: a waiting link of a joined record that the kept profile already has confirmed.
+      if (active(l.status) && !established(l.status) && kept.has(key)) throw new ServiceError('CONFLICT', MERGE_PENDING, { intoSlug: MERGE_PENDING });
       if (active(l.status) && kept.has(key)) {
         // The kept record has this link already: this copy ends, with its history.
         await tx.update(teachingRelationship).set({ status: 'revoked', isDisplayPrimary: false, statusReason: 'merge', updatedAt: now }).where(eq(teachingRelationship.id, l.id));
@@ -294,14 +339,12 @@ export async function mergeArchiveRecord(principal: Principal | null, raw: Merge
       actorRole: p.user.role,
       subjectType: 'person',
       subjectId: from.id,
-      after: { archiveEditor: true, intoPersonId: into.id, movedLinks, endedLinks, movedParts, movedNames, bios: bios.length, evidence: evidence.length, rootedLineages: rooted.length, searchKeys: keys },
-      reason: input.reason,
+      after: { ...(options.claimCaseId ? { claimCaseId: options.claimCaseId } : { archiveEditor: true }), intoPersonId: into.id, movedLinks, endedLinks, movedParts, movedNames, bios: bios.length, evidence: evidence.length, rootedLineages: rooted.length, searchKeys: keys },
+      reason,
       requestId: meta.requestId,
       ipHmac: meta.ipHmac,
     });
     if (lineageIds.size > 0) await enqueue(tx, QUEUE.lineageRecompute, { lineageIds: [...lineageIds] });
-    return { slug: into.slug, movedLinks, endedLinks, movedNames, tags: [...tags] };
-  });
-  invalidatePublic(outcome.tags, 'procedure');
-  return { slug: outcome.slug, movedLinks: outcome.movedLinks, endedLinks: outcome.endedLinks, movedNames: outcome.movedNames };
+    return { movedLinks, endedLinks, movedNames, tags: [...tags] };
+  }
 }
