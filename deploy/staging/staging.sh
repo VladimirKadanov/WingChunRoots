@@ -15,6 +15,7 @@
 #   deploy/staging/staging.sh backup               archive now (database + files), then the off-site copy
 #   deploy/staging/staging.sh install-cron         a nightly archive at 02:30 (server time)
 #   deploy/staging/staging.sh demo-logins          how to sign in with the demo accounts
+#   deploy/staging/staging.sh prune-images         remove old app images (deploy does it after a healthy start)
 #   deploy/staging/staging.sh status | logs [<service>]
 #
 # It never prints a secret: passwords and keys stay in .env and .staging/ (both git-ignored, 0600).
@@ -130,6 +131,38 @@ reload_caddy_if_changed() {
   fi
 }
 
+# Every deploy pulls a ~1 GB app image and nothing removed the old ones, so the disk filled up.
+# After a healthy start keep the running image and the one before it (a rollback with
+# `deploy <previous commit>` then needs no download) and remove the other app images. `docker image
+# rm` refuses an image a container still uses, so a running or stopped container is never broken.
+# Untagged layers left behind (dangling images) go too; other images (postgres, caddy, ...) stay.
+prune_images() {
+  local current previous ref removed=0
+  current="$(get_env WCR_IMAGE)"
+  previous="$(cat .staging/previous-image 2>/dev/null || true)"
+  [ -n "$current" ] || { log "no WCR_IMAGE in .env: nothing pruned"; return 0; }
+  local refs
+  refs="$(docker image ls --format '{{.Repository}}:{{.Tag}}' "$IMAGE_REPO" | grep -v ':<none>$' || true)"
+  # No record yet (the first deploy with this script): the newest other app image is the previous one.
+  [ -n "$previous" ] || previous="$(printf '%s\n' "$refs" | grep -vxF "$current" | head -n 1 || true)"
+  while read -r ref; do
+    [ -n "$ref" ] || continue
+    if [ "$ref" = "$current" ] || [ "$ref" = "$previous" ]; then continue; fi
+    if docker image rm "$ref" >/dev/null 2>&1; then
+      removed=$((removed + 1))
+    else
+      log "kept ${ref##*:}: docker could not remove it (a container still uses it?)"
+    fi
+  done <<< "$refs"
+  docker image prune -f >/dev/null
+  log "removed ${removed} old app image(s); kept ${current##*:}${previous:+ and ${previous##*:}}; disk: $(df -h / | awk 'NR==2 {print $5 " used, " $4 " free"}')"
+}
+
+cmd_prune_images() {
+  need_env
+  prune_images
+}
+
 cmd_deploy() {
   need_env
   [ -s .staging/auth.caddy ] || die "no site password yet: run deploy/staging/staging.sh init"
@@ -139,6 +172,8 @@ cmd_deploy() {
   git -c advice.detachedHead=false checkout -q "$sha"
   log "version ${sha:0:12}"
   pnpm install --frozen-lockfile --silent
+  local before
+  before="$(get_env WCR_IMAGE)"
   set_env WCR_IMAGE "${IMAGE_REPO}:sha-${sha}"
   if ! docker pull -q "${IMAGE_REPO}:sha-${sha}" >/dev/null; then
     die "image ${IMAGE_REPO}:sha-${sha} not found: the 'staging image' workflow builds it on GitHub for every commit on main (about 10 minutes), or run it by hand for another commit"
@@ -147,6 +182,11 @@ cmd_deploy() {
   dc up -d --remove-orphans
   reload_caddy_if_changed
   wait_healthy
+  if [ -n "$before" ] && [ "$before" != "${IMAGE_REPO}:sha-${sha}" ]; then
+    mkdir -p .staging
+    printf '%s\n' "$before" > .staging/previous-image
+  fi
+  prune_images
   log "running https://$(get_env STAGING_HOST)"
 }
 
@@ -376,7 +416,8 @@ case "$command" in
   password) cmd_password ;;
   backup) cmd_backup ;;
   install-cron) cmd_install_cron ;;
+  prune-images) cmd_prune_images ;;
   status) cmd_status ;;
   logs) need_env; dc logs --no-color --tail 200 "$@" ;;
-  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

@@ -67,6 +67,10 @@ deploy/staging/staging.sh deploy <commit>   # точно определена в
 
 `deploy` взема кода и образа на същия commit, пуска миграциите и чака `/healthz`. Сайтът е на адреса от `init`.
 
+След успешен старт `deploy` трие старите образи на приложението (всеки е около 1 GB): пази текущия и предишния, за да мине `deploy <предишен commit>` без ново сваляне, и маха останалите и образите без име. Образ, който контейнер още ползва, Docker не трие. Другите образи (PostgreSQL, Caddy и т.н.) остават. Предишният се записва в `.staging/previous-image`. Същото на ръка: `deploy/staging/staging.sh prune-images`.
+
+Когато `deploy` сменя самия `staging.sh`, пуснете го два пъти: `git checkout` подменя файла, докато bash още изпълнява стария.
+
 ## Етап 1: демо данни
 
 ```bash
@@ -176,6 +180,7 @@ Caddy пуска без паролата на сайта само `POST /api/bil
 | `staging.sh logs web` | последните 200 реда от лога (и `worker`, `caddy`, `migrate`) |
 | `staging.sh deploy` | обновяване до най-новия `main`; архивирайте първо (`staging.sh backup`) |
 | `staging.sh password` | нова парола на сайта |
+| `staging.sh prune-images` | трие старите образи на приложението (пази текущия и предишния); `deploy` го прави сам |
 
 ## Сигурност
 
