@@ -1,0 +1,2 @@
+ALTER TABLE "person_claim" ADD COLUMN "join_own_profile" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "living_record_consent" DROP CONSTRAINT "living_record_consent_consent_from_check", ADD CONSTRAINT "living_record_consent_consent_from_check" CHECK ("consent_from" IN ('person', 'family', 'admin'));

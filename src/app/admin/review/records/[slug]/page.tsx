@@ -192,7 +192,7 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
       <div className="mt-8 grid gap-8">
         {showPublish ? <PublishSection t={t} record={record} state={publishResult} /> : null}
         {record.editable ? (
-          <ArchiveForm record={{ ...record, scripts: record.scripts.map((script) => ({ ...script, label: t(script.label) })) }} initial={initial} />
+          <ArchiveForm record={{ ...record, scripts: record.scripts.map((script) => ({ ...script, label: t(script.label) })) }} initial={initial} admin={guard.principal?.user.role === 'admin'} />
         ) : (
           <p className="max-w-[60ch] rounded-sm bg-surface-2 px-4 py-4 text-ui" data-testid="archive-refusal">
             {record.refusal ? t(record.refusal) : null}

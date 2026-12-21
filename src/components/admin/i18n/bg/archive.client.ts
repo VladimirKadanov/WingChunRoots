@@ -119,4 +119,9 @@ export const BG_ARCHIVE_CLIENT: AdminDict = {
   "For a new name in Latin letters. The record is of a person who has died; add the rest on its page.": "За ново име на латиница. Записът е на починал човек; останалото добавете на страницата му.",
   "Stays hidden while it is not known. For “Deceased”, give a year that shows the death or attach a file.": "Остава скрит, докато не е известно. За „Починал“ въведете година, която показва смъртта, или прикачете файл.",
   "The years show that the person has died: choose “Deceased” and write the reason; no file is needed.": "Годините показват, че човекът е починал: изберете „Починал“ и напишете причината; файл не е нужен.",
+  // ADR 0099.
+  "Nobody: an administrator decided": "Никой: реши администратор",
+  "When and how they agreed to be listed (in person, by phone, in writing), or why an administrator decided. Staff only. They can claim the record later.": "Кога и как са се съгласили да бъдат вписани (лично, по телефона, писмено) или защо е решил администратор. Само за персонала. Човекът може да поеме записа по-късно.",
+  "Basis for a living person": "Основание за жив човек",
+  "The years and the era are removed: a living person’s record keeps neither.": "Годините и епохата се махат: записът на жив човек не пази нито едното.",
 };

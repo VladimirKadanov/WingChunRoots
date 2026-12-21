@@ -47,7 +47,7 @@ const DAY_MS = 86_400_000;
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const NOT_PUBLIC = 'This profile is not on the public record.';
-const OWN_PROFILE = 'Your account already has its own profile, so it cannot claim another one. If this record is also about you, report it from its page and the moderators will look at it.';
+const OWN_PROFILE = 'Your account already has its own profile, so it cannot claim another one. If this record is also about you, ask to join it to your profile below.';
 
 export const claimGetInput = z.object({ slug: z.string().max(120) });
 
@@ -60,6 +60,11 @@ export const claimRequestInput = z.object({
     .transform((s) => s.normalize('NFC').replace(/\r\n?/g, '\n').trim())
     .refine((s) => s.length > 0, { error: 'Tell the reviewers who you are and how they can check it.' })
     .refine((s) => s.length <= CLAIM_NOTE_MAX, { error: `Use at most ${CLAIM_NOTE_MAX} characters.` }),
+  /**
+   * Owner decision 2026-12-21 (ADR 0099): the account has a profile of its own, and asks for this
+   * record to be joined to it once the reviewers approve (its links and names move there).
+   */
+  joinOwnProfile: z.boolean().default(false),
   idempotencyKey,
 });
 
@@ -149,6 +154,11 @@ export interface ClaimOptionView {
      * without one, on a record that cannot be claimed, it offers to set up their own.
      */
     ownProfile: boolean;
+    /**
+     * ADR 0099: the account has a profile of its own and may ask for this record to be joined to
+     * it (no other claim waiting, documents confirmed, within the day's limit); null otherwise.
+     */
+    canJoin: boolean;
   };
 }
 
@@ -168,6 +178,8 @@ export async function getClaimOption(principal: Principal | null, raw: z.input<t
   const account = refusedRecord ? null : accountCheck;
   const limited = !refusedRecord && !account && (await recentSelfClaims(db, p.user.id)) >= SELF_CLAIMS_PER_DAY;
   const refusal = account?.message ?? (limited ? TOO_MANY : null);
+  const joinCheck = !refusedRecord && accountCheck?.message === OWN_PROFILE ? await claimantRefusal(db, p, null) : null;
+  const canJoin = !refusedRecord && accountCheck?.message === OWN_PROFILE && joinCheck === null && (await recentSelfClaims(db, p.user.id)) < SELF_CLAIMS_PER_DAY;
   return {
     personId: record.id,
     claimable: refusedRecord === null,
@@ -178,6 +190,7 @@ export async function getClaimOption(principal: Principal | null, raw: z.input<t
       waitingCaseId: here ?? account?.waitingCaseId ?? null,
       waitingHere: here !== null,
       ownProfile: accountCheck?.message === OWN_PROFILE,
+      canJoin,
     },
   };
 }
@@ -215,10 +228,15 @@ export async function requestProfileClaim(principal: Principal | null, raw: Clai
       if (!record || !record.isPublic) throw new ServiceError('NOT_FOUND', NOT_PUBLIC);
       const refusedRecord = recordRefusal(record, p.user.id);
       if (refusedRecord) throw new ServiceError('CONFLICT', refusedRecord);
-      const account = await claimantRefusal(tx, p, OWN_PROFILE);
+      const account = await claimantRefusal(tx, p, input.joinOwnProfile ? null : OWN_PROFILE);
       if (account) throw new ServiceError('CONFLICT', account.message);
       if ((await recentSelfClaims(tx, p.user.id)) >= SELF_CLAIMS_PER_DAY) throw new ServiceError('TOO_MANY_REQUESTS', TOO_MANY);
-      const caseId = await openPersonClaim(tx, p, { personId: record.id, relationshipId: null, note: input.note, key: input.idempotencyKey, after: { source: 'profile_page' } }, meta);
+      const caseId = await openPersonClaim(
+        tx,
+        p,
+        { personId: record.id, relationshipId: null, note: input.note, key: input.idempotencyKey, after: { source: 'profile_page', ...(input.joinOwnProfile ? { joinOwnProfile: true } : {}) }, joinOwnProfile: input.joinOwnProfile },
+        meta,
+      );
       return { caseId, replayed: false };
     });
   } catch (error) {

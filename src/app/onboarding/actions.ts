@@ -39,7 +39,7 @@ export async function onboardAction(_previous: FormState, form: FormData): Promi
 }
 
 async function onboard(form: FormData, next: string): Promise<FormState> {
-  const values = keepValues(form, TEXT_FIELDS, ['showPublicly', 'trains', 'teaches', ...CONSENT_ORDER]);
+  const values = keepValues(form, TEXT_FIELDS, ['showPublicly', 'trains', 'teaches', 'notThem', ...CONSENT_ORDER]);
   const client = serverClient(await headers(), await getRequestPrincipal());
 
   // The ticks are on the form only when a required confirmation is missing for the current
@@ -73,6 +73,7 @@ async function onboard(form: FormData, next: string): Promise<FormState> {
       trainingStartYear: textValue(form, 'trainingStartYear', 8),
       showPublicly: ticked(form, 'showPublicly'),
       newToWingChun: choseBeginner(form),
+      notThem: ticked(form, 'notThem'),
     });
   } catch (error) {
     const code = rpcErrorCode(error);

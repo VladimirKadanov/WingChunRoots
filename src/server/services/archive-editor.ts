@@ -74,7 +74,13 @@ export const ARCHIVE_EARLIEST_YEAR = 1600;
 /** ADR 0093: the audit reason of a record created without one. */
 export const CREATED_REASON = 'New archive record.';
 /** ADR 0098: the refusal of a living person's record without a recorded consent. */
-export const LIVING_CONSENT_REQUIRED = 'A living person is added only with their consent or their family’s. Choose who agreed.';
+export const LIVING_CONSENT_REQUIRED = 'A living person is recorded with their consent, their family’s, or at an administrator’s discretion. Choose the basis.';
+/** ADR 0099: the basis "at an administrator's discretion" is an administrator's alone. */
+export const ADMIN_DISCRETION_ONLY = 'Only an administrator records a living person at their own discretion. Choose who agreed.';
+/** ADR 0099: the refusal of the administrator-only basis for anyone else, or null. */
+export function livingBasisRefusal(p: Principal, consentBy: string | null): string | null {
+  return consentBy === 'admin' && p.user.role !== 'admin' ? ADMIN_DISCRETION_ONLY : null;
+}
 const CREATED_WITH_LINK_REASON = 'New archive record, created with its first link.';
 const SEARCH_LIMIT = 20;
 const LINKS_LIMIT = 500;
@@ -246,7 +252,7 @@ export const createRecordInput = z
      * (ADR 0098) living: an elder who will not register, entered with their or their family's consent.
      */
     lifeStatus: z.enum(['deceased', 'unknown', 'living'], { error: 'Choose whether the person has died, is living, or it is not known.' }),
-    /** ADR 0098: who agreed that a living person's record is kept and shown, and how (staff only). */
+    /** ADR 0098: who agreed that a living person's record is kept and shown, and how (staff only); ADR 0099: or an administrator's discretion. */
     consentBy: z.enum(LIVING_CONSENT_GIVERS).nullish().transform((v) => v ?? null),
     consentNote: text(LIVING_CONSENT_NOTE_MAX),
     bio: text(ARCHIVE_BIO_MAX_LENGTH),
@@ -882,6 +888,8 @@ async function insertRecord(tx: Transaction, p: Principal, input: RecordFieldsIn
     // kept with the consent row; a historical record is the archive's own.
     const living = input.lifeStatus === 'living';
     if (living && (!input.consentBy || !input.consentNote)) throw new ServiceError('BAD_REQUEST', CHECK, { consentBy: LIVING_CONSENT_REQUIRED });
+    const basisRefusal = living ? livingBasisRefusal(p, input.consentBy ?? null) : null;
+    if (basisRefusal) throw new ServiceError('BAD_REQUEST', CHECK, { consentBy: basisRefusal });
     const kind = living ? ('living' as const) : ('historical' as const);
     const stewardship = living ? ('unclaimed' as const) : ('platform' as const);
     await tx.insert(person).values({ id, slug, kind, lifeStatus: input.lifeStatus, stewardship, visibility: 'involved_only', createdByUserId: p.user.id, eraText: living ? null : input.era, birthYear: living ? null : input.birthYear, deathYear: living ? null : input.deathYear });

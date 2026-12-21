@@ -39,7 +39,8 @@ import type { RequestMeta } from './context';
 import { pgErrorOf, ServiceError } from './errors';
 import { filesOfCases } from './evidence';
 import { neighbourTags } from './profile';
-import { accountOf, namesFor, publicTags, recordEvent, type RelRow, url } from './relationships';
+import { mergeRecordsInTx } from './archive-merge';
+import { accountOf, namesFor, publicTags, recordEvent, type RelRow, url, VERIFY_LOCK } from './relationships';
 import { type CaseRow, recordCaseEvent } from './review-core';
 import { notify } from './notify';
 import { sifuOnClaim } from './plans';
@@ -171,18 +172,29 @@ async function decidePersonClaim(tx: Transaction, p: Principal, c: CaseRow, row:
     return NONE;
   }
 
+  // ADR 0099: a claim that asks to join the record to the claimant's own profile.
+  const [pending] = await tx.select({ join: personClaim.joinOwnProfile }).from(personClaim).where(and(eq(personClaim.reviewCaseId, c.id), eq(personClaim.status, 'pending')));
+  const join = self && pending?.join === true;
+  // The global verify lock before the people, as every merge takes it (archive-merge.ts).
+  if (join) await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${VERIFY_LOCK}))`);
   // verify: the person after the case (the lock order of review-core.ts).
   const [record] = await tx
-    .select({ claimedBy: person.claimedByUserId, stewardship: person.stewardship, deletedAt: person.deletedAt, visibility: person.visibility, kind: person.kind, lifeStatus: person.lifeStatus })
+    .select({ slug: person.slug, claimedBy: person.claimedByUserId, stewardship: person.stewardship, deletedAt: person.deletedAt, visibility: person.visibility, kind: person.kind, lifeStatus: person.lifeStatus })
     .from(person)
     .where(eq(person.id, c.personId))
     .for('update');
   if (!record || record.deletedAt || record.claimedBy || record.stewardship !== 'unclaimed') throw new ServiceError('CONFLICT', 'This record can no longer be claimed.');
   if (self && (record.kind !== 'living' || record.lifeStatus !== 'living')) throw new ServiceError('CONFLICT', 'This record is no longer of a living person, so it cannot be claimed. Refuse this claim.');
-  const [own] = await tx.select({ id: person.id }).from(person).where(and(eq(person.claimedByUserId, c.openedByUserId), isNull(person.deletedAt)));
-  if (own) throw new ServiceError('CONFLICT', 'The claimant has a profile of their own now. Refuse this claim, or ask them about it.');
+  const [own] = await tx
+    .select({ id: person.id, slug: person.slug })
+    .from(person)
+    .where(and(eq(person.claimedByUserId, c.openedByUserId), isNull(person.deletedAt)))
+    .for('update');
+  if (own && !join) throw new ServiceError('CONFLICT', 'The claimant has a profile of their own now. Refuse this claim, or ask them about it.');
+  if (!own && join) throw new ServiceError('CONFLICT', 'The claimant no longer has a profile of their own to join this record to. Refuse this claim, or ask them about it.');
   const claimant = await emailOf(tx, c.openedByUserId);
   if (!claimant) throw new ServiceError('CONFLICT', 'The claimant’s account no longer exists. Refuse this claim.');
+  if (join && own) return joinClaimedRecord(tx, p, c, { id: c.personId, slug: record.slug }, own, claimant, input, meta);
 
   // The record becomes the claimant's own. An invited record stays involved_only until a link with
   // it is verified; a public record claimed from its page keeps its visibility (ADR 0040): the new
@@ -246,6 +258,73 @@ async function decidePersonClaim(tx: Transaction, p: Principal, c: CaseRow, row:
   if (madeSifu) return { tags: [...(await neighbourTags(tx, c.personId)), SCHOOLS_TAG] };
   return self || record.visibility === 'public' ? { tags: await neighbourTags(tx, c.personId) } : NONE;
 }
+
+/**
+ * Owner decision 2026-12-21 (ADR 0099): an approved claim of a member who has a profile of their
+ * own joins the record to that profile, as an archive merge does (archive-merge.ts): its links,
+ * other spellings, biography and evidence move, its address redirects, and it is removed. The
+ * requests that waited for it as a teacher now wait for the member, as after any approved claim.
+ */
+async function joinClaimedRecord(
+  tx: Transaction,
+  p: Principal,
+  c: CaseRow,
+  from: { id: string; slug: string },
+  own: { id: string; slug: string },
+  claimant: { id: string },
+  input: KindDecisionInput,
+  meta: RequestMeta,
+): Promise<KindDecisionOutcome> {
+  const now = new Date();
+  const merged = await mergeRecordsInTx(tx, p, from, own, input.reason || JOINED_REASON, meta, { claimCaseId: c.id });
+  await tx.update(personClaim).set({ status: 'approved', decidedByUserId: p.user.id, decidedAt: now, updatedAt: now }).where(and(eq(personClaim.reviewCaseId, c.id), eq(personClaim.status, 'pending')));
+  const eventId = await resolveCase(tx, p, c, input, 'approved', meta);
+  await writeAudit(tx, {
+    action: 'person.claim',
+    actorUserId: p.user.id,
+    actorRole: p.user.role,
+    subjectType: 'person',
+    subjectId: from.id,
+    before: { status: 'pending', stewardship: 'unclaimed', claimedByUserId: null },
+    after: { status: 'approved', joinedIntoPersonId: own.id, claimedByUserId: claimant.id, caseId: c.id, movedLinks: merged.movedLinks },
+    requestId: meta.requestId,
+    ipHmac: meta.ipHmac,
+  });
+  await tellClaimant(tx, c, 'approved', eventId);
+  const [teaches] = await tx.execute<{ teaches: boolean }>(sql`
+    SELECT EXISTS (SELECT 1 FROM teaching_relationship r WHERE r.teacher_person_id = ${own.id}::uuid
+                     AND r.status IN ('verified', 'in_arbitration', 'pending_teacher', 'awaiting_claim')) AS teaches`).then((r) => r.rows);
+  const madeSifu = teaches?.teaches ? await sifuOnClaim(tx, p, claimant.id, c.id, meta) : false;
+  const waiting = await tx
+    .select({ id: teachingRelationship.id, studentPersonId: teachingRelationship.studentPersonId, visibility: teachingRelationship.visibility })
+    .from(teachingRelationship)
+    .where(and(eq(teachingRelationship.teacherPersonId, own.id), eq(teachingRelationship.status, 'awaiting_claim')))
+    .orderBy(teachingRelationship.createdAt)
+    .for('update');
+  for (const w of waiting) {
+    await tx.update(teachingRelationship).set({ status: 'pending_teacher', statusReason: null, updatedAt: now }).where(eq(teachingRelationship.id, w.id));
+    await recordEvent(tx, { relationshipId: w.id, from: 'awaiting_claim', to: 'pending_teacher', actor: p, role: p.user.role, reason: 'person_claim_approved', key: w === waiting[0] ? input.idempotencyKey : null });
+    await writeAudit(tx, {
+      action: 'relationship.claimed',
+      actorUserId: p.user.id,
+      actorRole: p.user.role,
+      subjectType: 'teaching_relationship',
+      subjectId: w.id,
+      before: { status: 'awaiting_claim', visibility: w.visibility },
+      after: { status: 'pending_teacher', visibility: w.visibility, caseId: c.id },
+      requestId: meta.requestId,
+      ipHmac: meta.ipHmac,
+    });
+    await notify(tx, claimant.id, 'relationship.requested', { relationshipId: w.id, resubmitted: false });
+    const student = await accountOf(tx, w.studentPersonId);
+    if (student) await notify(tx, student.id, 'invitation.claimed', { relationshipId: w.id, stage: 'approved' });
+  }
+  const tags = [...merged.tags, ...(await neighbourTags(tx, own.id, { ancestors: true }))];
+  if (madeSifu) tags.push(SCHOOLS_TAG);
+  return { tags };
+}
+
+const JOINED_REASON = 'Joined to the claimant’s own profile after an approved claim.';
 
 // --- instructor_verification -------------------------------------------------------------------
 
