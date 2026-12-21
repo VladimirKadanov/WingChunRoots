@@ -119,6 +119,8 @@ export const PERSON_OWNED_TABLES: readonly string[] = [
   'person_redirect',
   // ADR 0050: the videos of a profile (cascade).
   'person_video',
+  // ADR 0100: the record's ties to works of the books and articles catalogue (cascade; the works stay).
+  'bibliography_person',
   'record_revision',
   // Set to NULL when the record goes; the case itself is history.
   'review_case',

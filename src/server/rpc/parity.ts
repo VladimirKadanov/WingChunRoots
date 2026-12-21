@@ -190,6 +190,16 @@ export const SERVER_ACTION_TARGETS: Readonly<Record<string, ActionTarget>> = {
   'src/app/dashboard/profile/actions.ts#saveProfileVideosAction': { rpc: ['profile.setVideos'] },
   'src/app/people/[slug]/video-actions.ts#removeProfileVideoAction': { rpc: ['profile.removeVideo'] },
   'src/app/people/[slug]/link-actions.ts#removeProfileLinkAction': { rpc: ['profile.removeLink'] },
+  // ADR 0100: books and articles, on a member's own profile, on an archive record and (staff) off the public pages.
+  'src/app/dashboard/profile/actions.ts#addProfileWorkAction': { rpc: ['bibliography.add'] },
+  'src/app/dashboard/profile/actions.ts#saveProfileWorkAction': { rpc: ['bibliography.update', 'bibliography.tie'] },
+  'src/app/dashboard/profile/actions.ts#tieProfileWorkAction': { rpc: ['bibliography.tie'] },
+  'src/app/dashboard/profile/actions.ts#untieProfileWorkAction': { rpc: ['bibliography.untie'] },
+  'src/app/admin/archive/record-actions.ts#addRecordWorkAction': { rpc: ['bibliography.add'] },
+  'src/app/admin/archive/record-actions.ts#saveRecordWorkAction': { rpc: ['bibliography.update', 'bibliography.tie'] },
+  'src/app/admin/archive/record-actions.ts#tieRecordWorkAction': { rpc: ['bibliography.tie'] },
+  'src/app/admin/archive/record-actions.ts#untieRecordWorkAction': { rpc: ['bibliography.untie'] },
+  'src/app/people/[slug]/bibliography-actions.ts#removeProfileWorkAction': { rpc: ['bibliography.remove'] },
   // ADR 0048: private follows from the kung fu family page.
   'src/app/dashboard/family/actions.ts#followAction': { rpc: ['follows.add'] },
   'src/app/dashboard/family/actions.ts#unfollowAction': { rpc: ['follows.remove'] },

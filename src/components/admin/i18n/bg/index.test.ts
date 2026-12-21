@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { BG_ADMIN, BG_ADMIN_CLIENT, BG_CLIENT_PARTS, BG_SERVER_PARTS } from './index';
 
 const ROOT = join(__dirname, '..', '..', '..', '..', '..');
-const SCANNED = ['src/app/admin', 'src/components/admin'];
+const SCANNED = ['src/app/admin', 'src/components/admin', 'src/components/bibliography'];
 /** The text the site's shared components look up in the control panel (useAdminText, text-context.ts). */
 const SHARED_TEXT = ['{n} answer needs a look', '{n} answers need a look', '(optional)', 'Trying again…', 'Try again', 'This is usually brief: try again in a moment.'];
 

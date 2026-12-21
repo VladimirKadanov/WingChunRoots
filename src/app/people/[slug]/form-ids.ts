@@ -9,3 +9,6 @@ export const PROFILE_LINK_REMOVE_FORM = 'profile-link-remove';
 
 /** Staff's "Remove a video" of a profile (docs/adr/0050-video-embeds.md). */
 export const PROFILE_VIDEO_REMOVE_FORM = 'profile-video-remove';
+
+/** Staff's "Remove a book or article" (docs/adr/0100-bibliography.md). */
+export const PROFILE_WORK_REMOVE_FORM = 'profile-work-remove';

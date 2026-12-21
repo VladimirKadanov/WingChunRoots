@@ -318,6 +318,53 @@ export function toPublicProfileParts(value: ProfilePartsDto): ProfilePartsDto {
   return profilePartsSchema.parse(value);
 }
 
+/**
+ * ADR 0100: the books and articles tied to a public person, as cited, with the other public people
+ * each work is tied to (address and Latin name only). Never who entered a work, a removed work or
+ * the moderators' reason.
+ */
+const bibliographyRole = z.enum(['author', 'about', 'mentioned']);
+const bibliographyRowSchema = z.object({
+  id: z.uuid(),
+  role: bibliographyRole,
+  kind: z.enum(['book', 'article', 'chapter', 'thesis', 'other']),
+  title: z.string(),
+  lang: z.string().nullable(),
+  titleEn: z.string().nullable(),
+  authors: z.string().nullable(),
+  year: z.number().int().nullable(),
+  container: z.string().nullable(),
+  isbn: z.string().nullable(),
+  url: z.string().nullable(),
+  note: z.string().nullable(),
+  people: z.array(z.object({ slug: z.string(), displayName: z.string(), role: bibliographyRole })),
+});
+export const profileBibliographySchema = z.object({ works: z.array(bibliographyRowSchema) });
+export type ProfileBibliographyDto = z.infer<typeof profileBibliographySchema>;
+
+export function toPublicProfileBibliography(value: ProfileBibliographyDto): ProfileBibliographyDto {
+  return profileBibliographySchema.parse(value);
+}
+
+/**
+ * ADR 0100: one page of the public library: the works of the catalogue tied to at least one public
+ * person (never a removed work or who entered it), each with its public people, and the languages
+ * the library holds, for the filter.
+ */
+export const LIBRARY_PAGE_SIZE = 30;
+export const librarySchema = z.object({
+  works: z.array(bibliographyRowSchema.omit({ role: true })),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  langs: z.array(z.string()),
+});
+export type LibraryDto = z.infer<typeof librarySchema>;
+
+export function toPublicLibrary(value: LibraryDto): LibraryDto {
+  return librarySchema.parse(value);
+}
+
 /** ADR 0049: whether a public person shows the Supporter badge. */
 export const supporterSchema = z.object({ supporter: z.boolean() });
 export type SupporterDto = z.infer<typeof supporterSchema>;

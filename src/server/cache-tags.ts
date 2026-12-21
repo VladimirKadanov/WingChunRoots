@@ -22,3 +22,8 @@ export const ORGANIZATIONS_TAG = 'organizations';
  * what an event may show (a person, a school or an organization made public or hidden).
  */
 export const EVENTS_TAG = 'events';
+/**
+ * ADR 0100: the public library (/library), every work of the books and articles catalogue on a
+ * public profile. Dropped by any change to a work or to the profiles it is tied to.
+ */
+export const LIBRARY_TAG = 'library';

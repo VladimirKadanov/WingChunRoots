@@ -59,19 +59,20 @@ import { asStudentEdges, kindsOf, sameNameNotes, startYear } from '@/components/
 import { buttonVariants } from '@/components/ui/button-variants';
 import type { EventListDto } from '@/server/dto/events';
 import { PASSPORT_KIND_LABELS, type PassportDto } from '@/server/dto/passport';
-import type { LineageGraphDto, PersonProfileDto, ProfilePartsDto, StudentsPageDto } from '@/server/dto/public';
+import type { LineageGraphDto, PersonProfileDto, ProfileBibliographyDto, ProfilePartsDto, StudentsPageDto } from '@/server/dto/public';
 import { hasStaff2FA } from '@/server/auth/guards';
 import { getRequestPrincipal } from '@/server/auth/web';
 import { readFormResult } from '@/server/forms/flash';
 import type { GalleryView } from '@/server/services/gallery';
 import { failure, lineageClient, profileFor } from './data';
-import { PASSPORT_REMOVE_FORM, PROFILE_LINK_REMOVE_FORM, PROFILE_VIDEO_REMOVE_FORM } from './form-ids';
+import { PASSPORT_REMOVE_FORM, PROFILE_LINK_REMOVE_FORM, PROFILE_VIDEO_REMOVE_FORM, PROFILE_WORK_REMOVE_FORM } from './form-ids';
 import { trainedWithHref } from './trained-with';
 import { claimProfileHref } from './claim-href';
 import { PassportRemoveForm } from './passport-remove-form';
 import { ProfileLinks, type PublicProfileLink } from './profile-links';
 import { ProfileVideos, type PublicProfileVideo } from './profile-videos';
 import { ProfileParts } from './profile-parts';
+import { ProfileBibliography } from './profile-bibliography';
 import { TeacherUnknown } from '@/components/lineage/teacher-unknown';
 import { SupporterBadge } from '@/components/lineage/supporter-badge';
 
@@ -404,6 +405,20 @@ async function readParts(profile: PersonProfileDto): Promise<ProfilePartsDto | n
 }
 
 /**
+ * ADR 0100: the books and articles tied to a public person (people.bibliography). Any failure only
+ * leaves them out.
+ */
+async function readWorks(profile: PersonProfileDto): Promise<ProfileBibliographyDto['works']> {
+  if (profile.limited || profile.visibility !== 'public') return [];
+  try {
+    return (await (await lineageClient()).people.bibliography({ slug: profile.slug })).works;
+  } catch (error) {
+    if (failure(error) !== 'NOT_FOUND') console.error(`[person-page] the books and articles could not be loaded: ${failure(error)}`);
+    return [];
+  }
+}
+
+/**
  * ADR 0049: whether the person shows the Supporter badge (people.supporter: their own choice, on a
  * plan that includes it). Any failure only leaves it out.
  */
@@ -508,7 +523,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
   if (read.state === 'none') return <PersonNotFound />;
   if (read.state === 'failed') return <ProfileError retryHref={`/people/${encodeURIComponent(read.slug)}`} />;
   const { profile } = read;
-  const [relations, gallery, events, passport, hasCard, links, supporter, videos, parts] = await Promise.all([
+  const [relations, gallery, events, passport, hasCard, links, supporter, videos, parts, works] = await Promise.all([
     readRelations(profile),
     readGallery(profile),
     readEvents(profile),
@@ -518,6 +533,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
     readSupporter(profile),
     readVideos(profile),
     readParts(profile),
+    readWorks(profile),
   ]);
   const here = `/people/${profile.slug}`;
   const query = await searchParams;
@@ -530,6 +546,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
   const linksStaff = hasStaff2FA(principal);
   const linkOutcome = linksStaff && links.length > 0 ? await readFormResult(PROFILE_LINK_REMOVE_FORM, query.outcome) : null;
   const videoOutcome = linksStaff && videos.length > 0 ? await readFormResult(PROFILE_VIDEO_REMOVE_FORM, query.outcome) : null;
+  const workOutcome = linksStaff && works.length > 0 ? await readFormResult(PROFILE_WORK_REMOVE_FORM, query.outcome) : null;
   const playing = typeof query.play === 'string' && videos.some((v) => v.id === query.play) ? query.play : null;
   // The key lists what the rows draw: the teachers' strokes, and the students' without the
   // cross-lineage curve.
@@ -632,6 +649,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
       {profile.bio ? <About bio={profile.bio} /> : null}
       <ProfileLinks slug={profile.slug} links={links} staff={linksStaff} removed={linksStaff && query['link-removed'] === '1'} initial={linkOutcome} />
       <ProfileVideos slug={profile.slug} videos={videos} playing={playing} staff={linksStaff} removed={linksStaff && query['video-removed'] === '1'} initial={videoOutcome} />
+      <ProfileBibliography slug={profile.slug} name={profile.displayName} works={works} staff={linksStaff} removed={linksStaff && query['work-removed'] === '1'} initial={workOutcome} />
       {passport ? (
         <PassportView
           passport={passport}

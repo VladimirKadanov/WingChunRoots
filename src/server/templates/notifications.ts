@@ -1324,9 +1324,9 @@ const limitReached: NotificationTemplate<LimitReached> = {
 
 /**
  * What staff can remove with a reason (M18, In scope 5): an event, a profile or gallery photo, a
- * school's photo; ADR 0052: an organization's logo or banner; M19: an entry of a training passport; ADR 0047: a link of a featured profile; ADR 0050: a video of a profile.
+ * school's photo; ADR 0052: an organization's logo or banner; M19: an entry of a training passport; ADR 0047: a link of a featured profile; ADR 0050: a video of a profile; ADR 0100: a book or article.
  */
-export const REMOVED_CONTENT = ['event', 'photo', 'school_photo', 'organization_photo', 'passport_entry', 'profile_link', 'profile_video'] as const;
+export const REMOVED_CONTENT = ['event', 'photo', 'school_photo', 'organization_photo', 'passport_entry', 'profile_link', 'profile_video', 'bibliography_entry'] as const;
 type RemovedContent = (typeof REMOVED_CONTENT)[number];
 const REMOVED_LABEL: Record<RemovedContent, { what: string; action: { label: string; href: string } }> = {
   event: { what: 'One of your events', action: { label: 'See your events', href: '/dashboard/events' } },
@@ -1339,6 +1339,8 @@ const REMOVED_LABEL: Record<RemovedContent, { what: string; action: { label: str
   profile_link: { what: 'A link on your profile', action: { label: 'Edit your profile', href: '/dashboard/profile' } },
   // ADR 0050: an embedded video of a profile.
   profile_video: { what: 'A video on your profile', action: { label: 'Edit your profile', href: '/dashboard/profile' } },
+  // ADR 0100: a work of the books and articles catalogue the account entered.
+  bibliography_entry: { what: 'A book or article you entered', action: { label: 'Edit your profile', href: '/dashboard/profile' } },
 };
 
 /**

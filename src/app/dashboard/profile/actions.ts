@@ -11,14 +11,16 @@ import { refresh } from 'next/cache';
 import { headers } from 'next/headers';
 import { redirect, unstable_rethrow } from 'next/navigation';
 
-import type { FormState } from '@/lib/form-state';
+import { addFormId, editFormId, SEARCH_PARAM, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
+import { postedWork, workInput } from '@/lib/bibliography-form';
+import { type FormState, outcomeTarget } from '@/lib/form-state';
 import { flattenValues, formFieldOf, profileFormFromData, toUpdateInput } from '@/lib/profile-form';
 import { getRequestPrincipal } from '@/server/auth/web';
 import { invalidatePublic, personTag } from '@/server/cache';
 import { formResult, keepFormResult } from '@/server/forms/flash';
 import { formStateFromFailure, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
-import { PROFILE_LINKS_FORM, PROFILE_SUPPORTER_FORM, PROFILE_VIDEOS_FORM } from './form-ids';
+import { PROFILE_LINKS_FORM, PROFILE_SUPPORTER_FORM, PROFILE_VIDEOS_FORM, PROFILE_WORKS_PREFIX } from './form-ids';
 
 const LINK_ROWS = 5;
 
@@ -153,4 +155,69 @@ export async function saveProfileVideosAction(_previous: FormState, form: FormDa
     }
   }
   await keepFormResult(place, state);
+}
+
+// --- Books and articles (ADR 0100) ----------------------------------------------------------------
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuidOf = (form: FormData, name: string) => {
+  const value = String(form.get(name) ?? '').trim();
+  return UUID.test(value) ? value : '';
+};
+
+/** One books-and-articles call: a refusal goes back to its form, a success to the section's note. */
+async function runWorks(formName: string, values: Record<string, string>, call: (c: ReturnType<typeof serverClient>) => Promise<string>, query = ''): Promise<void> {
+  // A tie found by a catalogue search fails back to the page with that search, where its form is.
+  const page = query ? `/dashboard/profile?${SEARCH_PARAM}=${encodeURIComponent(query)}` : '/dashboard/profile';
+  let done: string;
+  try {
+    done = await call(serverClient(await headers(), await getRequestPrincipal()));
+  } catch (error) {
+    unstable_rethrow(error);
+    if (rpcErrorCode(error) === 'UNAUTHORIZED') redirect('/sign-in?next=%2Fdashboard%2Fprofile');
+    const state = formStateFromFailure(error, values);
+    await keepFormResult({ form: formName, page, anchor: outcomeTarget(formName, state, false) }, state);
+    return;
+  }
+  refresh();
+  redirect(`/dashboard/profile?works-done=${done}#${PROFILE_WORKS_PREFIX}-done`);
+}
+
+/** "Add the work" (bibliography.add): a new work of the catalogue, on the account's own profile. */
+export async function addProfileWorkAction(_previous: FormState, form: FormData): Promise<void> {
+  const posted = postedWork(form);
+  await runWorks(addFormId(PROFILE_WORKS_PREFIX), posted.values, async (c) => {
+    await c.bibliography.add({ personId: uuidOf(form, 'personId'), role: posted.role, work: workInput(posted.work), allowDuplicate: posted.allowDuplicate });
+    return 'added';
+  });
+}
+
+/** "Save" of one work (bibliography.update when its details are on the form, then bibliography.tie for the role). */
+export async function saveProfileWorkAction(_previous: FormState, form: FormData): Promise<void> {
+  const posted = postedWork(form);
+  const entryId = uuidOf(form, 'entryId');
+  await runWorks(editFormId(PROFILE_WORKS_PREFIX, entryId), posted.values, async (c) => {
+    if (form.get('details') === '1') await c.bibliography.update({ entryId, work: workInput(posted.work) });
+    await c.bibliography.tie({ personId: uuidOf(form, 'personId'), entryId, role: posted.role });
+    return 'saved';
+  });
+}
+
+/** "Add to this profile" (bibliography.tie): a work found in the catalogue. */
+export async function tieProfileWorkAction(_previous: FormState, form: FormData): Promise<void> {
+  const role = String(form.get('role') ?? '').slice(0, 20);
+  const entryId = uuidOf(form, 'entryId');
+  await runWorks(tieFormId(PROFILE_WORKS_PREFIX, entryId), { role }, async (c) => {
+    await c.bibliography.tie({ personId: uuidOf(form, 'personId'), entryId, role });
+    return 'tied';
+  }, String(form.get(SEARCH_PARAM) ?? '').trim().slice(0, 200));
+}
+
+/** "Remove from this profile" (bibliography.untie): the work stays in the catalogue. */
+export async function untieProfileWorkAction(_previous: FormState, form: FormData): Promise<void> {
+  const entryId = uuidOf(form, 'entryId');
+  await runWorks(untieFormId(PROFILE_WORKS_PREFIX, entryId), {}, async (c) => {
+    await c.bibliography.untie({ personId: uuidOf(form, 'personId'), entryId });
+    return 'untied';
+  });
 }

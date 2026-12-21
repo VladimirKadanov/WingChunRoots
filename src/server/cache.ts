@@ -20,6 +20,7 @@
 //                  a listing, a Professional Sifu grant or an account type that changes drops it.
 //   organizations  every public answer about organizations (M15): the list and the organization
 //                  pages; an approval, an edit, a member or a school link that changes drops it.
+//   library        the public library of books and articles (ADR 0100); any change to a work drops it.
 //   events         every public answer about events (M17): the calendar and the event pages; a
 //                  change to an event drops it. An event's answer also carries the person tags of
 //                  its organizer and instructors, and `schools` / `organizations`, so a profile,
@@ -30,7 +31,7 @@
 
 import { cacheTag, revalidateTag, updateTag } from 'next/cache';
 
-export { EVENTS_TAG, EXPLORE_START_TAG, lineageMembershipTag, lineageTag, ORGANIZATIONS_TAG, personTag, SCHOOLS_TAG } from './cache-tags';
+export { EVENTS_TAG, EXPLORE_START_TAG, LIBRARY_TAG, lineageMembershipTag, lineageTag, ORGANIZATIONS_TAG, personTag, SCHOOLS_TAG } from './cache-tags';
 
 /** Next.js takes at most 128 tags per cacheTag() call (later calls append). */
 const MAX_TAGS_PER_CALL = 128;

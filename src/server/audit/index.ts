@@ -43,6 +43,11 @@ export type AuditAction =
   | 'person.videos'
   | 'person.part_add'
   | 'person.part_end'
+  | 'bibliography.add'
+  | 'bibliography.update'
+  | 'bibliography.tie'
+  | 'bibliography.untie'
+  | 'bibliography.remove'
   | 'person.ranks'
   // ADR 0098: the teacher of a record is not known (marked or cleared).
   | 'person.teacher_unknown'

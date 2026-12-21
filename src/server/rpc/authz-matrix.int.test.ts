@@ -32,6 +32,7 @@ import { handlePhotoRequest } from '../photo-http';
 import { writePersonKeys } from '../search/store';
 import { jobTemplateData } from '../jobs/outbox';
 import type { EmailSendJob } from '../jobs/queues';
+import { addBibliographyEntry } from '../services/bibliography';
 import { recordConsents } from '../services/consent';
 import { uploadEvidence } from '../services/evidence';
 import { createEvent, uploadEventPoster } from '../services/events';
@@ -817,6 +818,84 @@ const ROWS: Row[] = [
   { path: 'people.videos', make: async () => ({ input: { slug: (await verifiedLink()).teacher.slug! } }), expect: everyone },
   // ADR 0095: the parts of the system of a public person (the same answer for everyone).
   { path: 'people.parts', make: async () => ({ input: { slug: (await verifiedLink()).teacher.slug! } }), expect: everyone },
+  // ADR 0100: books and articles. The public list is the same for everyone; an account adds works to
+  // its own profile (free), the archive's staff to a record no account owns; moderators remove a work.
+  { path: 'people.bibliography', make: async () => ({ input: { slug: (await verifiedLink()).teacher.slug! } }), expect: everyone },
+  { path: 'bibliography.library', make: () => ({ input: { q: 'demo' } }), expect: everyone },
+  { path: 'profile.bibliography', make: async () => ({ owner: await actor('works-own'), input: undefined }), expect: { ...signedInOnly, owner: 'ok', member: 'ok' } },
+  { path: 'bibliography.search', make: () => ({ input: { q: 'demo matrix' } }), expect: own() },
+  {
+    path: 'bibliography.add',
+    make: async () => {
+      const owner = await actor('works-add');
+      return { owner, input: { personId: owner.personId!, role: 'author', work: { kind: 'book', title: `Demo Matrix Book ${key()}` } } };
+    },
+    expect: { ...signedInOnly, owner: 'ok', member: 'FORBIDDEN', moderator: 'FORBIDDEN', archivist: 'FORBIDDEN', admin: 'FORBIDDEN', adminNo2fa: 'FORBIDDEN' },
+  },
+  {
+    path: 'bibliography.add (an archive record)',
+    make: async () => {
+      const p = await archivePair();
+      return { input: { personId: p.teacher.id, role: 'about', work: { kind: 'article', title: `Demo Matrix Article ${key()}` } } };
+    },
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
+  {
+    path: 'bibliography.update',
+    make: async () => {
+      const owner = await actor('works-update');
+      const work = await addBibliographyEntry(owner.principal, { personId: owner.personId!, role: 'author', work: { kind: 'book', title: `Demo Matrix Book ${key()}` } }, meta);
+      return { owner, input: { entryId: work.id, work: { kind: 'book', title: `Demo Matrix Book ${key()}`, year: '1999' } } };
+    },
+    expect: { ...signedInOnly, owner: 'ok', member: 'FORBIDDEN', moderator: 'FORBIDDEN', archivist: 'ok', admin: 'ok', adminNo2fa: 'FORBIDDEN' },
+  },
+  {
+    path: 'bibliography.tie',
+    make: async () => {
+      const writer = await actor('works-writer');
+      const work = await addBibliographyEntry(writer.principal, { personId: writer.personId!, role: 'author', work: { kind: 'book', title: `Demo Matrix Book ${key()}` } }, meta);
+      const owner = await actor('works-tie');
+      return { owner, input: { personId: owner.personId!, entryId: work.id, role: 'mentioned' } };
+    },
+    expect: { ...signedInOnly, owner: 'ok', member: 'FORBIDDEN', moderator: 'FORBIDDEN', archivist: 'FORBIDDEN', admin: 'FORBIDDEN', adminNo2fa: 'FORBIDDEN' },
+  },
+  {
+    path: 'bibliography.tie (an archive record)',
+    make: async () => {
+      const writer = await actor('works-writer');
+      const work = await addBibliographyEntry(writer.principal, { personId: writer.personId!, role: 'author', work: { kind: 'book', title: `Demo Matrix Book ${key()}` } }, meta);
+      const p = await archivePair();
+      return { input: { personId: p.teacher.id, entryId: work.id, role: 'about' } };
+    },
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
+  {
+    path: 'bibliography.untie',
+    make: async () => {
+      const owner = await actor('works-untie');
+      const work = await addBibliographyEntry(owner.principal, { personId: owner.personId!, role: 'author', work: { kind: 'book', title: `Demo Matrix Book ${key()}` } }, meta);
+      return { owner, input: { personId: owner.personId!, entryId: work.id } };
+    },
+    expect: { ...signedInOnly, owner: 'ok', member: 'FORBIDDEN', moderator: 'FORBIDDEN', archivist: 'FORBIDDEN', admin: 'FORBIDDEN', adminNo2fa: 'FORBIDDEN' },
+  },
+  {
+    path: 'bibliography.untie (an archive record)',
+    make: async () => {
+      const p = await archivePair();
+      const work = await addBibliographyEntry(world.archivist.principal, { personId: p.teacher.id, role: 'about', work: { kind: 'book', title: `Demo Matrix Book ${key()}` } }, meta);
+      return { input: { personId: p.teacher.id, entryId: work.id } };
+    },
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
+  {
+    path: 'bibliography.remove',
+    make: async () => {
+      const owner = await actor('works-removed');
+      const work = await addBibliographyEntry(owner.principal, { personId: owner.personId!, role: 'author', work: { kind: 'book', title: `Demo Matrix Book ${key()}` } }, meta);
+      return { input: { entryId: work.id, reason: 'ADR 0100 authorization matrix (fictional)' } };
+    },
+    expect: staffOnly({ moderator: 'ok', archivist: 'ok', admin: 'ok' }),
+  },
   // ADR 0049: the Supporter badge. The own choice for every account with a profile; showing it needs the plan.
   { path: 'profile.supporter', make: async () => ({ owner: await actor('supporter-own'), input: undefined }), expect: { ...signedInOnly, owner: 'ok', member: 'ok' } },
   {
@@ -1607,6 +1686,15 @@ const ROWS: Row[] = [
       const p = await archivePair();
       const link = await addArchiveLink(world.archivist.principal, { lineageId: p.lineage.id, teacherSlug: p.teacher.slug, studentSlug: p.student.slug, source: 'A fictional register.', idempotencyKey: key() }, meta);
       return { input: { relationshipId: link.relationshipId, reason: 'M26 matrix (fictional)', idempotencyKey: key() } };
+    },
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
+  // ADR 0100: the books and articles of a record, for the staff who keep the archive.
+  {
+    path: 'archiveEditor.bibliography',
+    make: async () => {
+      const p = await archivePair();
+      return { input: { slug: p.teacher.slug } };
     },
     expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
   },
@@ -3328,6 +3416,21 @@ const ACTIONS: { action: string; row: string; form: FormFrom; roles: Who[]; call
     action: 'src/app/people/[slug]/link-actions.ts#removeProfileLinkAction',
     row: 'profile.removeLink',
     form: (i) => ({ id: String(i.id), reason: String(i.reason), slug: 'demo-matrix' }),
+    roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'admin'],
+  },
+  // ADR 0100: books and articles (the change form without details posts only the role: bibliography.tie).
+  { action: 'src/app/dashboard/profile/actions.ts#addProfileWorkAction', row: 'bibliography.add', form: (i) => ({ personId: String(i.personId), role: String(i.role), 'work.kind': String((i.work as { kind: string }).kind), 'work.title': String((i.work as { title: string }).title) }), roles: ['anonymous', 'member', 'owner'] },
+  { action: 'src/app/dashboard/profile/actions.ts#saveProfileWorkAction', row: 'bibliography.tie', form: same, roles: ['anonymous', 'member', 'owner'] },
+  { action: 'src/app/dashboard/profile/actions.ts#tieProfileWorkAction', row: 'bibliography.tie', form: same, roles: ['anonymous', 'member', 'owner'] },
+  { action: 'src/app/dashboard/profile/actions.ts#untieProfileWorkAction', row: 'bibliography.untie', form: same, roles: ['anonymous', 'member', 'owner'] },
+  { action: 'src/app/admin/archive/record-actions.ts#addRecordWorkAction', row: 'bibliography.add (an archive record)', form: (i) => ({ personId: String(i.personId), role: String(i.role), 'work.kind': String((i.work as { kind: string }).kind), 'work.title': String((i.work as { title: string }).title) }), roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
+  { action: 'src/app/admin/archive/record-actions.ts#saveRecordWorkAction', row: 'bibliography.tie (an archive record)', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
+  { action: 'src/app/admin/archive/record-actions.ts#tieRecordWorkAction', row: 'bibliography.tie (an archive record)', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
+  { action: 'src/app/admin/archive/record-actions.ts#untieRecordWorkAction', row: 'bibliography.untie (an archive record)', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
+  {
+    action: 'src/app/people/[slug]/bibliography-actions.ts#removeProfileWorkAction',
+    row: 'bibliography.remove',
+    form: (i) => ({ id: String(i.entryId), reason: String(i.reason), slug: 'demo-matrix' }),
     roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'admin'],
   },
   {

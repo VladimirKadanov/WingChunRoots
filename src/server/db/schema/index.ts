@@ -16,6 +16,7 @@ export * from './organization-tools';
 export * from './organizations';
 export * from './passport';
 export * from './persons';
+export * from './bibliography';
 export * from './records';
 export * from './schools';
 export * from './system';

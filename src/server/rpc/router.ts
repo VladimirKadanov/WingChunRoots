@@ -122,6 +122,27 @@ import {
 } from '../services/invitations';
 import { claimGetInput, claimRequestInput, getClaimOption, requestProfileClaim } from '../services/profile-claims';
 import { archiveParts, archivePartsInput, endArchivePart, endPartInput, profileParts, profilePartsInput } from '../services/archive-parts';
+import {
+  addBibliographyEntry,
+  addBibliographyInput,
+  archiveBibliography,
+  archiveBibliographyInput,
+  myBibliography,
+  profileBibliography,
+  profileBibliographyInput,
+  removeBibliographyEntry,
+  removeBibliographyInput,
+  searchBibliography,
+  searchBibliographyInput,
+  tieBibliographyEntry,
+  tieBibliographyInput,
+  untieBibliographyEntry,
+  untieBibliographyInput,
+  updateBibliographyEntry,
+  updateBibliographyInput,
+  libraryCatalogue,
+  libraryInput,
+} from '../services/bibliography';
 import { archiveRanks, archiveRanksInput, archiveSetRanksInput, setArchiveRanks } from '../services/archive-ranks';
 import { archiveSetTeacherUnknownInput, archiveTeacherUnknown, archiveTeacherUnknownInput, setArchiveTeacherUnknown } from '../services/archive-teacher-unknown';
 import { addArchivePhoto, archiveAddPhotoInput, archiveMedia, archiveMediaInput, archiveSetProfilePhotoInput, archiveSetVideosInput, setArchiveProfilePhoto, setArchiveVideos } from '../services/archive-media';
@@ -345,7 +366,7 @@ import {
   testPayInput,
 } from '../services/billing';
 import { adminFederationTrial, adminTrialInput, endFederationTrial, endTrialInput, startFederationTrial, startTrialInput } from '../services/federation-trials';
-import { lineageCardSchema, lineageGraphSchema, lineagePathsSchema, personProfileSchema, profileLinksSchema, profilePartsSchema, studentsPageSchema, supporterSchema, profileVideosSchema } from '../dto/public';
+import { lineageCardSchema, lineageGraphSchema, lineagePathsSchema, personProfileSchema, profileLinksSchema, profilePartsSchema, profileBibliographySchema, librarySchema, studentsPageSchema, supporterSchema, profileVideosSchema } from '../dto/public';
 import { organizationListSchema, organizationPageSchema } from '../dto/organizations';
 import { commitImport, discardImport, getImport, importIdInput, importListInput, importPreviewInput, listImports, previewImport } from '../services/organization-import';
 import { insightsInput, organizationAnalytics, organizationHeatmap } from '../services/organization-insights';
@@ -557,6 +578,10 @@ export const router = {
       .route({ method: 'POST', path: '/profile/links/remove', summary: 'Remove one profile link with a reason its owner is sent (staff with a verified second factor); audited' })
       .input(removeProfileLinkInput)
       .handler(({ context, input }) => removeProfileLink(context.principal, input, context.meta)),
+    // ADR 0100: the books and articles on the account's own profile (free for every account).
+    bibliography: signedIn
+      .route({ method: 'GET', path: '/profile/bibliography', summary: "The books and articles on the account's own profile, and which of them it may edit" })
+      .handler(({ context }) => myBibliography(context.principal)),
     // ADR 0050: videos of a profile (YouTube or Vimeo links only), as many as the plan includes.
     videos: signedIn
       .route({ method: 'GET', path: '/profile/videos', summary: "The account's own profile videos and how many its plan shows" })
@@ -710,6 +735,12 @@ export const router = {
       .input(profilePartsInput)
       .output(profilePartsSchema)
       .handler(({ context, input }) => profileParts(context.principal, input)),
+    // ADR 0100: the books and articles of a public person, from the shared catalogue.
+    bibliography: base
+      .route({ method: 'GET', path: '/people/{slug}/bibliography', summary: 'The books and articles a public person wrote, that are about them or that mention them, with the other public people of each work (404 unless public)' })
+      .input(profileBibliographyInput)
+      .output(profileBibliographySchema)
+      .handler(({ context, input }) => profileBibliography(context.principal, input)),
     // ADR 0049: whether a member shows the Supporter badge (their choice, on a plan that includes it).
     supporter: base
       .route({ method: 'GET', path: '/people/{slug}/supporter', summary: "Whether a member shows the Supporter badge (their own choice, on a plan that includes it; 404 unless public)" })
@@ -1244,6 +1275,39 @@ export const router = {
       .handler(({ context, input }) => proposeRecordChange(context.principal, input, context.meta)),
   },
   // M10a: the archival edit (plan §6.6): only an archivist edits a record kept by the platform or unclaimed.
+  // ADR 0100: the books and articles catalogue. A work is entered once and tied to every profile it
+  // concerns; an account ties works to its own profile, the archive's staff to records no account owns.
+  bibliography: {
+    library: base
+      .route({ method: 'GET', path: '/bibliography/library', summary: 'One page of the public library: every work of the catalogue tied to a public person, newest first, with its public people; words, kind and language narrow it (30 a page)' })
+      .input(libraryInput)
+      .output(librarySchema)
+      .handler(({ context, input }) => libraryCatalogue(context.principal, input)),
+    search: signedIn
+      .route({ method: 'GET', path: '/bibliography/search', summary: 'Works of the catalogue whose title, English title, authors or ISBN match the words (at most 10; removed works left out)' })
+      .input(searchBibliographyInput)
+      .handler(({ context, input }) => searchBibliography(context.principal, input)),
+    add: signedIn
+      .route({ method: 'POST', path: '/bibliography/add', summary: "Enter a new book or article and tie it to a profile: the account's own, or (archivists and administrators) a record no account owns; refuses a second work with the same title and year unless allowDuplicate; audited" })
+      .input(addBibliographyInput)
+      .handler(({ context, input }) => addBibliographyEntry(context.principal, input, context.meta)),
+    update: signedIn
+      .route({ method: 'POST', path: '/bibliography/update', summary: "Change the details of a work (the account that entered it, or the archive's staff); every profile it is tied to shows the change; audited" })
+      .input(updateBibliographyInput)
+      .handler(({ context, input }) => updateBibliographyEntry(context.principal, input, context.meta)),
+    tie: signedIn
+      .route({ method: 'POST', path: '/bibliography/tie', summary: 'Tie a work of the catalogue to a profile, or change how it concerns the person (wrote it, about them, mentions them); audited' })
+      .input(tieBibliographyInput)
+      .handler(({ context, input }) => tieBibliographyEntry(context.principal, input, context.meta)),
+    untie: signedIn
+      .route({ method: 'POST', path: '/bibliography/untie', summary: 'Take a work off one profile; it stays in the catalogue; audited' })
+      .input(untieBibliographyInput)
+      .handler(({ context, input }) => untieBibliographyEntry(context.principal, input, context.meta)),
+    remove: staffWithSecondFactor
+      .route({ method: 'POST', path: '/bibliography/remove', summary: 'Take a work off every public page with a reason sent to the account that entered it (staff with a verified second factor); kept, never deleted; audited' })
+      .input(removeBibliographyInput)
+      .handler(({ context, input }) => removeBibliographyEntry(context.principal, input, context.meta)),
+  },
   archive: {
     get: staffWithSecondFactor
       .route({ method: 'GET', path: '/archive/{slug}', summary: 'A record for the archival edit, with its evidence (staff with a verified second factor)' })
@@ -1346,6 +1410,11 @@ export const router = {
       .route({ method: 'POST', path: '/archive-editor/parts/end', summary: 'End a part of the system entered in the archive by mistake, with a reason (kept, never deleted); audited' })
       .input(endPartInput)
       .handler(({ context, input }) => endArchivePart(context.principal, input, context.meta)),
+    // ADR 0100: the books and articles of a record, for the staff who keep the archive.
+    bibliography: staffWithSecondFactor
+      .route({ method: 'GET', path: '/archive-editor/records/{slug}/bibliography', summary: 'The books and articles tied to a record, and whether this staff member may change them (an archivist or an administrator; a record no account owns)' })
+      .input(archiveBibliographyInput)
+      .handler(({ context, input }) => archiveBibliography(context.principal, input)),
     // Tester feedback 2026-12-12 (docs/adr/0094-archive-ranks.md): the ranks of a record without an owner.
     ranks: staffWithSecondFactor
       .route({ method: 'GET', path: '/archive-editor/records/{slug}/ranks', summary: 'The ranks the archive recorded on a record, the latest first, and whether this staff member may change them (an archivist or an administrator)' })

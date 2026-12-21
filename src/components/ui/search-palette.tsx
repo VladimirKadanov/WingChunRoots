@@ -137,6 +137,8 @@ const PAGES: readonly { label: string; href: string }[] = [
   { label: 'Plans', href: '/plans' },
   // ADR 0051: the list of organizations.
   { label: 'Organizations', href: '/organizations' },
+  // ADR 0100: the public library of books and articles.
+  { label: 'Library', href: '/library' },
   { label: 'Your dashboard', href: '/dashboard' },
   // M09: teacher requests.
   { label: 'Your teachers', href: '/dashboard/teachers' },

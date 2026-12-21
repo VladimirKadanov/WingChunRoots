@@ -3,7 +3,8 @@
 // The Server Actions of a record's page for the staff who keep the archive (owner feedback
 // 2026-12-11, docs/adr/0092-archive-records-public.md): thin wrappers over archiveEditor.publishRecord,
 // archiveEditor.addPhoto, archiveEditor.setProfilePhoto, gallery.remove, archiveEditor.setVideos,
-// archiveEditor.setRanks (ADR 0094), archiveEditor.endPart (ADR 0095) and archiveEditor.setTeacherUnknown (ADR 0098)
+// archiveEditor.setRanks (ADR 0094), archiveEditor.endPart (ADR 0095), archiveEditor.setTeacherUnknown (ADR 0098)
+// and bibliography.add, .update, .tie and .untie (ADR 0100)
 // (src/server/rpc/parity.ts), called in-process with this request's session, so the forms and
 // /api/v1 run the same checks. The forms are Server Components: every answer goes back through the
 // page (keepFormResult), opened at the form's message or, on success, at the outcome note.
@@ -13,14 +14,16 @@ import { randomBytes } from 'node:crypto';
 import { headers } from 'next/headers';
 import { redirect, unstable_rethrow } from 'next/navigation';
 
+import { addFormId, editFormId, SEARCH_PARAM, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
 import { atOutcome } from '@/components/relationships/outcome-id';
+import { postedWork, workInput } from '@/lib/bibliography-form';
 import { textValue } from '@/lib/form-data';
 import { type FormState, outcomeTarget } from '@/lib/form-state';
 import { getRequestPrincipal } from '@/server/auth/web';
 import { keepFormResult } from '@/server/forms/flash';
 import { formStateFromFailure, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
-import { RECORD_PART_END_FORM, RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_RANK_ROWS, RECORD_RANKS_FORM, RECORD_TEACHER_UNKNOWN_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM } from './form-ids';
+import { RECORD_PART_END_FORM, RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_RANK_ROWS, RECORD_RANKS_FORM, RECORD_TEACHER_UNKNOWN_FORM, RECORD_VIDEO_ROWS, RECORD_VIDEOS_FORM, RECORD_WORKS_PREFIX } from './form-ids';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-z0-9-]{1,120}$/;
@@ -40,8 +43,11 @@ async function client() {
 }
 
 /** Runs one call; a refusal goes back to its form on the record's page, a success to the outcome. */
-async function run(form: FormData, formName: string, values: Record<string, string>, call: (c: Awaited<ReturnType<typeof client>>) => Promise<string>): Promise<never> {
+async function run(form: FormData, formName: string, values: Record<string, string>, call: (c: Awaited<ReturnType<typeof client>>) => Promise<string>, keepSearch = false): Promise<never> {
   const page = recordPage(form);
+  // A tie found by a catalogue search fails back to the page with that search, where its form is.
+  const query = keepSearch ? textValue(form, SEARCH_PARAM, 200) : '';
+  const failPage = query && page.startsWith('/admin/review/records/') ? `${page}?${SEARCH_PARAM}=${encodeURIComponent(query)}` : page;
   let done: string;
   try {
     done = await call(await client());
@@ -50,7 +56,7 @@ async function run(form: FormData, formName: string, values: Record<string, stri
     if (rpcErrorCode(error) === 'UNAUTHORIZED') redirect(`/sign-in?next=${encodeURIComponent(page)}`);
     if (rpcErrorCode(error) === 'SECOND_FACTOR_REQUIRED') redirect(`/account/security?next=${encodeURIComponent(page)}`);
     const state = formStateFromFailure(error, values);
-    return keepFormResult({ form: formName, page, anchor: outcomeTarget(formName, state, true) }, state);
+    return keepFormResult({ form: formName, page: failPage, anchor: outcomeTarget(formName, state, true) }, state);
   }
   redirect(doneAt(page, done));
 }
@@ -201,5 +207,46 @@ export async function saveRecordTeacherUnknownAction(_previous: FormState, form:
       publicSource: unknown ? values.publicSource || null : null,
     });
     return !result.changed ? 'unchanged' : unknown ? 'teacher-unknown' : 'teacher-unknown-cleared';
+  });
+}
+
+// --- Books and articles (ADR 0100) ----------------------------------------------------------------
+
+/** "Add the work" (bibliography.add): a new work of the catalogue, tied to this record. */
+export async function addRecordWorkAction(_previous: FormState, form: FormData): Promise<void> {
+  const posted = postedWork(form);
+  await run(form, addFormId(RECORD_WORKS_PREFIX), posted.values, async (c) => {
+    await c.bibliography.add({ personId: uuid(form, 'personId'), role: posted.role, work: workInput(posted.work), allowDuplicate: posted.allowDuplicate });
+    return 'work-added';
+  });
+}
+
+/** "Save" of one work (bibliography.update when its details are on the form, then bibliography.tie for the role). */
+export async function saveRecordWorkAction(_previous: FormState, form: FormData): Promise<void> {
+  const posted = postedWork(form);
+  const entryId = uuid(form, 'entryId');
+  await run(form, editFormId(RECORD_WORKS_PREFIX, entryId), posted.values, async (c) => {
+    if (form.get('details') === '1') await c.bibliography.update({ entryId, work: workInput(posted.work) });
+    await c.bibliography.tie({ personId: uuid(form, 'personId'), entryId, role: posted.role });
+    return 'work-saved';
+  });
+}
+
+/** "Add to this profile" (bibliography.tie): a work found in the catalogue. */
+export async function tieRecordWorkAction(_previous: FormState, form: FormData): Promise<void> {
+  const role = textValue(form, 'role', 20);
+  const entryId = uuid(form, 'entryId');
+  await run(form, tieFormId(RECORD_WORKS_PREFIX, entryId), { role }, async (c) => {
+    await c.bibliography.tie({ personId: uuid(form, 'personId'), entryId, role });
+    return 'work-tied';
+  }, true);
+}
+
+/** "Remove from this profile" (bibliography.untie): the work stays in the catalogue. */
+export async function untieRecordWorkAction(_previous: FormState, form: FormData): Promise<void> {
+  const entryId = uuid(form, 'entryId');
+  await run(form, untieFormId(RECORD_WORKS_PREFIX, entryId), {}, async (c) => {
+    await c.bibliography.untie({ personId: uuid(form, 'personId'), entryId });
+    return 'work-untied';
   });
 }

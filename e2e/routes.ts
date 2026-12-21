@@ -141,6 +141,8 @@ export const ROUTES: readonly AppRoute[] = [
   // the exclusive run); and the administrators' list. Not key screens yet: their baselines come
   // from a CI run (docs/plan/M15-organizations.md).
   { path: '/organizations', name: 'organizations', status: 200, milestone: 'M15' },
+  // ADR 0100: the public library of books and articles (empty in the demo data).
+  { path: '/library', name: 'library', status: 200, milestone: 'bibliography-2026-12' },
   { path: '/organizations/demo-federation-north', name: 'organization', status: 200, milestone: 'M15' },
   { path: '/organizations/demo-not-an-organization', name: 'organization-not-listed', status: 200, milestone: 'M15' },
   { path: '/dashboard/organization', name: 'dashboard-organization', status: 200, milestone: 'M15', signInAs: 'user' },
