@@ -137,21 +137,18 @@ test('@claim a visitor asks to claim an unclaimed profile: sign-in and back, the
   await Promise.all([context.close(), admin.context.close()]);
 });
 
-test('@claim refusals in plain words: an account with a profile, a claimed profile, a historical record; the form works without JavaScript', async ({ browser }) => {
+test('@claim refusals in plain words: an account with a profile (offered to join), a claimed profile, a historical record; the form works without JavaScript', async ({ browser }) => {
   test.setTimeout(90_000);
   const target = await claimableRecord();
 
-  // An account with its own profile: told why, no form.
+  // An account with its own profile: told so, and (ADR 0099) offered to join the record to it
+  // instead of claiming it; the plain claim stays refused (the API check below).
   const member = await newClient(browser);
   await signInAs(member.page, 'demo-pending');
   await member.page.goto(`/people/${target.slug}/claim`);
-  await expect(visible(member.page.getByTestId('claim-refusal'))).toContainText('already has its own profile');
-  // ADR 0056: not a dead end: the record can be reported as a second profile of them.
-  await visible(member.page.getByTestId('claim-report-duplicate')).click();
-  await member.page.waitForURL((u) => u.pathname === `/people/${target.slug}/report` && u.searchParams.get('reason') === 'misleading');
-  await expect(visible(member.page.getByLabel('Reason'))).toHaveValue('misleading');
-  await member.page.goto(`/people/${target.slug}/claim`);
-  await expect(member.page.getByTestId('claim-form')).toHaveCount(0);
+  await expect(visible(member.page.getByTestId('claim-join-explainer'))).toContainText('Your account has a profile of its own');
+  await expect(visible(member.page.getByRole('button', { name: 'Ask to join it to my profile' }))).toBeVisible();
+  await expect(member.page.getByRole('button', { name: 'Send the claim' })).toHaveCount(0);
   // A claimed profile offers no claim, and its claim page says why.
   await member.page.goto('/people/demo-two-lineages');
   await expect(visible(member.page.getByRole('heading', { level: 1 }))).toBeVisible();
