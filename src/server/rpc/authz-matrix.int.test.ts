@@ -821,6 +821,7 @@ const ROWS: Row[] = [
   // ADR 0100: books and articles. The public list is the same for everyone; an account adds works to
   // its own profile (free), the archive's staff to a record no account owns; moderators remove a work.
   { path: 'people.bibliography', make: async () => ({ input: { slug: (await verifiedLink()).teacher.slug! } }), expect: everyone },
+  { path: 'bibliography.library', make: () => ({ input: { q: 'demo' } }), expect: everyone },
   { path: 'profile.bibliography', make: async () => ({ owner: await actor('works-own'), input: undefined }), expect: { ...signedInOnly, owner: 'ok', member: 'ok' } },
   { path: 'bibliography.search', make: () => ({ input: { q: 'demo matrix' } }), expect: own() },
   {

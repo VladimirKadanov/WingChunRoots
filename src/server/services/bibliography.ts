@@ -27,7 +27,7 @@ import * as z from 'zod';
 import { writeAudit } from '../audit';
 import { hasStaff2FA, requireStaff2FA, requireUser } from '../auth/guards';
 import type { Principal } from '../auth/principal';
-import { invalidatePublic, personTag, tagCacheEntry } from '../cache';
+import { invalidatePublic, LIBRARY_TAG, personTag, tagCacheEntry } from '../cache';
 import { getDb } from '../db';
 import { person, bibliographyEntry, bibliographyPerson } from '../db/schema';
 import {
@@ -43,7 +43,7 @@ import {
   BIBLIOGRAPHY_PER_PERSON_MAX,
 } from '../db/schema/common';
 import { SLUG_PATTERN } from '../db/schema/persons';
-import { type ProfileBibliographyDto, toPublicProfileBibliography } from '../dto/public';
+import { LIBRARY_PAGE_SIZE, type LibraryDto, type ProfileBibliographyDto, toPublicLibrary, toPublicProfileBibliography } from '../dto/public';
 import type { Executor } from '../entitlements/access';
 import { BIBLIOGRAPHY_LANGS } from '../../lib/bibliography-langs';
 import { ARCHIVE_EDITOR_ROLES, requireArchiveEditor } from './archive-editor';
@@ -97,6 +97,12 @@ const workInput = z.object({
 });
 
 export const profileBibliographyInput = z.object({ slug: z.string().min(1).max(120) });
+export const libraryInput = z.object({
+  q: z.string().max(200).optional(),
+  kind: z.string().max(20).optional(),
+  lang: z.string().max(20).optional(),
+  page: z.coerce.number().int().optional(),
+});
 export const archiveBibliographyInput = z.object({ slug });
 export const searchBibliographyInput = z.object({
   q: z.string().max(200),
@@ -441,6 +447,111 @@ export async function profileBibliography(_principal: Principal | null, raw: z.i
   return answer;
 }
 
+/** The words of a search: lower case, at most six, empty when they hold fewer than two letters. */
+function searchWords(q: string): string[] {
+  const words = oneLine(q)
+    .toLowerCase()
+    .split(' ')
+    .filter((w) => w.length > 0)
+    .slice(0, 6);
+  return words.join('').length < 2 ? [] : words;
+}
+
+const likeOf = (w: string) => `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+async function cachedLibrary(words: string[], kind: BibliographyKind | null, lang: string | null, page: number): Promise<LibraryDto> {
+  'use cache';
+  cacheLife('minutes');
+  const db = getDb();
+  // A work is in the library while it is not removed and at least one public person is tied to it.
+  const conditions = [
+    sql`w.removed_at IS NULL`,
+    sql`EXISTS (SELECT 1 FROM bibliography_person t JOIN v_public_person v ON v.id = t.person_id WHERE t.entry_id = w.id)`,
+    ...words.map(
+      (word) =>
+        sql`(lower(w.title) LIKE ${likeOf(word)} OR lower(coalesce(w.title_en, '')) LIKE ${likeOf(word)} OR lower(coalesce(w.authors, '')) LIKE ${likeOf(word)} OR lower(coalesce(w.container, '')) LIKE ${likeOf(word)} OR coalesce(w.isbn, '') = ${word.replace(/[\s-]/g, '').toUpperCase()} OR coalesce(w.year::text, '') = ${word})`,
+    ),
+  ];
+  const filtered = [...conditions, ...(kind ? [sql`w.kind = ${kind}`] : []), ...(lang ? [sql`w.lang = ${lang}`] : [])];
+  const where = sql.join(filtered, sql` AND `);
+  const [counted, rows, langs] = await Promise.all([
+    db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM bibliography_entry w WHERE ${where}`),
+    db.execute<{
+      id: string;
+      kind: BibliographyKind;
+      title: string;
+      lang: string | null;
+      title_en: string | null;
+      authors: string | null;
+      year: number | null;
+      container: string | null;
+      isbn: string | null;
+      url: string | null;
+      note: string | null;
+    }>(sql`
+      SELECT w.id, w.kind, w.title, w.lang, w.title_en, w.authors, w.year, w.container, w.isbn, w.url, w.note
+        FROM bibliography_entry w
+       WHERE ${where}
+       ORDER BY w.year DESC NULLS LAST, lower(w.title), w.id
+       LIMIT ${LIBRARY_PAGE_SIZE} OFFSET ${(page - 1) * LIBRARY_PAGE_SIZE}`),
+    db.execute<{ lang: string }>(sql`SELECT DISTINCT w.lang FROM bibliography_entry w WHERE ${sql.join(conditions.slice(0, 2), sql` AND `)} AND w.lang IS NOT NULL ORDER BY w.lang`),
+  ]);
+  const ids = rows.rows.map((r) => r.id);
+  const people = ids.length
+    ? await db.execute<{ entry_id: string; id: string; slug: string; display_name: string; role: BibliographyRole }>(sql`
+        SELECT t.entry_id, o.id, o.slug, o.display_name, t.role
+          FROM bibliography_person t
+          JOIN v_public_person o ON o.id = t.person_id
+         WHERE t.entry_id IN (${sql.join(
+           ids.map((id) => sql`${id}::uuid`),
+           sql`, `,
+         )})
+         ORDER BY t.role, o.display_name, o.slug`)
+    : { rows: [] };
+  tagCacheEntry([LIBRARY_TAG, ...people.rows.map((r) => personTag(r.id))]);
+  const byWork = new Map<string, { slug: string; displayName: string; role: BibliographyRole }[]>();
+  for (const o of people.rows) {
+    const list = byWork.get(o.entry_id) ?? [];
+    list.push({ slug: o.slug, displayName: o.display_name, role: o.role });
+    byWork.set(o.entry_id, list);
+  }
+  return toPublicLibrary({
+    works: rows.rows.map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      title: r.title,
+      lang: r.lang,
+      titleEn: r.title_en,
+      authors: r.authors,
+      year: r.year,
+      container: r.container,
+      isbn: r.isbn,
+      url: r.url,
+      note: r.note,
+      people: byWork.get(r.id) ?? [],
+    })),
+    total: counted.rows[0]?.n ?? 0,
+    page,
+    pageSize: LIBRARY_PAGE_SIZE,
+    langs: langs.rows.map((r) => r.lang),
+  });
+}
+
+/**
+ * library.list: one page of the public library, every work of the catalogue on a public profile,
+ * the newest first; words search the title, English title, authors, publisher or journal, ISBN
+ * and year; a kind or a language narrows it. An unknown kind or language, or a page past the end,
+ * is read as none (all works, the first page).
+ */
+export async function libraryCatalogue(_principal: Principal | null, raw: z.input<typeof libraryInput>): Promise<LibraryDto> {
+  const parsed = libraryInput.safeParse(raw ?? {});
+  const input = parsed.success ? parsed.data : {};
+  const kind = (BIBLIOGRAPHY_KINDS as readonly string[]).includes(input.kind ?? '') ? (input.kind as BibliographyKind) : null;
+  const lang = BIBLIOGRAPHY_LANGS.includes(input.lang ?? '') ? input.lang! : null;
+  const page = input.page && input.page >= 1 && input.page <= 1000 ? input.page : 1;
+  return cachedLibrary(searchWords(input.q ?? ''), kind, lang, page);
+}
+
 // --- Changes -----------------------------------------------------------------------------------
 
 /** The people a work is tied to, for the cache tags of their profiles. */
@@ -496,7 +607,7 @@ export async function addBibliographyEntry(principal: Principal | null, raw: z.i
     });
     return { id: created!.id, personId: profile.id };
   });
-  invalidatePublic([personTag(result.personId)], 'procedure');
+  invalidatePublic([LIBRARY_TAG, personTag(result.personId)], 'procedure');
   return { id: result.id };
 }
 
@@ -537,7 +648,7 @@ export async function updateBibliographyEntry(principal: Principal | null, raw: 
     });
     return { changed: true, people: await tiedPeople(tx, row.id) };
   });
-  if (outcome.changed) invalidatePublic(outcome.people.map(personTag), 'procedure');
+  if (outcome.changed) invalidatePublic([LIBRARY_TAG, ...outcome.people.map(personTag)], 'procedure');
   return { id: parsed.data.entryId, changed: outcome.changed };
 }
 
@@ -583,7 +694,7 @@ export async function tieBibliographyEntry(principal: Principal | null, raw: z.i
     // Every profile of the work lists the others ("Also on the profiles of"): all of them change.
     return { changed: true, people: [profile.id, ...(await tiedPeople(tx, work.id))] };
   });
-  if (outcome.changed) invalidatePublic(outcome.people.map(personTag), 'procedure');
+  if (outcome.changed) invalidatePublic([LIBRARY_TAG, ...outcome.people.map(personTag)], 'procedure');
   return { id: parsed.data.entryId, changed: outcome.changed };
 }
 
@@ -616,7 +727,7 @@ export async function untieBibliographyEntry(principal: Principal | null, raw: z
     });
     return { changed: true, people: [profile.id, ...(await tiedPeople(tx, parsed.data.entryId))] };
   });
-  if (outcome.changed) invalidatePublic(outcome.people.map(personTag), 'procedure');
+  if (outcome.changed) invalidatePublic([LIBRARY_TAG, ...outcome.people.map(personTag)], 'procedure');
   return { id: parsed.data.entryId, changed: outcome.changed };
 }
 
@@ -653,7 +764,7 @@ export async function removeBibliographyEntry(principal: Principal | null, raw: 
     if (row.createdBy && row.createdBy !== p.user.id) await notify(tx, row.createdBy, 'content.removed', { content: 'bibliography_entry', reason }, { key: `content.removed:bibliography_entry:${row.id}` });
     return { removed: true, people: await tiedPeople(tx, row.id) };
   });
-  if (outcome.removed) invalidatePublic(outcome.people.map(personTag), 'procedure');
+  if (outcome.removed) invalidatePublic([LIBRARY_TAG, ...outcome.people.map(personTag)], 'procedure');
   return { id: parsed.data.entryId, removed: outcome.removed };
 }
 

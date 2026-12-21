@@ -92,6 +92,11 @@ export function ProfileBibliography({
       <Group title={`Written by ${name}`} works={works.filter((w) => w.role === 'author')} />
       <Group title={`About ${name}`} works={works.filter((w) => w.role === 'about')} />
       <Group title={`Mentioning ${name}`} works={works.filter((w) => w.role === 'mentioned')} />
+      <p className="text-sm">
+        <Link href="/library" className="link inline-flex min-h-11 items-center" data-testid="profile-works-library">
+          Browse the whole library
+        </Link>
+      </p>
       {staff && works.length > 0 ? (
         <section aria-labelledby="works-moderation" className="grid gap-3 rounded-sm border border-border-strong p-4" data-testid="profile-works-moderation">
           <h3 id="works-moderation" className="font-display text-lg">

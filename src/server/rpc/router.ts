@@ -140,6 +140,8 @@ import {
   untieBibliographyInput,
   updateBibliographyEntry,
   updateBibliographyInput,
+  libraryCatalogue,
+  libraryInput,
 } from '../services/bibliography';
 import { archiveRanks, archiveRanksInput, archiveSetRanksInput, setArchiveRanks } from '../services/archive-ranks';
 import { archiveSetTeacherUnknownInput, archiveTeacherUnknown, archiveTeacherUnknownInput, setArchiveTeacherUnknown } from '../services/archive-teacher-unknown';
@@ -364,7 +366,7 @@ import {
   testPayInput,
 } from '../services/billing';
 import { adminFederationTrial, adminTrialInput, endFederationTrial, endTrialInput, startFederationTrial, startTrialInput } from '../services/federation-trials';
-import { lineageCardSchema, lineageGraphSchema, lineagePathsSchema, personProfileSchema, profileLinksSchema, profilePartsSchema, profileBibliographySchema, studentsPageSchema, supporterSchema, profileVideosSchema } from '../dto/public';
+import { lineageCardSchema, lineageGraphSchema, lineagePathsSchema, personProfileSchema, profileLinksSchema, profilePartsSchema, profileBibliographySchema, librarySchema, studentsPageSchema, supporterSchema, profileVideosSchema } from '../dto/public';
 import { organizationListSchema, organizationPageSchema } from '../dto/organizations';
 import { commitImport, discardImport, getImport, importIdInput, importListInput, importPreviewInput, listImports, previewImport } from '../services/organization-import';
 import { insightsInput, organizationAnalytics, organizationHeatmap } from '../services/organization-insights';
@@ -1276,6 +1278,11 @@ export const router = {
   // ADR 0100: the books and articles catalogue. A work is entered once and tied to every profile it
   // concerns; an account ties works to its own profile, the archive's staff to records no account owns.
   bibliography: {
+    library: base
+      .route({ method: 'GET', path: '/bibliography/library', summary: 'One page of the public library: every work of the catalogue tied to a public person, newest first, with its public people; words, kind and language narrow it (30 a page)' })
+      .input(libraryInput)
+      .output(librarySchema)
+      .handler(({ context, input }) => libraryCatalogue(context.principal, input)),
     search: signedIn
       .route({ method: 'GET', path: '/bibliography/search', summary: 'Works of the catalogue whose title, English title, authors or ISBN match the words (at most 10; removed works left out)' })
       .input(searchBibliographyInput)

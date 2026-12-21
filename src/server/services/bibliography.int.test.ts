@@ -18,6 +18,7 @@ import {
   addBibliographyEntry,
   archiveBibliography,
   cleanIsbn,
+  libraryCatalogue,
   myBibliography,
   profileBibliography,
   removeBibliographyEntry,
@@ -178,6 +179,22 @@ describe('books and articles (ADR 0100)', () => {
     const hits = (await searchBibliography(other.principal, { q: seen, personId: record.id })).hits;
     expect(hits).toHaveLength(1);
     expect(hits[0]?.tied).toBe(false);
+  });
+
+  it('lists in the public library only works on a public profile, searched and filtered', async () => {
+    const record = await publicRecord('Demo Library Record');
+    const hidden = await member('works-library-hidden', { hidden: true });
+    const stem = title('Demo Shelf');
+    await addBibliographyEntry(archivist.principal, { personId: record.id, role: 'about', work: { kind: 'article', title: `${stem} Seen`, lang: 'en', year: '1987' } }, meta);
+    await addBibliographyEntry(hidden.principal, { personId: hidden.personId, role: 'author', work: { kind: 'book', title: `${stem} Unseen` } }, meta);
+    const found = await libraryCatalogue(null, { q: stem });
+    expect(found.works.map((w) => w.title)).toEqual([`${stem} Seen`]);
+    expect(found.works[0]?.people).toEqual([expect.objectContaining({ slug: record.slug, role: 'about' })]);
+    expect(found.langs).toContain('en');
+    expect((await libraryCatalogue(null, { q: stem, kind: 'book' })).works).toHaveLength(0);
+    expect((await libraryCatalogue(null, { q: `${stem} 1987`, kind: 'article', lang: 'en' })).total).toBe(1);
+    // Unknown filters and pages read as none.
+    expect((await libraryCatalogue(null, { q: stem, kind: 'poem', lang: 'xx', page: -3 })).page).toBe(1);
   });
 
   it('lets the moderators take a work off every public page, telling the account that entered it', async () => {

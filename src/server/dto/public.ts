@@ -346,6 +346,25 @@ export function toPublicProfileBibliography(value: ProfileBibliographyDto): Prof
   return profileBibliographySchema.parse(value);
 }
 
+/**
+ * ADR 0100: one page of the public library: the works of the catalogue tied to at least one public
+ * person (never a removed work or who entered it), each with its public people, and the languages
+ * the library holds, for the filter.
+ */
+export const LIBRARY_PAGE_SIZE = 30;
+export const librarySchema = z.object({
+  works: z.array(bibliographyRowSchema.omit({ role: true })),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  langs: z.array(z.string()),
+});
+export type LibraryDto = z.infer<typeof librarySchema>;
+
+export function toPublicLibrary(value: LibraryDto): LibraryDto {
+  return librarySchema.parse(value);
+}
+
 /** ADR 0049: whether a public person shows the Supporter badge. */
 export const supporterSchema = z.object({ supporter: z.boolean() });
 export type SupporterDto = z.infer<typeof supporterSchema>;
