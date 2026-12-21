@@ -35,6 +35,7 @@ import { requestMeta } from './services/context';
 import { openEventPoster } from './services/events';
 import { openCertificate } from './services/passport';
 import { openOrganizationPhoto } from './services/organization-photos';
+import { openBibliographyCover } from './services/bibliography-covers';
 import { openPhoto, photoEtag } from './services/photos';
 import { openSchoolPhoto } from './services/school-photos';
 import { type ObjectStore, StorageError } from './storage';
@@ -71,9 +72,10 @@ export interface PhotoRequestOptions {
    * the default) or a school's (logo and room photos, GET /api/school-photos/...). Both follow
    * the same headers and read rules. M17: an event's poster (GET /api/event-posters/...). M19: a
    * passport's certificate (GET /api/certificates/...), from the private store. ADR 0052: an
-   * organization's logo or banner (GET /api/organization-photos/...).
+   * organization's logo or banner (GET /api/organization-photos/...). ADR 0101: a book's or an
+   * article's cover (GET /api/bibliography-covers/...).
    */
-  kind?: 'person' | 'school' | 'event' | 'certificate' | 'organization';
+  kind?: 'person' | 'school' | 'event' | 'certificate' | 'organization' | 'bibliography';
 }
 
 export async function handlePhotoRequest(
@@ -93,7 +95,9 @@ export async function handlePhotoRequest(
             ? openEventPoster
             : options.kind === 'certificate'
               ? openCertificate
-              : openPhoto;
+              : options.kind === 'bibliography'
+                ? openBibliographyCover
+                : openPhoto;
     const photo = await open(principal, address, options.store, {
       ifNoneMatch: request.headers.get('if-none-match'),
       timeoutMs: options.timeoutMs,

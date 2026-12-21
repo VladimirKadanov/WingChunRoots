@@ -14,7 +14,7 @@ export type StoreName = 'evidence' | 'media';
 
 export interface ObjectFamily {
   /** Short, stable name: the first field of a row line and the label in the drill's summary. */
-  id: 'evidence' | 'certificate' | 'person_photo' | 'school_photo' | 'organization_photo' | 'event_poster';
+  id: 'evidence' | 'certificate' | 'person_photo' | 'school_photo' | 'organization_photo' | 'event_poster' | 'bibliography_cover';
   /** The table and column that hold the storage key (scripts/lib/object-families.test.ts matches them against the schema). */
   table: string;
   column: string;
@@ -101,6 +101,16 @@ export const OBJECT_FAMILIES: readonly ObjectFamily[] = [
     hashed: 'full',
     prefix: 'photos',
     select: `SELECT 'event_poster|' || id || '|' || poster_storage_key || '|' || poster_sha256 || '|${WEBP}|96,512,full' AS line FROM event WHERE poster_storage_key IS NOT NULL AND poster_sha256 IS NOT NULL`,
+  },
+  {
+    // ADR 0101: a book's or an article's cover (the whole cover on a transparent square, 96 and 512).
+    id: 'bibliography_cover',
+    table: 'bibliography_entry',
+    column: 'cover_storage_key',
+    store: 'media',
+    hashed: '512',
+    prefix: 'photos',
+    select: `SELECT 'bibliography_cover|' || id || '|' || cover_storage_key || '|' || cover_sha256 || '|${WEBP}|96,512' AS line FROM bibliography_entry WHERE cover_storage_key IS NOT NULL AND cover_sha256 IS NOT NULL`,
   },
 ] as const;
 

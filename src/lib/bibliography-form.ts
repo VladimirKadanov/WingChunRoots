@@ -1,6 +1,7 @@
 // The fields of a books-and-articles form (ADR 0100), read from a post the same way on the archive's
 // record page and on /dashboard/profile: the details of a work (`work.<field>`), how it concerns the
-// person (`role`) and "It is a different work" (`allowDuplicate`). Pure TypeScript.
+// person (`role`) and "It is a different work" (`allowDuplicate`); ADR 0101: the cover picture
+// (`cover`, a file) and "Remove the cover picture" (`coverRemove`). Pure TypeScript.
 
 export const WORK_FIELDS = ['kind', 'title', 'lang', 'titleEn', 'authors', 'year', 'container', 'isbn', 'url', 'note'] as const;
 export type WorkField = (typeof WORK_FIELDS)[number];
@@ -45,4 +46,11 @@ export function workInput(work: Record<WorkField, string>) {
     url: orNull(work.url),
     note: orNull(work.note),
   };
+}
+
+/** ADR 0101: the cover picture of a post: a chosen file (null when none was chosen) and "Remove the cover picture". */
+export function postedCover(form: FormData): { file: File | null; remove: boolean } {
+  const value = form.get('cover');
+  const file = typeof value === 'object' && value !== null && value.size > 0 ? value : null;
+  return { file, remove: form.get('coverRemove') === '1' };
 }

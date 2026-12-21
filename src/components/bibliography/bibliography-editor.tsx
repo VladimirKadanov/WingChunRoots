@@ -184,6 +184,23 @@ function DetailFields({ t, locale, form, state, work }: { t: Translate; locale: 
   );
 }
 
+/** ADR 0101: an optional cover picture; on a work that has one, "Remove the cover picture" too. */
+function CoverField({ t, form, state, hasCover }: { t: Translate; form: string; state: FormState; hasCover: boolean }) {
+  return (
+    <div className="grid gap-2">
+      <Field t={t} form={form} name="cover" label={hasCover ? t('New cover picture') : t('Cover picture')} hint={t('A JPEG, PNG or WebP of at most 5 MB: the front of the book or the first page of the article.')} state={state} optional>
+        {(props) => <input {...props} name="cover" type="file" accept="image/jpeg,image/png,image/webp" className="min-h-11 text-ui file:mr-3 file:min-h-11 file:rounded-sm file:border file:border-border-strong file:bg-surface-1 file:px-4" data-testid="works-cover-input" />}
+      </Field>
+      {hasCover ? (
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-ui">
+          <input type="checkbox" name="coverRemove" value="1" className="size-6" data-testid="works-cover-remove" />
+          {t('Remove the cover picture')}
+        </label>
+      ) : null}
+    </div>
+  );
+}
+
 function Entry({ t, locale, view, entry, forms, states }: { t: Translate; locale: string; view: BibliographyView; entry: BibliographyEditorEntry; forms: BibliographyForms; states: ReadonlyMap<string, FormState> }) {
   const editForm = editFormId(forms.prefix, entry.id);
   const untieForm = untieFormId(forms.prefix, entry.id);
@@ -204,7 +221,7 @@ function Entry({ t, locale, view, entry, forms, states }: { t: Translate; locale
           {entry.removed ? null : (
             <details open={editState.status === 'error' || undefined} className="min-w-0 grow basis-full">
               <summary className="link inline-flex min-h-11 cursor-pointer items-center">{t('Change')}</summary>
-              <form id={editForm} action={forms.save.bind(null, IDLE)} noValidate className="mt-2 grid gap-4" data-testid="works-edit-form">
+              <form id={editForm} action={forms.save.bind(null, IDLE)} encType="multipart/form-data" noValidate className="mt-2 grid gap-4" data-testid="works-edit-form">
                 <Message t={t} form={editForm} state={editState} />
                 <input type="hidden" name="personId" value={view.personId} />
                 <input type="hidden" name="slug" value={view.slug} />
@@ -215,6 +232,7 @@ function Entry({ t, locale, view, entry, forms, states }: { t: Translate; locale
                     <input type="hidden" name="details" value="1" />
                     {entry.otherProfiles > 0 ? <p className="text-sm text-fg-muted">{t('A change of the details shows on every profile the work is on.')}</p> : null}
                     <DetailFields t={t} locale={locale} form={editForm} state={editState} work={entry} />
+                    <CoverField t={t} form={editForm} state={editState} hasCover={entry.cover !== null} />
                   </>
                 ) : (
                   <p className="text-sm text-fg-muted">{t('Someone else entered this work: only they, or the archive, change its details.')}</p>
@@ -353,12 +371,13 @@ export function BibliographyEditor({
             <h3 id={`${addForm}-heading`} className="font-display text-lg">
               {t('Enter a new work')}
             </h3>
-            <form id={addForm} action={forms.add.bind(null, IDLE)} noValidate className="grid gap-4" data-testid="works-add-form">
+            <form id={addForm} action={forms.add.bind(null, IDLE)} encType="multipart/form-data" noValidate className="grid gap-4" data-testid="works-add-form">
               <Message t={t} form={addForm} state={addState} />
               <input type="hidden" name="personId" value={view.personId} />
               <input type="hidden" name="slug" value={view.slug} />
               <RoleField t={t} form={addForm} state={addState} value="author" />
               <DetailFields t={t} locale={locale} form={addForm} state={addState} work={null} />
+              <CoverField t={t} form={addForm} state={addState} hasCover={false} />
               {addState.status === 'error' && addState.fields?.['work.title']?.startsWith('A work with this title') ? (
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 text-ui">
                   <input type="checkbox" name="allowDuplicate" value="on" className="size-6" />

@@ -42,6 +42,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 /** What the last books-and-articles change did (the `works-done` of the address, ADR 0100). */
 const WORKS_DONE: Readonly<Record<string, string>> = {
   added: 'The work is added to the catalogue and to your profile.',
+  'added-no-cover': 'The work is added to the catalogue and to your profile, but its cover picture could not be used. Open Change under the work to choose another picture.',
   saved: 'The work is saved.',
   tied: 'The work is added to your profile.',
   untied: 'The work is off your profile. It stays in the catalogue.',

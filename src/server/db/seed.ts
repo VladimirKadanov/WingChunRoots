@@ -26,6 +26,7 @@ import { contentHash, withClient } from './admin';
 import { type DemoCertificateFile, writeDemoCertificates } from './seed-certificates';
 import { type DemoPhoto, writeDemoPhotos } from './seed-photos';
 import { assertNotProduction, assertSafeToReset, redactUrl } from './env';
+import { uuidv7FromParts } from './ids';
 import { assertWipeAllowed } from './wipe-guard';
 import {
   auditLog,
@@ -414,6 +415,29 @@ async function load(
         updatedAt: ph.createdAt,
       })),
   );
+  // ADR 0101 (D20): one fictional demo book about a demo person, with its generated cover.
+  const cover = photos.find((ph) => ph.role === 'bibliography_cover' && personIds.has(ph.slug));
+  if (cover) {
+    await insert(bibliographyEntry, [
+      {
+        id: cover.id,
+        kind: 'book' as const,
+        title: 'Demo Notes on the Ink Forms',
+        lang: 'en',
+        authors: 'Demo Author',
+        year: 2019,
+        container: 'Demo Press',
+        coverStorageKey: cover.storageKey,
+        coverSha256: cover.sha256,
+        coverSide: cover.side,
+        createdByUserId: null,
+        createdAt: cover.createdAt,
+        updatedAt: cover.createdAt,
+      },
+    ]);
+    // The tie's id from the cover's, so two loads give the same rows (the content hash).
+    await insert(bibliographyPerson, [{ id: uuidv7FromParts(cover.createdAt.getTime(), 1, Buffer.from(cover.sha256.slice(0, 16), 'hex')), entryId: cover.id, personId: personIds.get(cover.slug)!, role: 'about' as const, addedByUserId: null, createdAt: cover.createdAt, updatedAt: cover.createdAt }]);
+  }
   // ADR 0052: the demo schools linked to a demo organization.
   await insert(organizationSchool, f.organizationSchools);
   await insert(reviewCase, f.reviewCases);

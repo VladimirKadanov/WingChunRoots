@@ -141,6 +141,8 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
                               ? t('The mark is cleared.')
                               : query.done === 'work-added'
                                 ? t('The work is added to the catalogue and to this record.')
+                                : query.done === 'work-added-no-cover'
+                                  ? t('The work is added to the catalogue and to this record, but its cover picture could not be used. Open Change under the work to choose another picture.')
                                 : query.done === 'work-saved'
                                   ? t('The work is saved.')
                                   : query.done === 'work-tied'

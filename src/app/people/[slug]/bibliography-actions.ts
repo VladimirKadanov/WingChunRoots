@@ -3,7 +3,8 @@
 // Staff's "Remove a book or article" on a person's profile (owner decision 2026-12-21,
 // docs/adr/0100-bibliography.md): one work of the catalogue, off every public page, with a reason
 // kept in the audit log and sent to the account that entered it. A thin Server Action over
-// bibliography.remove; the service checks the role and the second factor again.
+// bibliography.remove; the service checks the role and the second factor again. ADR 0101: or only
+// the work's cover picture (bibliography.removeCover), with the same reason and notice.
 
 import { headers } from 'next/headers';
 import { redirect, unstable_rethrow } from 'next/navigation';
@@ -25,13 +26,18 @@ export async function removeProfileWorkAction(_previous: FormState, form: FormDa
   const id = textValue(form, 'id', 40);
   const reason = textValue(form, 'reason', 2000);
   const page = SLUG.test(slug) ? `/people/${slug}` : '/';
+  // ADR 0101: "Remove only the cover" sends `what=cover`: the work stays, without its picture.
+  const coverOnly = form.get('what') === 'cover';
   try {
-    await serverClient(await headers(), await getRequestPrincipal()).bibliography.remove({ entryId: UUID.test(id) ? id : '', reason });
+    const client = serverClient(await headers(), await getRequestPrincipal());
+    const entryId = UUID.test(id) ? id : '';
+    if (coverOnly) await client.bibliography.removeCover({ entryId, reason });
+    else await client.bibliography.remove({ entryId, reason });
   } catch (error) {
     unstable_rethrow(error);
     if (rpcErrorCode(error) === 'UNAUTHORIZED') redirect(`/sign-in?next=${encodeURIComponent(page)}`);
     const state = formStateFromFailure(error, { reason, id });
     return keepFormResult({ form: PROFILE_WORK_REMOVE_FORM, page, anchor: outcomeTarget(PROFILE_WORK_REMOVE_FORM, state, false) }, state);
   }
-  redirect(`${page}?work-removed=1#works-heading`);
+  redirect(`${page}?work-removed=${coverOnly ? 'cover' : '1'}#works-heading`);
 }

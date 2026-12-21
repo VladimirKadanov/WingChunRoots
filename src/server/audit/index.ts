@@ -48,6 +48,8 @@ export type AuditAction =
   | 'bibliography.tie'
   | 'bibliography.untie'
   | 'bibliography.remove'
+  | 'bibliography.cover_set'
+  | 'bibliography.cover_remove'
   | 'person.ranks'
   // ADR 0098: the teacher of a record is not known (marked or cleared).
   | 'person.teacher_unknown'

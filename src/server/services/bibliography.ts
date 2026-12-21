@@ -50,19 +50,33 @@ import { ARCHIVE_EDITOR_ROLES, requireArchiveEditor } from './archive-editor';
 import type { RequestMeta } from './context';
 import { ServiceError } from './errors';
 import { cleanLinkUrl } from './featured-profile';
+import { PHOTO_HASH_LENGTH } from './photo-refs';
 import { notify } from './notify';
 
 /** The value sets and limits the forms show (src/components/bibliography). */
 export { BIBLIOGRAPHY_AUTHORS_MAX, BIBLIOGRAPHY_CONTAINER_MAX, BIBLIOGRAPHY_KINDS, BIBLIOGRAPHY_NOTE_MAX, BIBLIOGRAPHY_ROLES, BIBLIOGRAPHY_TITLE_MAX, BIBLIOGRAPHY_URL_MAX };
 
 export type BibliographyKind = (typeof BIBLIOGRAPHY_KINDS)[number];
+
+/** ADR 0101: a work's cover picture, two renditions (the whole cover on a transparent square). */
+export interface BibliographyCover {
+  small: string;
+  large: string;
+}
+
+/** The app's own addresses of a cover: GET /api/bibliography-covers/<work id>/<hash>/<size>.webp. */
+export function bibliographyCoverOf(entryId: string, sha: string | null): BibliographyCover | null {
+  if (!sha) return null;
+  const at = (size: 96 | 512) => `/api/bibliography-covers/${entryId}/${sha.slice(0, PHOTO_HASH_LENGTH)}/${size}.webp`;
+  return { small: at(96), large: at(512) };
+}
 export type BibliographyRole = (typeof BIBLIOGRAPHY_ROLES)[number];
 
 const NO_PROFILE = 'No such profile.';
-const NO_WORK = 'That work is no longer in the catalogue. Reload the page.';
+export const NO_WORK = 'That work is no longer in the catalogue. Reload the page.';
 const NOT_YOURS = 'You can add books and articles only to your own profile, or, for the archive, to a record no account owns.';
-const NOT_EDITABLE = 'Only the account that entered this work, while it is on its own profile, or the archive, changes its details.';
-const REMOVED = 'The moderators took this work off the public pages. It can no longer be changed or added.';
+export const NOT_EDITABLE = 'Only the account that entered this work, while it is on its own profile, or the archive, changes its details.';
+export const REMOVED = 'The moderators took this work off the public pages. It can no longer be changed or added.';
 const CHECK = 'Check the highlighted fields.';
 const TITLE_MESSAGE = `Enter the title, at most ${BIBLIOGRAPHY_TITLE_MAX} characters.`;
 const TITLE_EN_MESSAGE = `At most ${BIBLIOGRAPHY_TITLE_MAX} characters.`;
@@ -136,6 +150,7 @@ export interface BibliographyDetails {
 }
 
 export interface BibliographyEditorEntry extends BibliographyDetails {
+  cover: BibliographyCover | null;
   id: string;
   role: BibliographyRole;
   /** Whether this account may change the details (it entered the work, or it keeps the archive). */
@@ -156,6 +171,7 @@ export interface BibliographyView {
 }
 
 export interface CatalogueHit extends BibliographyDetails {
+  cover: BibliographyCover | null;
   id: string;
   /** Already tied to the profile the search is for. */
   tied: boolean;
@@ -225,7 +241,7 @@ function cleanWork(raw: z.infer<typeof workInput>, fields: Record<string, string
 
 const kept = (row: { stewardship: string; claimedBy: string | null }) => row.stewardship !== 'self' && row.claimedBy === null;
 
-function isArchiveEditor(principal: Principal | null): boolean {
+export function isArchiveEditor(principal: Principal | null): boolean {
   return hasStaff2FA(principal, ARCHIVE_EDITOR_ROLES);
 }
 
@@ -251,10 +267,10 @@ async function profileFor(db: Executor, principal: Principal, personId: string, 
  * entered it only while the work is on its own profile (once it takes the work off, a work tied to
  * other profiles is the archive's to correct). `onOwnProfile` is that check, made by the caller.
  */
-const canEditWork = (principal: Principal, createdBy: string | null, onOwnProfile: boolean) => (createdBy === principal.user.id && onOwnProfile) || isArchiveEditor(principal);
+export const canEditWork = (principal: Principal, createdBy: string | null, onOwnProfile: boolean) => (createdBy === principal.user.id && onOwnProfile) || isArchiveEditor(principal);
 
 /** Whether the work is tied to the profile this account owns. */
-async function onOwnProfile(db: Executor, principal: Principal, entryId: string): Promise<boolean> {
+export async function onOwnProfile(db: Executor, principal: Principal, entryId: string): Promise<boolean> {
   const rows = await db.execute<{ ok: boolean }>(sql`
     SELECT EXISTS (
       SELECT 1 FROM bibliography_person t JOIN person p ON p.id = t.person_id AND p.deleted_at IS NULL
@@ -285,6 +301,7 @@ async function editorWorks(db: Executor, principal: Principal, personId: string)
       role: bibliographyPerson.role,
       createdBy: bibliographyEntry.createdByUserId,
       removedReason: bibliographyEntry.removedReason,
+      coverSha: bibliographyEntry.coverSha256,
       otherProfiles: sql<number>`(SELECT count(*)::int FROM bibliography_person o WHERE o.entry_id = bibliography_entry.id AND o.person_id <> ${personId}::uuid)`,
     })
     .from(bibliographyPerson)
@@ -294,8 +311,9 @@ async function editorWorks(db: Executor, principal: Principal, personId: string)
   // On the account's own profile every work is on its own profile; on a record of the archive only
   // the archive's staff edit (canEditWork lets them whatever the second argument).
   const own = await db.select({ id: person.id }).from(person).where(and(eq(person.id, personId), eq(person.claimedByUserId, principal.user.id)));
-  return rows.map(({ createdBy, removedReason, ...r }) => ({
+  return rows.map(({ createdBy, removedReason, coverSha, ...r }) => ({
     ...r,
+    cover: bibliographyCoverOf(r.id, coverSha),
     removed: removedReason === null ? null : { reason: removedReason },
     canEdit: removedReason === null && canEditWork(principal, createdBy, own.length > 0),
   }));
@@ -365,12 +383,13 @@ export async function searchBibliography(principal: Principal | null, raw: z.inp
       tied: personId
         ? sql<boolean>`EXISTS (SELECT 1 FROM bibliography_person t WHERE t.entry_id = bibliography_entry.id AND t.person_id = ${personId}::uuid)`
         : sql<boolean>`false`,
+      coverSha: bibliographyEntry.coverSha256,
     })
     .from(bibliographyEntry)
     .where(and(isNull(bibliographyEntry.removedAt), visible, ...each))
     .orderBy(asc(sql`lower(${bibliographyEntry.title})`), sql`${bibliographyEntry.year} DESC NULLS LAST`, asc(bibliographyEntry.id))
     .limit(10);
-  return { hits: rows };
+  return { hits: rows.map(({ coverSha, ...r }) => ({ ...r, cover: bibliographyCoverOf(r.id, coverSha) })) };
 }
 
 async function cachedProfileBibliography(slugValue: string): Promise<ProfileBibliographyDto | null> {
@@ -393,8 +412,9 @@ async function cachedProfileBibliography(slugValue: string): Promise<ProfileBibl
     isbn: string | null;
     url: string | null;
     note: string | null;
+    cover_sha256: string | null;
   }>(sql`
-    SELECT w.id, t.role, w.kind, w.title, w.lang, w.title_en, w.authors, w.year, w.container, w.isbn, w.url, w.note
+    SELECT w.id, t.role, w.kind, w.title, w.lang, w.title_en, w.authors, w.year, w.container, w.isbn, w.url, w.note, w.cover_sha256
       FROM bibliography_person t
       JOIN bibliography_entry w ON w.id = t.entry_id AND w.removed_at IS NULL
      WHERE t.person_id = ${me.id}::uuid
@@ -433,6 +453,7 @@ async function cachedProfileBibliography(slugValue: string): Promise<ProfileBibl
       isbn: r.isbn,
       url: r.url,
       note: r.note,
+      cover: bibliographyCoverOf(r.id, r.cover_sha256),
       people: byWork.get(r.id) ?? [],
     })),
   });
@@ -488,8 +509,9 @@ async function cachedLibrary(words: string[], kind: BibliographyKind | null, lan
       isbn: string | null;
       url: string | null;
       note: string | null;
+      cover_sha256: string | null;
     }>(sql`
-      SELECT w.id, w.kind, w.title, w.lang, w.title_en, w.authors, w.year, w.container, w.isbn, w.url, w.note
+      SELECT w.id, w.kind, w.title, w.lang, w.title_en, w.authors, w.year, w.container, w.isbn, w.url, w.note, w.cover_sha256
         FROM bibliography_entry w
        WHERE ${where}
        ORDER BY w.year DESC NULLS LAST, lower(w.title), w.id
@@ -528,6 +550,7 @@ async function cachedLibrary(words: string[], kind: BibliographyKind | null, lan
       isbn: r.isbn,
       url: r.url,
       note: r.note,
+      cover: bibliographyCoverOf(r.id, r.cover_sha256),
       people: byWork.get(r.id) ?? [],
     })),
     total: counted.rows[0]?.n ?? 0,
