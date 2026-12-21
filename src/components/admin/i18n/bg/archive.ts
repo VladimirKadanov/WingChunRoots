@@ -446,7 +446,6 @@ export const BG_ARCHIVE: AdminDict = {
   "This person has a teacher on the record, so the teacher is known. End that link first if it is wrong.": "Този човек има записан учител, значи учителят е известен. Първо прекратете тази връзка, ако е грешна.",
   "This is a member’s own record. Its owner names their teachers.": "Това е собствен запис на член. Собственикът му сам посочва учителите си.",
   "These two people are linked in another lineage as well. The tree and the routes of descent show them once; end one of the links if it was entered twice by mistake.": "Тези двама души са свързани и в друга линия. Дървото и пътищата на произход ги показват веднъж; прекратете едната връзка, ако е въведена два пъти по грешка.",
-  "A living person is added only with their consent or their family’s. Choose who agreed.": "Жив човек се добавя само с неговото съгласие или със съгласието на семейството му. Изберете кой се е съгласил.",
   "Write how and when the consent was given.": "Напишете как и кога е дадено съгласието.",
   "Leave the years empty for a living person.": "Оставете годините празни за жив човек.",
   "Leave the era empty for a living person.": "Оставете епохата празна за жив човек.",
@@ -603,4 +602,10 @@ export const BG_ARCHIVE: AdminDict = {
   "A profile lists at most 200 books and articles.": "Един профил има най-много 200 книги и статии.",
   "A work with this title and year is already in the catalogue. Add it from the catalogue search instead, or tick “It is a different work” to enter it again.": "Труд с това заглавие и година вече е в каталога. Добавете го чрез търсенето в каталога или отметнете „Това е друг труд“, за да го въведете отново.",
   "Enter a year from 1600 up to next year, or leave it empty.": "Въведете година от 1600 до следващата година, или оставете празно.",
+  // ADR 0099.
+  "Basis recorded: an administrator decided to list this living person.": "Записано основание: администратор реши да впише този жив човек.",
+  "A living person is recorded with their consent, their family’s, or at an administrator’s discretion. Choose the basis.": "Жив човек се вписва с неговото съгласие, със съгласието на семейството му или по преценка на администратор. Изберете основанието.",
+  "Only an administrator records a living person at their own discretion. Choose who agreed.": "Само администратор вписва жив човек по своя преценка. Изберете кой се е съгласил.",
+  "Write how and when the consent was given, or why you decided.": "Напишете как и кога е дадено съгласието или защо решихте.",
+  "Someone else also claims this record. Decide that claim first, then this one.": "Друг също иска този запис. Първо решете неговия иск, после този.",
 };

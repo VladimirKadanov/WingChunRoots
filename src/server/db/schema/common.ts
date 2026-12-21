@@ -522,9 +522,10 @@ export const STAFF_ROLES = ['moderator', 'archivist', 'admin'] as const;
 // DEFAULT D10) and the optional publication of the own profile at onboarding (plan §6.2).
 /**
  * Tester feedback 2026-12-16 (ADR 0098): who agreed that a living person's record, entered by the
- * archive for someone who will not use the site, is shown publicly.
+ * archive for someone who will not use the site, is shown publicly. Owner decision 2026-12-21
+ * (ADR 0099): `admin`, an administrator's own discretion, recorded with the note that says why.
  */
-export const LIVING_CONSENT_GIVERS = ['person', 'family'] as const;
+export const LIVING_CONSENT_GIVERS = ['person', 'family', 'admin'] as const;
 export const LIVING_CONSENT_NOTE_MAX = 500;
 
 export const CONSENT_KINDS = [

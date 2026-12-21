@@ -566,9 +566,11 @@ export const CONFIRM_DOCUMENTS = 'Before you claim this profile, confirm the cur
  * the refusal's words), it has a claim waiting for the reviewers (one at a time), or it has not
  * confirmed the current documents. `waitingCaseId` is the case of the waiting claim.
  */
-export async function claimantRefusal(db: Executor, p: Principal, ownProfile: string): Promise<{ message: string; waitingCaseId: string | null } | null> {
+export async function claimantRefusal(db: Executor, p: Principal, ownProfile: string | null): Promise<{ message: string; waitingCaseId: string | null } | null> {
+  // ADR 0099: `null` is a claim that joins the record to the account's own profile, which it needs.
   const [own] = await db.select({ id: person.id }).from(person).where(and(eq(person.claimedByUserId, p.user.id), isNull(person.deletedAt)));
-  if (own) return { message: ownProfile, waitingCaseId: null };
+  if (own && ownProfile !== null) return { message: ownProfile, waitingCaseId: null };
+  if (!own && ownProfile === null) return { message: NO_PROFILE_TO_JOIN, waitingCaseId: null };
   const [waiting] = await db
     .select({ id: personClaim.id, caseId: personClaim.reviewCaseId })
     .from(personClaim)
@@ -581,6 +583,7 @@ export async function claimantRefusal(db: Executor, p: Principal, ownProfile: st
 }
 
 export const CLAIM_WAITING = 'You already have a profile claim waiting for the reviewers.';
+export const NO_PROFILE_TO_JOIN = 'Your account has no profile of its own to join this record to. Ask to claim the record instead.';
 
 /** Why `p` may not accept the invitation now, or null. */
 async function refusalFor(db: Executor, p: Principal, inv: InvitationRow, studentPersonId: string): Promise<string | null> {
@@ -601,12 +604,12 @@ async function refusalFor(db: Executor, p: Principal, inv: InvitationRow, studen
 export async function openPersonClaim(
   tx: Transaction,
   p: Principal,
-  claim: { personId: string; relationshipId: string | null; note: string | null; key: string; after: Record<string, unknown>; exclude?: readonly string[] },
+  claim: { personId: string; relationshipId: string | null; note: string | null; key: string; after: Record<string, unknown>; exclude?: readonly string[]; joinOwnProfile?: boolean },
   meta: RequestMeta,
 ): Promise<string> {
   const caseId = uuidv7();
   await tx.insert(reviewCase).values({ id: caseId, kind: 'person_claim', status: 'open', relationshipId: claim.relationshipId, personId: claim.personId, openedByUserId: p.user.id });
-  await tx.insert(personClaim).values({ personId: claim.personId, userId: p.user.id, status: 'pending', reviewCaseId: caseId });
+  await tx.insert(personClaim).values({ personId: claim.personId, userId: p.user.id, status: 'pending', reviewCaseId: caseId, joinOwnProfile: claim.joinOwnProfile ?? false });
   if (claim.note) await tx.insert(reviewNote).values({ reviewCaseId: caseId, authorUserId: p.user.id, body: claim.note, isInternal: false });
   await recordCaseEvent(tx, { caseId, action: 'open', from: null, to: 'open', actor: p, key: claim.key });
   await writeAudit(tx, {

@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "a47a2065-467e-4a99-92f0-baadd6cf44c7",
+  "id": "cac09c57-b482-4ea2-ad33-a5513cec8c19",
   "prevIds": [
-    "2ca9d92a-f65a-46a1-8927-59cd65a28e40"
+    "7f53e79d-15ae-4fb1-a459-b6a31b9b2fe6"
   ],
   "ddl": [
     {
@@ -10632,6 +10632,19 @@
       "generated": null,
       "identity": null,
       "name": "message",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "person_claim"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "name": "join_own_profile",
       "entityType": "columns",
       "schema": "public",
       "table": "person_claim"
@@ -27737,7 +27750,7 @@
       "table": "invitation"
     },
     {
-      "value": "\"consent_from\" IN ('person', 'family')",
+      "value": "\"consent_from\" IN ('person', 'family', 'admin')",
       "name": "living_record_consent_consent_from_check",
       "entityType": "checks",
       "schema": "public",

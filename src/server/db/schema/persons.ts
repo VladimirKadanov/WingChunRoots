@@ -405,6 +405,11 @@ export const personClaim = pgTable(
       .references(() => authUser.id, { onDelete: 'cascade' }),
     status: text('status', { enum: CLAIM_STATUSES }).notNull().default('pending'),
     message: text('message'),
+    /**
+     * Owner decision 2026-12-21 (ADR 0099): the claimant has a profile of their own and asks for this
+     * record to be joined to it (its links, names and biography move there, the record redirects).
+     */
+    joinOwnProfile: boolean('join_own_profile').notNull().default(false),
     reviewCaseId: uuid('review_case_id').references(() => reviewCase.id, { onDelete: 'set null' }),
     decidedByUserId: uuid('decided_by_user_id').references(() => authUser.id, { onDelete: 'restrict' }),
     decidedAt: timestamp('decided_at', { withTimezone: true }),

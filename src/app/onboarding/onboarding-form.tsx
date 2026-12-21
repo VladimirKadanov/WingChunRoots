@@ -50,6 +50,7 @@ const LABELS: Record<string, string> = {
   placeId: 'City',
   accountType: 'How you take part',
   trainingStartYear: 'Year you started',
+  notThem: 'Is this you?',
 };
 
 const FIELD_ORDER = [...CONSENT_ORDER, ...Object.keys(LABELS).filter((name) => !(CONSENT_ORDER as readonly string[]).includes(name))];
@@ -487,6 +488,21 @@ export function OnboardingForm({
       </fieldset>
         </>
       )}
+
+      {/* Owner decision 2026-12-21 (ADR 0099): a record nobody has claimed carries this name. */}
+      {errors.notThem || state.values?.notThem ? (
+        <fieldset className="grid gap-2 rounded-sm border border-border-subtle p-4" data-testid="onboarding-not-them">
+          <legend className="px-1 font-display text-xl">Is this you?</legend>
+          {errors.notThem && /\/people\/([a-z0-9-]+)/.exec(errors.notThem) ? (
+            <p>
+              <a href={`/people/${/\/people\/([a-z0-9-]+)/.exec(errors.notThem)![1]}/claim`} className="link inline-flex min-h-11 items-center" data-testid="onboarding-claim-instead">
+                Yes, it is me: claim that profile
+              </a>
+            </p>
+          ) : null}
+          <CheckboxField form={FORM} name="notThem" label="This is someone else" state={state} />
+        </fieldset>
+      ) : null}
 
       <div>
         <SubmitButton pending={pending} pendingLabel="Saving…">

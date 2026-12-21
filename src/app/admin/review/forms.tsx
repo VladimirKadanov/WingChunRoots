@@ -447,7 +447,7 @@ export function RemoveGalleryPhotoForm({
 }
 
 /** The archival edit of a record kept by the platform or unclaimed (an archivist or an administrator). */
-export function ArchiveForm({ record, initial }: { record: ArchiveRecordView; initial?: FormState | null }) {
+export function ArchiveForm({ record, initial, admin = false }: { record: ArchiveRecordView; initial?: FormState | null; admin?: boolean }) {
   const t = useAdminT();
   const [state, action, pending] = useActionState(archiveUpdateAction, initial ?? IDLE);
   const generatedId = useFormId(ARCHIVE_FORM);
@@ -466,6 +466,8 @@ export function ArchiveForm({ record, initial }: { record: ArchiveRecordView; in
     deathYear: t('Year of death'),
     era: t('Era'),
     lifeStatus: t('Life status'),
+    consentBy: t('Who agreed'),
+    consentNote: t('How the consent was given'),
     bio: t('Biography'),
     reason: t('Reason'),
     evidenceIds: t('Evidence'),
@@ -537,9 +539,32 @@ export function ArchiveForm({ record, initial }: { record: ArchiveRecordView; in
       >
         <option value="unknown">{t('Not known whether alive (stays hidden)')}</option>
         <option value="deceased">{t('Deceased')}</option>
-        {/* A historical record is of a person who has died or may have; "Living" stays only where it is set. */}
-        {!historical || record.lifeStatus === 'living' ? <option value="living">{t('Living')}</option> : null}
+        {/* Owner decision 2026-12-21 (ADR 0099): any record the archive keeps can become a living
+            person's, with the basis below; the person can then claim it. */}
+        <option value="living">{t('Living')}</option>
       </SelectField>
+      {selects.lifeStatus === 'living' && record.lifeStatus !== 'living' && !record.livingConsent ? (
+        <fieldset className="grid gap-3 sm:max-w-[34rem]" data-testid="archive-living-basis">
+          <legend className="mb-1 text-ui font-semibold">{t('Basis for a living person')}</legend>
+          <SelectField form={formId} name="consentBy" label={labels.consentBy} autoComplete="off" state={state} defaultValue={start?.consentBy ?? ''}>
+            <option value="">{t('Choose who agreed')}</option>
+            <option value="person">{t('The person')}</option>
+            <option value="family">{t('Their family')}</option>
+            {admin ? <option value="admin">{t('Nobody: an administrator decided')}</option> : null}
+          </SelectField>
+          <TextAreaField
+            form={formId}
+            name="consentNote"
+            label={labels.consentNote}
+            rows={2}
+            maxLength={500}
+            defaultValue={start?.consentNote}
+            hint={t('When and how they agreed to be listed (in person, by phone, in writing), or why an administrator decided. Staff only. They can claim the record later.')}
+            state={state}
+          />
+          <p className="text-ui text-fg-muted">{t('The years and the era are removed: a living person’s record keeps neither.')}</p>
+        </fieldset>
+      ) : null}
       {record.lifeStatus === 'unknown' && record.yearsShowDeath ? (
         <p className="max-w-[60ch] rounded-sm bg-surface-2 px-4 py-3 text-ui" data-testid="years-show-death">
           {t('The years show that the person has died: choose “Deceased” and write the reason; no file is needed.')}

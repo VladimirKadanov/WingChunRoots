@@ -209,8 +209,8 @@ export async function checkIdentityCodeAction(_previous: FormState, form: FormDa
 /** "Save the record" of the archival edit (archive.update; an archivist or an administrator). */
 export async function archiveUpdateAction(_previous: FormState, form: FormData): Promise<FormState> {
   const values: Record<string, string> = {};
-  for (const name of ['personId', 'slug', 'primaryName', 'originalName', 'originalLang', 'jyutping', 'pinyin', 'aliases', 'birthYear', 'deathYear', 'era', 'lifeStatus', 'bio', 'reason'] as const) {
-    const value = textValue(form, name, name === 'bio' ? 40000 : name === 'reason' ? 4000 : name === 'aliases' ? 2000 : 300);
+  for (const name of ['personId', 'slug', 'primaryName', 'originalName', 'originalLang', 'jyutping', 'pinyin', 'aliases', 'birthYear', 'deathYear', 'era', 'lifeStatus', 'consentBy', 'consentNote', 'bio', 'reason'] as const) {
+    const value = textValue(form, name, name === 'bio' ? 40000 : name === 'reason' ? 4000 : name === 'aliases' ? 2000 : name === 'consentNote' ? 1000 : 300);
     if (value) values[name] = value;
   }
   const evidenceIds = form
@@ -237,6 +237,9 @@ export async function archiveUpdateAction(_previous: FormState, form: FormData):
       deathYear: values.deathYear ?? null,
       era: values.era ?? null,
       lifeStatus: values.lifeStatus === 'living' || values.lifeStatus === 'deceased' ? values.lifeStatus : 'unknown',
+      // ADR 0099: the basis of a record that becomes a living person's.
+      consentBy: values.consentBy === 'person' || values.consentBy === 'family' || values.consentBy === 'admin' ? values.consentBy : null,
+      consentNote: values.consentNote ?? null,
       bio: values.bio ?? null,
       reason: values.reason ?? '',
       evidenceIds,
