@@ -239,7 +239,7 @@ test.describe('@M00b phone layout', () => {
 
 test('@M00b fonts are self-hosted (no requests to fonts.googleapis.com or fonts.gstatic.com)', async ({ page, baseURL }) => {
   // One loop over every route (see the phone layout test above): time for all of them, same checks.
-  test.slow();
+  test.setTimeout(Math.max(90_000, ROUTES_BY_ACCOUNT.length * 1_500));
   const requests: string[] = [];
   page.on('request', (request) => requests.push(request.url()));
   const origin = new URL(baseURL!).origin;

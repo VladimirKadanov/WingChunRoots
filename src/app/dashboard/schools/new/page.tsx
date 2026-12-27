@@ -69,7 +69,17 @@ export default async function NewSchoolPage({ searchParams }: { searchParams: Se
   const [editor, initial] = await Promise.all([pageRead(client.schools.options({ city })), readFormResult(SCHOOL_FORM, query.outcome)]);
   if (!editor) return <LoadError {...SCHOOLS_LOAD_ERROR} retryHref={PAGE} />;
   return (
-    <EditorShell title="List a school" lead={lead}>
+    // A Free Sifu knows before filling the form in that the school stays a draft (walkthrough 2026-12-27).
+    <EditorShell title="List a school" lead={editor.canSubmit ? lead : 'A draft is seen only by you.'}>
+      {editor.canSubmit ? null : (
+        <p className="max-w-[60ch] rounded-sm border-l-4 border-fg bg-surface-2 px-4 py-3 text-ui" data-testid="school-draft-only">
+          On your plan the school stays a draft. Sending it for review and showing it on the school map need Professional Sifu; you can prepare it now and
+          change your plan later.{' '}
+          <Link href="/account/plan" className="link inline-flex min-h-11 items-center">
+            Plan and billing
+          </Link>
+        </p>
+      )}
       <CitySearch action={PAGE} query={city} />
       <SchoolForm
         school={null}

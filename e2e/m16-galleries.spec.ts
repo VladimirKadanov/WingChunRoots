@@ -67,10 +67,16 @@ test('@M16 an owner adds a photo with the keyboard, captions it, meets the Free 
   await expect(page.getByTestId('gallery-item-state')).toHaveText('Photo 1 of 1 · Profile photo');
 
   // At the real limit (Free Student has no gallery besides the profile photo, which never counts):
-  // the picker says so in words, and the upgrade prompt appears.
+  // the line says so in words, the upgrade prompt appears, and the same button changes that photo.
   await expect(page.getByTestId('gallery-manager-allowance')).toHaveText('Free Student includes your profile photo only. It is free and never counts.');
   await expect(page.getByTestId('upgrade-prompt')).toBeVisible();
-  await expect(page.getByTestId('gallery-input')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('gallery-manager').locator('label', { hasText: 'Replace profile photo' })).toBeVisible();
+  const before = (await page.getByTestId('gallery-item').locator('img').getAttribute('src'))!;
+  await page.getByTestId('gallery-input').setInputFiles({ name: 'demo-photo-2.png', mimeType: 'image/png', buffer: Buffer.from(await plainImage('png', 300, 400)) });
+  await page.getByTestId('crop-save').click();
+  await expect(page.getByTestId('gallery-status')).toHaveText('Profile photo changed.');
+  await expect(page.getByTestId('gallery-item')).toHaveCount(1);
+  await expect(page.getByTestId('gallery-item').locator('img')).not.toHaveAttribute('src', before);
 
   // The caption: the photo's alt text everywhere.
   await page.getByTestId('gallery-caption').fill('Demo morning class');
@@ -89,7 +95,10 @@ test('@M16 an owner adds a photo with the keyboard, captions it, meets the Free 
 
   // Removed: the gallery is empty and the picker free again.
   await page.goto('/dashboard/photos');
+  // Asked first: the photo is removed only by the second button.
   await page.getByTestId('gallery-remove').click();
+  await expect(page.getByTestId('gallery-item')).toHaveCount(1);
+  await page.getByTestId('gallery-remove-confirm').click();
   await expect(page.getByTestId('gallery-status')).toHaveText('Photo removed. You have no profile photo now.');
   await expect(page.getByTestId('gallery-item')).toHaveCount(0);
   await expect(page.getByTestId('upgrade-prompt')).toHaveCount(0);

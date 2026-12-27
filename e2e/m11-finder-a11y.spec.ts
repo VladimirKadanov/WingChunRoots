@@ -275,6 +275,8 @@ test('@M11 "Show on the map" in the list zooms in to the school, never out', asy
 test('@M11 in forced colours a checked box of the school form looks checked, and an unchecked one does not', async ({ page }) => {
   await freshAccount(page, { name: `Demo Checkbox Sifu ${letters()}`, sifu: true });
   await page.goto('/dashboard/schools/new');
+  // A Free Sifu is told before filling the form in that the school stays a draft (ADR 0105).
+  await expect(visible(page.getByTestId('school-draft-only'))).toContainText('Professional Sifu');
   const form = visible(page.getByTestId('school-form'));
   const checked = form.getByRole('checkbox', { name: 'Siu Nim Tao' });
   const unchecked = form.getByRole('checkbox', { name: 'Chum Kiu' });

@@ -109,7 +109,9 @@ export default function GalleryViewer({
               </button>
             </div>
           ) : null}
-          <p className="text-sm text-fg-muted">{count > 1 ? 'Use the arrow keys or swipe to move between photos. Esc closes the viewer.' : 'Esc closes the viewer.'}</p>
+          {/* A phone has no Esc or arrow keys (walkthrough 2026-12-27). */}
+          {count > 1 ? <p className="hidden text-sm text-fg-muted pointer-coarse:block">Swipe to move between photos.</p> : null}
+          <p className="text-sm text-fg-muted pointer-coarse:hidden">{count > 1 ? 'Use the arrow keys or swipe to move between photos. Esc closes the viewer.' : 'Esc closes the viewer.'}</p>
         </div>
       ) : null}
     </Dialog>

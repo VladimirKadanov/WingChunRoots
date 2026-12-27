@@ -205,6 +205,7 @@ export const SERVER_ACTION_TARGETS: Readonly<Record<string, ActionTarget>> = {
   'src/app/admin/archive/works/actions.ts#saveLibraryWorkAction': { rpc: ['bibliography.update', 'bibliography.removeCover', 'bibliography.setCover'] },
   'src/app/admin/archive/works/actions.ts#tieLibraryWorkAction': { rpc: ['bibliography.tie'] },
   'src/app/admin/archive/works/actions.ts#untieLibraryWorkAction': { rpc: ['bibliography.untie'] },
+  'src/app/admin/archive/works/actions.ts#removeLibraryWorkAction': { rpc: ['bibliography.remove'] },
   'src/app/admin/archive/photos/actions.ts#savePhotoDetailsAction': { rpc: ['archiveEditor.updatePhoto'] },
   'src/app/admin/archive/photos/actions.ts#namePhotoPersonAction': { rpc: ['archiveEditor.namePhotoPerson'] },
   'src/app/admin/archive/photos/actions.ts#unnamePhotoPersonAction': { rpc: ['archiveEditor.unnamePhotoPerson'] },

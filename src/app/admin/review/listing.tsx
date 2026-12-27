@@ -11,7 +11,7 @@ import { LocationTag } from '@/components/schools/school-list';
 import type { AdminT } from '@/components/admin/i18n/translate';
 import type { SchoolCaseView } from '@/server/services/school-review';
 
-export function ListingSection({ school, reason, t }: { school: SchoolCaseView; reason: string | null; t: AdminT }) {
+export function ListingSection({ school, reason, open, t }: { school: SchoolCaseView; reason: string | null; open: boolean; t: AdminT }) {
   const rows: [string, string | null][] = [
     [t('Website'), school.websiteUrl],
     [t('E-mail'), school.contactEmail],
@@ -22,7 +22,8 @@ export function ListingSection({ school, reason, t }: { school: SchoolCaseView; 
       <h2 id="listing-heading" className="font-display text-2xl">
         {t('The listing')}
       </h2>
-      {school.status === 'active' ? (
+      {/* Only while there is something to decide: a case just approved is of a listed school too (walkthrough 2026-12-27). */}
+      {open && school.status === 'active' ? (
         <p className="max-w-[60ch] rounded-sm border-l-4 border-fg bg-surface-2 px-3 py-2 text-sm" data-testid="listing-edited">
           {t(
             'This school is listed. Its Sifu changed it after the approval, and the changes are public now. Approve them to keep the listing as it is, or return it to draft with a reason to take it off the map.',

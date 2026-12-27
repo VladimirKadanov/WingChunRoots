@@ -385,6 +385,7 @@ export function ProfileEditor({
     <form
       ref={formRef}
       id={FORM}
+      data-keep={FORM_NAME}
       action={action}
       noValidate
       aria-busy={pending || undefined}
@@ -605,6 +606,7 @@ export function ProfileEditor({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <button
               id={`${FORM}-add-name`}
+              data-keep-more=""
               type="button"
               onClick={addName}
               disabled={pending || values.names.length >= PROFILE_MAX_NAMES}

@@ -31,6 +31,8 @@ function signInAgain(next: string): never {
 /** The fields of the event form, as events.create and events.update take them, and the values to show again. */
 function readFields(form: FormData) {
   const values: Record<string, string> = {};
+  // What the form shows again: an emptied field too, or an edit would show the saved value in its place.
+  const shown: Record<string, string> = {};
   for (const [name, max] of [
     ['title', 320],
     ['kind', 20],
@@ -51,12 +53,13 @@ function readFields(form: FormData) {
   ] as const) {
     const value = textValue(form, name, max);
     if (value) values[name] = value;
+    if (form.has(name)) shown[name] = value;
   }
   const instructorIds = form
     .getAll('instructorIds')
     .filter((v): v is string => typeof v === 'string' && UUID.test(v))
     .slice(0, 10);
-  instructorIds.forEach((id) => (values[`instructor.${id}`] = 'on'));
+  instructorIds.forEach((id) => (shown[`instructor.${id}`] = 'on'));
   const online = values.where === 'online';
   // An unknown kind goes to the procedure as it is: its answer names the field.
   const kind = (values.kind ?? '') as EventKind;
@@ -81,12 +84,13 @@ function readFields(form: FormData) {
       instructorIds,
     },
     values,
+    shown,
   };
 }
 
 /** "Publish the event" of /dashboard/events/new (events.create): then its page in the dashboard. */
 export async function createEventAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const { input, values } = readFields(form);
+  const { input, values, shown } = readFields(form);
   const organizationId = values.organizationId && values.organizationId !== 'self' ? values.organizationId : null;
   let id: string;
   try {
@@ -95,7 +99,7 @@ export async function createEventAction(_previous: FormState, form: FormData): P
   } catch (error) {
     unstable_rethrow(error);
     if (rpcErrorCode(error) === 'UNAUTHORIZED') signInAgain(`${LIST}/new`);
-    const state = formStateFromFailure(error, values);
+    const state = formStateFromFailure(error, shown);
     return formResult({ form: EVENT_FORM, page: `${LIST}/new`, anchor: outcomeTarget(EVENT_FORM, state, false) }, state);
   }
   redirect(`${LIST}/${id}?published=1#outcome`);
@@ -103,7 +107,7 @@ export async function createEventAction(_previous: FormState, form: FormData): P
 
 /** "Save changes" of /dashboard/events/<id> (events.update). */
 export async function updateEventAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const { input, values } = readFields(form);
+  const { input, shown } = readFields(form);
   const id = textValue(form, 'id', 40);
   const page = UUID.test(id) ? `${LIST}/${id}` : LIST;
   try {
@@ -111,7 +115,7 @@ export async function updateEventAction(_previous: FormState, form: FormData): P
   } catch (error) {
     unstable_rethrow(error);
     if (rpcErrorCode(error) === 'UNAUTHORIZED') signInAgain(page);
-    const state = formStateFromFailure(error, { ...values, id });
+    const state = formStateFromFailure(error, { ...shown, id });
     return formResult({ form: EVENT_FORM, page, anchor: outcomeTarget(EVENT_FORM, state, false) }, state);
   }
   redirect(`${page}?saved=1#outcome`);

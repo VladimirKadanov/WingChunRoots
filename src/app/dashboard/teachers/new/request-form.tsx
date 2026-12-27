@@ -363,7 +363,7 @@ export function RequestForm({
                   <MonthOptions none="Not sure" />
                 </SelectField>
               </div>
-              <CheckboxField form={formId} name={name('ongoing')} label="I still train with this teacher" state={state} />
+              <CheckboxField form={formId} name={name('ongoing')} label="I still train with this teacher" state={state} defaultChecked={i === 0} />
               <div className={PERIOD_ROW}>
                 <TextField
                   form={formId}
@@ -379,7 +379,7 @@ export function RequestForm({
                   <MonthOptions none="Not sure" />
                 </SelectField>
               </div>
-              <p className="-mt-2 text-sm text-fg-muted">Leave the end empty when you still train with this teacher.</p>
+              <p className="-mt-2 text-sm text-fg-muted">An end year counts even with the box above ticked.</p>
               <SelectField
                 form={formId}
                 name={name('schoolId')}

@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import Link from 'next/link';
+import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 
 import { LoadError } from '@/components/account/load-error';
@@ -75,6 +76,8 @@ function Note({ testId, children }: { testId: string; children: ReactNode }) {
 }
 
 export default async function RecordPage({ params, searchParams }: { params: Params; searchParams: Search }) {
+  // Read for each request: the session, a fresh request id and form key (never prerendered).
+  await connection();
   const { slug: raw } = await params;
   const slug = SLUG.test(raw) ? raw : null;
   const query = await searchParams;

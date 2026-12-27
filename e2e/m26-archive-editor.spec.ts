@@ -414,3 +414,49 @@ test('@M26 the first photo of a record, the next profile photo and the current o
   await expect(second.locator('img')).not.toHaveAttribute('src', before);
   await context.close();
 });
+
+test('@M26 saving one part of a record keeps what is typed in the others; a work nobody is linked to is found in the panel and removed (ADR 0105)', async ({ browser }) => {
+  const tag = capital(letters(8));
+  const { context, page } = await signedIn(browser, 'admin');
+  const slug = await createRecord(page, `Demo Kept ${tag}`);
+  await page.goto(`/admin/review/records/${slug}`);
+  const bio = visible(page.locator('textarea[name="bio"]'));
+  await bio.fill('A fictional biography, typed and not saved.');
+  const videos = visible(page.getByTestId('record-videos-form'));
+  await videos.locator('[name="videos.0.title"]').fill('Demo video');
+  await videos.locator('[name="videos.0.url"]').fill('https://youtu.be/dQw4w9WgXcQ');
+  await videos.locator('button[type="submit"]').click();
+  await page.waitForURL(/[?&]done=videos-saved/);
+  await expect(bio).toHaveValue('A fictional biography, typed and not saved.');
+  await expect(visible(page.getByTestId('typed-kept'))).toContainText('not saved yet');
+  // Kept for this return only.
+  await page.goto(`/admin/review/records/${slug}`);
+  await expect(bio).toHaveValue('');
+  await expect(page.getByTestId('typed-kept')).toHaveText('');
+
+  await page.goto('/admin/archive/works/new');
+  const title = `Demo Orphan Book ${tag}`;
+  await visible(page.getByTestId('library-work-add-form')).getByLabel(/^Title/).first().fill(title);
+  await visible(page.getByTestId('library-work-add')).click();
+  await page.waitForURL(/[?&]done=added/);
+  await visible(page.getByTestId('admin-nav')).getByRole('link', { name: 'Library' }).filter({ visible: true }).click();
+  await page.waitForURL(/\/admin\/archive\/works$/);
+  await expect(visible(page.getByTestId('admin-nav')).locator('a[aria-current="page"]').filter({ visible: true })).toHaveText('Library');
+  const search = visible(page.getByTestId('library-works-search'));
+  await search.getByRole('searchbox').fill(title);
+  await search.getByRole('button', { name: 'Search' }).click();
+  await page.waitForURL(/[?&]q=/);
+  await expectNoAxeViolations(page, 'the Library of the control panel');
+  await visible(page.getByTestId('library-works-open')).click();
+  await visible(page.getByTestId('library-work-remove-open')).click();
+  const remove = visible(page.getByTestId('library-work-remove-form'));
+  // The reason is required.
+  await remove.getByTestId('library-work-remove').click();
+  await expect(visible(page.getByTestId('library-work-remove-form')).locator('[aria-invalid="true"]')).toBeVisible();
+  await visible(page.getByTestId('library-work-remove-form')).locator('textarea').fill('Entered twice (a fictional work).');
+  await visible(page.getByTestId('library-work-remove')).click();
+  await page.waitForURL(/[?&]done=removed/);
+  await page.goto(`/library?q=${encodeURIComponent(title)}`);
+  await expect(page.getByTestId('library-empty')).toBeVisible();
+  await context.close();
+});

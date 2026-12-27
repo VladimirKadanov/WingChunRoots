@@ -69,7 +69,7 @@ function resubmitValues(view: RelationshipView): Record<string, string> {
     if (fromMonth) values[`periods.${i}.fromMonth`] = String(Number(fromMonth));
     if (toYear) values[`periods.${i}.toYear`] = toYear;
     if (toMonth) values[`periods.${i}.toMonth`] = String(Number(toMonth));
-    if (period.ongoing) values[`periods.${i}.ongoing`] = 'on';
+    values[`periods.${i}.ongoing`] = period.ongoing ? 'on' : '';
     if (period.school) values[`periods.${i}.schoolId`] = period.school.id;
   });
   if (view.prefersDisplayPrimary) values.displayPrimary = 'on';

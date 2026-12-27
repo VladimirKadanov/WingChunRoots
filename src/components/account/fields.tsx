@@ -432,20 +432,23 @@ export function SelectField({
   const errorId = `${id}-error`;
   const ref = useRef<HTMLSelectElement>(null);
   const hydrated = useRef(false);
+  // What it shows after an answer: its own state, or (a select without one) what was sent.
+  const wanted = value ?? state.values?.[name] ?? defaultValue ?? '';
   useEffect(() => {
     const select = ref.current;
-    if (!select || value === undefined || !onValue) return;
+    if (!select) return;
     if (!hydrated.current) {
       hydrated.current = true;
       // A choice made before the page became interactive: hydration keeps it in the DOM, so the
       // state takes it over (overwriting it would undo what the person picked).
-      if (select.value !== value) onValue(select.value);
+      if (select.value !== value) onValue?.(select.value);
       return;
     }
-    // The reset React does after an action (form.reset()) also moves a controlled select back to
-    // its first option, after React has rendered the new state: put the chosen value back.
-    if (select.value !== value) select.value = value;
-  }, [state, value, onValue]);
+    // The reset React does after an action (form.reset()) also moves a select back to its first
+    // option, after React has rendered the new state: put the chosen value back (walkthrough
+    // 2026-12-27: a refused event without this lost its school).
+    if (select.value !== wanted) select.value = wanted;
+  }, [state, value, wanted, onValue]);
   return (
     <div data-field="" className={cx('grid grid-cols-[minmax(0,1fr)] content-start gap-1.5', className)}>
       <FieldLabel id={id} label={label} optional={optional} />
@@ -457,7 +460,7 @@ export function SelectField({
           autoComplete={autoComplete}
           required={!optional}
           value={value}
-          defaultValue={defaultValue}
+          defaultValue={value === undefined ? wanted : undefined}
           disabled={disabled}
           onChange={onValue ? (event) => onValue(event.currentTarget.value) : undefined}
           autoFocus={autoFocus}

@@ -23,6 +23,19 @@ describe('currentHref', () => {
     expect(currentHref(groups, '/admin/review/0193-case')).toBe('/admin/review');
     expect(currentHref(groups, '/admin/review/records/demo-root-c')).toBe('/admin/review/records');
   });
+  it('marks the section whose page is at another address', () => {
+    const archive: AdminNavGroup[] = [
+      {
+        label: 'Archive',
+        links: [
+          { href: '/admin/archive', label: 'Lineages', count: null },
+          { href: '/admin/archive/people', label: 'People & records', also: ['/admin/archive/photos'], count: null },
+        ],
+      },
+    ];
+    expect(currentHref(archive, '/admin/archive/photos/0193-photo')).toBe('/admin/archive/people');
+    expect(currentHref(archive, '/admin/archive/lineages/demo')).toBe('/admin/archive');
+  });
   it('does not match a section by a shared prefix of letters', () => {
     expect(currentHref(groups, '/admin/reviewers')).toBeNull();
   });

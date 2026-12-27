@@ -15,6 +15,7 @@ import { NameText } from '@/components/account/person-names';
 import { loadErrorWords } from '@/components/admin/i18n/load-error-words';
 import { getAdminT } from '@/components/admin/i18n/server';
 import { Field, fieldClass, Message } from '@/components/bibliography/bibliography-editor';
+import { KeepTyped } from '@/components/forms/keep-typed';
 import { OutcomeNote } from '@/components/relationships/parts';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { cx } from '@/lib/cx';
@@ -104,6 +105,7 @@ export default async function ArchivePhotoPage({ params, searchParams }: Props) 
             <OutcomeNote testId="photo-outcome">{done}</OutcomeNote>
           </div>
         ) : null}
+        <KeepTyped stamp={`${String(query.n)}-${String(query.outcome)}`} note={t('What you typed in the other parts of this page is still there. It is not saved yet.')} />
         <div className="mt-6 grid gap-8">
           {/* eslint-disable-next-line @next/next/no-img-element -- the photo routes serve WebP renditions; next/image is off (next.config.ts). */}
           <img src={photo.full} alt={photo.caption ?? ''} width={photo.width} height={photo.height} className="h-auto max-h-[60svh] w-auto max-w-full rounded-sm bg-surface-2 object-contain" />

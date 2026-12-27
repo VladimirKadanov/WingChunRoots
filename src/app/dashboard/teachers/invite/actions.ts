@@ -46,8 +46,9 @@ export async function inviteTeacherAction(_previous: FormState, form: FormData):
     const value = textValue(form, name, name === 'email' ? 400 : 300);
     if (value) values[name] = value;
   }
-  const ongoing = ticked(form, 'ongoing');
-  if (ongoing) values.ongoing = 'on';
+  // The box starts ticked (walkthrough 2026-12-27), so an end that was given says the training ended.
+  const ongoing = ticked(form, 'ongoing') && textValue(form, 'toYear', 4) === '';
+  values.ongoing = ongoing ? 'on' : '';
   const evidenceIds = form
     .getAll('evidenceIds')
     .filter((v): v is string => typeof v === 'string' && UUID.test(v))
