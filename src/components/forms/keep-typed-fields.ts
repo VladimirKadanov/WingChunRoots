@@ -19,6 +19,13 @@ const editedOf = new WeakMap<Element, Set<Field>>();
 const formKey = (form: HTMLFormElement | null) => form?.dataset.keep ?? form?.id ?? '';
 const isTick = (field: Field): field is HTMLInputElement => field.type === 'checkbox' || field.type === 'radio';
 const held = (field: Field) => (isTick(field) ? field.checked : field.value);
+/** What the field was drawn with. */
+const drawn = (field: Field) =>
+  field instanceof HTMLSelectElement
+    ? ([...field.options].find((option) => option.defaultSelected) ?? field.options[0])?.value
+    : isTick(field)
+      ? field.defaultChecked
+      : field.defaultValue;
 const fieldsOf = (form: HTMLFormElement, name: string) => [...form.elements].filter((e) => (e as Field).name === name) as Field[];
 
 /** Writes as a person would, so that a controlled field and its form's state follow. */
@@ -70,8 +77,8 @@ export function keepTyped(status: HTMLElement, note: string): () => void {
     keep();
   };
   // Typed before this module was there.
-  for (const field of page.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('form input, form textarea')) {
-    if (isTick(field) ? field.checked !== field.defaultChecked : field.value !== field.defaultValue) remember(field);
+  for (const field of page.querySelectorAll<Field>('form input, form textarea, form select')) {
+    if (held(field) !== drawn(field)) remember(field);
   }
   page.addEventListener('input', onEdit);
   page.addEventListener('change', onEdit);

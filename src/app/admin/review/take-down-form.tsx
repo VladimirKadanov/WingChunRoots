@@ -38,7 +38,7 @@ export function TakeDownForm({
   const formId = initial ? fixed : generatedId;
   useFocusOnError(formId, state);
   return (
-    <form id={formId} action={action} noValidate aria-busy={pending || undefined} className="grid gap-3" data-testid={held ? 'restore-form' : 'takedown-form'}>
+    <form id={formId} data-keep={fixed} action={action} noValidate aria-busy={pending || undefined} className="grid gap-3" data-testid={held ? 'restore-form' : 'takedown-form'}>
       <FormMessage form={formId} state={state} single />
       <input type="hidden" name="personId" value={personId} />
       <input type="hidden" name="slug" value={slug} />
