@@ -39,6 +39,11 @@ overrides:
   # 8.23.1 are the patch releases on the same lines (docs/adr/0001-stack.md).
   engine.io@6: 6.6.13
   ws@8: 8.23.1
+  # domutils 3.2.2 (@react-email/render > html-to-text > htmlparser2, the plain-text part of the
+  # e-mails) has the high advisories GHSA-42h4-gpjh-8xhf (removeSubsets) and GHSA-67qx-9g9r-35qr
+  # (getFeed). There is no fixed 3.x, and the newest html-to-text still asks for domutils 3;
+  # htmlparser2 uses only getFeed of it, which 4.x keeps (docs/adr/0001-stack.md).
+  domutils@3: 4.1.2
 # Base UI 1.9.0 attaches its outside-press listeners even when pointer dismissal is disabled, and
 # each click then queries the whole document and forces style and layout (INP of a tap on the
 # explorer with its non-modal sheet open). The patch passes `outsidePress: false` in that case,
