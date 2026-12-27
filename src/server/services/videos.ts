@@ -9,8 +9,8 @@
 //
 // Only the provider and the video's id are stored, never a free address, so a profile can only
 // ever embed https://www.youtube-nocookie.com/embed/<id> or https://player.vimeo.com/video/<id>,
-// and only when a visitor asks for it (the page shows a "Play" link first, and no thumbnail of a
-// third party). Paying never shows anyone: read only for a person in v_public_person. On a lower
+// and only when a visitor asks for it (the page shows a "Play" link first, with a thumbnail served
+// from this site; ADR 0102, video-thumbnails.ts). Paying never shows anyone: read only for a person in v_public_person. On a lower
 // plan the videos are kept; the profile shows as many as the plan includes, the first ones (DEFAULT
 // D08). The public answer is the same for every viewer, so it is cached for minutes (the plan can
 // end by date), like the links of ADR 0047. Audit rows carry counts and ids, never a title.
@@ -30,9 +30,12 @@ import { SLUG_PATTERN } from '../db/schema/persons';
 import { type ProfileVideosDto, toPublicProfileVideos } from '../dto/public';
 import { effectivePlan, effectivePlansOf, type Executor } from '../entitlements/access';
 import { feature, type PlanCode } from '../entitlements/plans';
+import { enqueue } from '../jobs/outbox';
+import { QUEUE } from '../jobs/queues';
 import type { RequestMeta } from './context';
 import { ServiceError } from './errors';
 import { notify } from './notify';
+import { thumbnailUrls } from './video-thumbnails';
 
 export type VideoProvider = (typeof VIDEO_PROVIDERS)[number];
 
@@ -86,7 +89,7 @@ export function parseVideoUrl(raw: string): { provider: VideoProvider; videoId: 
   return null;
 }
 
-/** The address of the video on its own site (a link the visitor can open in the same tab). */
+/** The address of the video on its own site (a link that opens in a new tab). */
 export function videoPageUrl(provider: VideoProvider, videoId: string): string {
   return provider === 'youtube' ? `https://www.youtube.com/watch?v=${videoId}` : `https://vimeo.com/${videoId}`;
 }
@@ -124,6 +127,12 @@ export async function videosOf(db: Executor, personId: string): Promise<ProfileV
     .orderBy(asc(personVideo.position));
 }
 
+async function publicVideos(db: Executor, personId: string, limit: number): Promise<ProfileVideosDto> {
+  const videos = (await videosOf(db, personId)).slice(0, limit);
+  const thumbnails = await thumbnailUrls(db, videos);
+  return toPublicProfileVideos({ videos: videos.map((v) => ({ ...v, thumbnail: thumbnails.get(`${v.provider}:${v.videoId}`) ?? null })) });
+}
+
 async function cachedProfileVideos(slug: string): Promise<ProfileVideosDto | null> {
   'use cache';
   cacheLife('minutes');
@@ -138,11 +147,11 @@ async function cachedProfileVideos(slug: string): Promise<ProfileVideosDto | nul
   if (!row) return null;
   tagCacheEntry([personTag(row.id)]);
   // ADR 0092: a record without an owner (kept by the archive) has no plan; staff enter its videos.
-  if (!row.user_id) return toPublicProfileVideos({ videos: (await videosOf(db, row.id)).slice(0, PROFILE_VIDEOS_MAX) });
+  if (!row.user_id) return publicVideos(db, row.id, PROFILE_VIDEOS_MAX);
   const plans = await effectivePlansOf(db, [row.user_id], new Date());
   const limit = videoLimit(plans.get(row.user_id));
   if (limit === 0) return toPublicProfileVideos({ videos: [] });
-  return toPublicProfileVideos({ videos: (await videosOf(db, row.id)).slice(0, limit) });
+  return publicVideos(db, row.id, limit);
 }
 
 /** people.videos: the videos of a public person, as many as their plan includes; NOT_FOUND for anyone not public. */
@@ -221,6 +230,7 @@ export async function setProfileVideos(principal: Principal | null, raw: z.input
     if (!same) {
       await tx.delete(personVideo).where(eq(personVideo.personId, own.id));
       if (clean.length > 0) await tx.insert(personVideo).values(clean.map((v, position) => ({ personId: own.id, position, title: v.title, provider: v.provider, videoId: v.videoId })));
+      await enqueue(tx, QUEUE.videosThumbnails, {});
       await writeAudit(tx, {
         action: 'person.videos',
         actorUserId: p.user.id,

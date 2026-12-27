@@ -37,6 +37,8 @@ import type { RequestMeta } from './context';
 import { ServiceError } from './errors';
 import { galleryPhotoDto, galleryRows } from './gallery';
 import { cropColumns, type CutAgain, deleteFiles, fileBytes, photoCropInput, putRenditions, refusalMessage, sha256, withNewCut } from './photos';
+import { enqueue } from '../jobs/outbox';
+import { QUEUE } from '../jobs/queues';
 import { cleanVideos, type ProfileVideo, videoPageUrl, videosOf } from './videos';
 
 /** The most photos a record kept by the archive holds (the profile photo among them), as Professional Sifu's allowance. */
@@ -289,6 +291,7 @@ export async function setArchiveVideos(principal: Principal | null, raw: z.input
     if (!same) {
       await tx.delete(personVideo).where(eq(personVideo.personId, row.id));
       if (clean.length > 0) await tx.insert(personVideo).values(clean.map((v, position) => ({ personId: row.id, position, title: v.title, provider: v.provider, videoId: v.videoId })));
+      await enqueue(tx, QUEUE.videosThumbnails, {});
       await writeAudit(tx, {
         action: 'person.videos',
         actorUserId: p.user.id,

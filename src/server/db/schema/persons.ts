@@ -38,6 +38,7 @@ import {
   PERSON_YEAR_MAX,
   PERSON_YEAR_MIN,
   VIDEO_PROVIDERS,
+  VIDEO_THUMBNAIL_STATUSES,
 } from './common';
 
 /** `demo-root-a`, `demo-hub-a`: lowercase ASCII words joined by single hyphens. */
@@ -377,6 +378,37 @@ export const personVideo = pgTable(
     check('person_video_provider_check', inList(t.provider.name, VIDEO_PROVIDERS)),
     check('person_video_id_format', sql`(${t.provider} = 'youtube' AND ${t.videoId} ~ '^[A-Za-z0-9_-]{11}$') OR (${t.provider} = 'vimeo' AND ${t.videoId} ~ '^[0-9]{6,12}$')`),
     check('person_video_title_length', sql`char_length(${t.title}) BETWEEN 1 AND ${sql.raw(String(PROFILE_VIDEO_TITLE_MAX))}`),
+  ],
+);
+
+/**
+ * ADR 0102: the thumbnail of a YouTube or Vimeo video, fetched by the worker (src/server/jobs/
+ * video-thumbnails.ts) and kept in the photo store, so a profile shows it from this site and a
+ * visitor's browser never contacts the provider before Play. One row per video (provider and id),
+ * shared by every profile that links it; a row no person_video names any more is deleted with its
+ * file by the next pass. `ready`: the file is stored (`storage_key`, `sha256` of the WebP);
+ * `missing`: the provider has no picture (a removed or private video), asked again after a day;
+ * `failed`: the last attempt failed (network, an unreadable picture), asked again after an hour.
+ */
+export const videoThumbnail = pgTable(
+  'video_thumbnail',
+  {
+    id: idColumn(),
+    provider: text('provider', { enum: VIDEO_PROVIDERS }).notNull(),
+    videoId: text('video_id').notNull(),
+    status: text('status', { enum: VIDEO_THUMBNAIL_STATUSES }).notNull(),
+    storageKey: text('storage_key'),
+    sha256: text('sha256'),
+    attempts: integer('attempts').notNull().default(0),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('video_thumbnail_video_key').on(t.provider, t.videoId),
+    check('video_thumbnail_provider_check', inList(t.provider.name, VIDEO_PROVIDERS)),
+    check('video_thumbnail_status_check', inList(t.status.name, VIDEO_THUMBNAIL_STATUSES)),
+    check('video_thumbnail_id_format', sql`(${t.provider} = 'youtube' AND ${t.videoId} ~ '^[A-Za-z0-9_-]{11}$') OR (${t.provider} = 'vimeo' AND ${t.videoId} ~ '^[0-9]{6,12}$')`),
+    check('video_thumbnail_file', sql`(${t.status} = 'ready') = (${t.storageKey} IS NOT NULL AND ${t.sha256} IS NOT NULL)`),
   ],
 );
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Статус | Прието (19.11.2026) |
+| Статус | Прието (19.11.2026); картинката и новият раздел са в [ADR 0102](0102-video-thumbnails.md) |
 | Контекст | Планът „Premium student upgrade plan“ (Claude Doc, 18.11.2026), функция „Video embeds“, одобрен от собственика: само връзки към YouTube и Vimeo, без качване; плейърът се зарежда при натискане; персоналът премахва с причина. На 19.11.2026 собственикът каза „go on, dont wait for my approval, lets pack this up“. Спецификация §3.1; план §5.6, §6.5 |
 | Свързани | [ADR 0044](0044-premium-student.md) (редът „Videos“ беше скрит), [ADR 0047](0047-featured-profile.md) (връзките на профила), [`docs/entitlements.md`](../entitlements.md) (матрицата `2026-11-19.4`) |
 

@@ -14,6 +14,12 @@ export async function plainImage(format: 'jpeg' | 'png' | 'webp', width = 64, he
   return new Uint8Array(buffer);
 }
 
+/** ADR 0102: a 480 × 360 JPEG as YouTube's, a 16:9 red picture between black bands. */
+export async function bandedJpeg(): Promise<Uint8Array<ArrayBuffer>> {
+  const canvas = sharp({ create: { width: 480, height: 360, channels: 3, background: '#000000' } });
+  return new Uint8Array(await canvas.composite([{ input: Buffer.from(await plainImage('png', 480, 270)) }]).jpeg().toBuffer());
+}
+
 /** The fictional camera name and GPS reference written into the test EXIF block. */
 export const TEST_EXIF_CAMERA = 'DemoCam';
 
