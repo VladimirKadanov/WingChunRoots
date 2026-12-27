@@ -30,7 +30,6 @@ import { guardRoute } from '@/server/auth/web';
 import { readFormResult } from '@/server/forms/flash';
 import { pageRead, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
-import { isOpenCase } from '@/server/services/review-core';
 import { askTeacherForm, assignForm, checkCodeForm, DECIDE_FORM, GALLERY_REMOVE_FORM, NOTE_FORM, PHOTO_REMOVE_FORM, RESTORE_FORM, SCHOOL_PHOTO_REMOVE_FORM, TAKEDOWN_FORM, triageForm } from '../form-ids';
 import { AskTeacherForm, AssignForm, DecideForm, NoteForm, RemoveGalleryPhotoForm, RemovePhotoForm, TriageForm } from '../forms';
 import { TakeDownForm } from '../take-down-form';
@@ -404,7 +403,7 @@ export default async function ReviewCasePage({ params, searchParams }: { params:
           </Section>
         ) : null}
 
-        {view.school ? <ListingSection school={view.school} reason={view.resolutionReason} open={isOpenCase(view.status)} t={t} /> : null}
+        {view.school ? <ListingSection school={view.school} reason={view.resolutionReason} open={view.status !== 'resolved' && view.status !== 'dismissed'} t={t} /> : null}
         {view.organization ? <OrganizationSection organization={view.organization} t={t} /> : null}
 
         {view.school ? null : (

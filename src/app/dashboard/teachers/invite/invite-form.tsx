@@ -122,7 +122,7 @@ export function InviteForm({ options, idempotencyKey, initial }: { options: Invi
             <MonthOptions />
           </SelectField>
         </div>
-        <CheckboxField form={formId} name="ongoing" label="I still train with this teacher" state={state} defaultChecked />
+        <CheckboxField form={formId} name="ongoing" label="I still train with this teacher" state={state} />
         <div className={ROW}>
           <TextField form={formId} name="toYear" label="Ended (year)" optional autoComplete="off" inputMode="numeric" maxLength={4} state={state} />
           <SelectField form={formId} name="toMonth" label="Month" optional autoComplete="off" state={state} {...select('toMonth')}>
