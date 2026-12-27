@@ -18,8 +18,8 @@ import type { GalleryPhotoDto, PhotoDetailsDto } from '@/server/dto/gallery';
 /** A photo as the viewer shows it; a person's photos also have their details (ADR 0104). */
 export type ViewerPhoto = GalleryPhotoDto & Partial<PhotoDetailsDto>;
 
-const loadViewer = () => import('./gallery-viewer');
-const GalleryViewer = lazy(loadViewer);
+export const loadViewer = () => import('./gallery-viewer');
+export const GalleryViewer = lazy(loadViewer);
 
 /** The alt text of a photo: its caption, or the subject's name and its place in the gallery. */
 export function photoAlt(photo: Pick<GalleryPhotoDto, 'caption'>, name: string, index: number, count: number): string {

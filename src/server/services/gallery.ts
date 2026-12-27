@@ -39,13 +39,14 @@ import { effectivePlan, type Executor, requireEntitlement } from '../entitlement
 import { feature, upgradeBenefits } from '../entitlements/plans';
 import type { EntitlementDecision } from '../entitlements/effective';
 import { lockQuota } from '../entitlements/quota';
+import type { Transaction } from '../jobs/outbox';
 import { getPhotoStore, newStorageKey, type ObjectStore } from '../storage';
 import { PhotoRefused, renderGalleryPhoto } from '../storage/photo';
 import type { RequestMeta } from './context';
 import { offerText, type UpgradeOffer } from './dashboard';
 import { ServiceError } from './errors';
 import { photoUrl } from './photo-refs';
-import { deleteFiles, fileBytes, isPublicPerson, NO_OWN_PERSON_MESSAGE, ownPerson, photoGetInput, putRenditions, refusalMessage, sha256, tellPhotoOwner } from './photos';
+import { cropColumns, type CutAgain, deleteFiles, fileBytes, isPublicPerson, NO_OWN_PERSON_MESSAGE, ownPerson, photoCropInput, photoGetInput, putRenditions, refusalMessage, sha256, tellPhotoOwner, withNewCut } from './photos';
 import { openPilotRequest, planSummary } from './plans';
 import { withLimitNotice } from './limit-notices';
 
@@ -68,6 +69,7 @@ export const galleryGetInput = photoGetInput;
 export const galleryAddInput = z.object({
   file: z.file({ error: 'Choose a photo.' }),
   caption: caption.optional(),
+  crop: photoCropInput.nullish(),
 });
 
 /** gallery.remove: a photo of the own gallery, or for staff anyone's with a reason. */
@@ -90,6 +92,8 @@ export const galleryReorderInput = z.object({
 /** gallery.setProfile: which photo of the own gallery is the profile photo. */
 export const gallerySetProfileInput = z.object({
   photoId: z.uuid({ error: 'Choose a photo.' }),
+  /** ADR 0103: the part of it to show; the part it shows now without one. */
+  crop: photoCropInput.nullish(),
 });
 
 // --- Views -------------------------------------------------------------------------------------
@@ -159,6 +163,9 @@ export interface GalleryRow {
   takenPlace: string | null;
   status: string;
   position: number;
+  cropX: number | null;
+  cropY: number | null;
+  cropSize: number | null;
 }
 
 /** The gallery of a person, in its order: the photos of statuses active and gallery. */
@@ -175,6 +182,9 @@ export async function galleryRows(db: Executor, personId: string): Promise<Galle
       takenPlace: personPhoto.takenPlace,
       status: personPhoto.status,
       position: personPhoto.position,
+      cropX: personPhoto.cropX,
+      cropY: personPhoto.cropY,
+      cropSize: personPhoto.cropSize,
     })
     .from(personPhoto)
     .where(and(eq(personPhoto.personId, personId), inArray(personPhoto.status, [...GALLERY_PHOTO_STATUSES])))
@@ -227,6 +237,7 @@ export function galleryPhotoDto(row: GalleryRow, people: PhotoPeople = []): Pers
     takenPlace: row.takenPlace,
     people,
     isProfile: row.status === 'active',
+    crop: row.cropX !== null && row.cropY !== null && row.cropSize !== null ? { x: row.cropX, y: row.cropY, size: row.cropSize } : null,
   };
 }
 
@@ -373,7 +384,7 @@ async function addToGallery(
   const bytes = await fileBytes(parsed.data.file);
   let rendered: Awaited<ReturnType<typeof renderGalleryPhoto>>;
   try {
-    rendered = await renderGalleryPhoto(bytes);
+    rendered = await renderGalleryPhoto(bytes, parsed.data.crop);
   } catch (error) {
     if (error instanceof PhotoRefused) {
       const { code, message } = refusalMessage(error);
@@ -421,6 +432,7 @@ async function addToGallery(
         height: rendered.side,
         fullWidth: rendered.full.width,
         fullHeight: rendered.full.height,
+        ...cropColumns(parsed.data.crop),
         sizeBytes: large.byteLength,
         caption: text,
         takenYear: null,
@@ -570,6 +582,9 @@ export async function updateGalleryPhoto(
         takenPlace: personPhoto.takenPlace,
         status: personPhoto.status,
         position: personPhoto.position,
+        cropX: personPhoto.cropX,
+        cropY: personPhoto.cropY,
+        cropSize: personPhoto.cropSize,
       });
     if (!updated) throw new ServiceError('NOT_FOUND', NO_PHOTO_MESSAGE);
     // The caption is the owner's words: the audit says only that it changed.
@@ -639,16 +654,18 @@ export async function setProfilePhoto(
   principal: Principal | null,
   raw: z.input<typeof gallerySetProfileInput>,
   meta: RequestMeta,
+  store: ObjectStore = getPhotoStore(),
 ): Promise<{ personId: string; photo: PersonGalleryPhotoDto }> {
   const p = requireUser(principal);
   const parsed = gallerySetProfileInput.safeParse(raw);
   if (!parsed.success) throw fieldErrors(parsed.error, 'Choose a photo.');
   const { personId } = await ownPhoto(p.user.id, parsed.data.photoId);
-  const row = await getDb().transaction(async (tx) => {
+  const choose = async (tx: Transaction, apply?: () => Promise<CutAgain>): Promise<GalleryRow> => {
     await lockOwn(tx, p.user.id, personId);
     const rows = await galleryRows(tx, personId);
     const target = rows.find((r) => r.id === parsed.data.photoId);
     if (!target) throw new ServiceError('NOT_FOUND', NO_PHOTO_MESSAGE);
+    const cut = await apply?.();
     const previous = rows.find((r) => r.status === 'active');
     const now = new Date();
     if (previous && previous.id !== target.id) {
@@ -664,12 +681,13 @@ export async function setProfilePhoto(
       subjectType: 'person',
       subjectId: personId,
       before: { photoId: previous?.id ?? null },
-      after: { photoId: target.id },
+      after: { photoId: target.id, ...(cut ? { visiblePart: true, sha256: cut.sha256 } : {}) },
       requestId: meta.requestId,
       ipHmac: meta.ipHmac,
     });
-    return { ...target, status: 'active' };
-  });
+    return { ...target, ...cut, status: 'active' } as GalleryRow;
+  };
+  const row = parsed.data.crop ? await withNewCut(parsed.data.photoId, parsed.data.crop, store, choose) : await getDb().transaction((tx) => choose(tx));
   changed(personId);
   return { personId, photo: (await galleryPhotoDtos(getDb(), [row]))[0]! };
 }

@@ -102,6 +102,12 @@ const nextConfig: NextConfig = {
     // DEFAULT (plan §10.2, row 10): agent feedback needs telemetry, so it stays off.
     // Telemetry itself is disabled with NEXT_TELEMETRY_DISABLED=1 (package.json scripts, CI, hook).
     agentFeedback: false,
+    // Off: the router guesses the layout of a page it has not asked about yet from pages like it.
+    // In Next.js 16.4.5 that guess goes wrong below /admin and /dashboard, whose menu is a slot that
+    // takes the whole address (@nav/[...path]), and the open page then asks for the same prefetch
+    // hundreds of times a second. Off costs one small request per page a link leads to. Fixed in
+    // Next.js 16.5: remove this line with that update (docs/adr/0001-stack.md, e2e/prefetch-once.spec.ts).
+    optimisticRouting: false,
   },
 };
 

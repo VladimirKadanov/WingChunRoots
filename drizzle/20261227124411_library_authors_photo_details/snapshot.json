@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "c7ff4370-ef8e-48ce-8e9b-a254558bcd8b",
+  "id": "6dad74ab-c850-4d59-90e5-36ad276b9a3e",
   "prevIds": [
-    "21bbd977-f7f9-4db2-ac4a-28d184422101"
+    "eb3a6a2d-f542-4553-8e87-381c40ef66c9"
   ],
   "ddl": [
     {
@@ -11372,6 +11372,45 @@
       "generated": null,
       "identity": null,
       "name": "full_height",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "person_photo"
+    },
+    {
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "crop_x",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "person_photo"
+    },
+    {
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "crop_y",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "person_photo"
+    },
+    {
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "crop_size",
       "entityType": "columns",
       "schema": "public",
       "table": "person_photo"
@@ -28457,6 +28496,13 @@
     {
       "value": "(\"full_width\" IS NULL AND \"full_height\" IS NULL) OR (\"full_width\" BETWEEN 1 AND 1280 AND \"full_height\" BETWEEN 1 AND 1280)",
       "name": "person_photo_full_size",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "person_photo"
+    },
+    {
+      "value": "(\"crop_x\" IS NULL AND \"crop_y\" IS NULL AND \"crop_size\" IS NULL) OR (\"crop_x\" IS NOT NULL AND \"crop_y\" IS NOT NULL AND \"crop_size\" IS NOT NULL AND \"crop_x\" BETWEEN 0 AND 1 AND \"crop_y\" BETWEEN 0 AND 1 AND \"crop_size\" > 0 AND \"crop_size\" <= 1)",
+      "name": "person_photo_crop",
       "entityType": "checks",
       "schema": "public",
       "table": "person_photo"

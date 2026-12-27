@@ -15,7 +15,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { jpegWithGps, plainImage } from '../src/server/storage/test-images';
-import { closeHelpers, giveOwnAddress, loadTestEnv } from './helpers/auth';
+import { closeHelpers, giveOwnAddress, loadTestEnv, signInAs } from './helpers/auth';
 import { apiPost, freshAccount } from './helpers/plans';
 import { approveListing, freshContext, pendingListing, signedIn } from './helpers/schools';
 import { expectNoAxeViolations, switchColorScheme } from './helpers/ui';
@@ -51,13 +51,17 @@ test('@M16 an owner adds a photo with the keyboard, captions it, meets the Free 
 
   // Keyboard only: Tab to the picker, Enter opens the system file chooser.
   await page.locator('body').click({ position: { x: 1, y: 1 } });
+  // Listening starts before the Tabs: Playwright turns it on in the browser a moment later, and a
+  // chooser that opens before that is cancelled unseen.
+  const chooser = page.waitForEvent('filechooser');
   await tabTo(page, 'gallery-input');
   const label = page.getByTestId('gallery-manager').locator('label', { hasText: 'Add photo' });
   await expect(label).toHaveCSS('outline-style', 'solid');
   expect((await label.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  const chooser = page.waitForEvent('filechooser');
   await page.keyboard.press('Enter');
   await (await chooser).setFiles({ name: 'demo-photo.png', mimeType: 'image/png', buffer: Buffer.from(await plainImage('png', 400, 300)) });
+  // The first photo becomes the profile photo: its visible part is chosen first (ADR 0103).
+  await page.getByTestId('crop-save').click();
   await expect(page.getByTestId('gallery-status')).toHaveText('Photo added.');
   await expect(page.getByTestId('gallery-item')).toHaveCount(1);
   await expect(page.getByTestId('gallery-item-state')).toHaveText('Photo 1 of 1 · Profile photo');
@@ -90,6 +94,23 @@ test('@M16 an owner adds a photo with the keyboard, captions it, meets the Free 
   await expect(page.getByTestId('gallery-item')).toHaveCount(0);
   await expect(page.getByTestId('upgrade-prompt')).toHaveCount(0);
   await expect(page.getByTestId('gallery-input')).not.toHaveAttribute('aria-disabled', 'true');
+});
+
+test('@M16 the owner makes another photo of the gallery the profile photo and chooses its visible part (ADR 0103)', async ({ page }) => {
+  await signInAs(page, 'demo-pro-sifu-8');
+  await page.goto('/dashboard/photos');
+  const items = page.getByTestId('gallery-item');
+  const profile = items.filter({ has: page.getByTestId('gallery-adjust') });
+  const first = (await profile.getAttribute('data-photo'))!;
+  const other = items.filter({ has: page.getByTestId('gallery-make-profile') }).first();
+  const second = (await other.getAttribute('data-photo'))!;
+  for (const id of [second, first]) {
+    const item = page.locator(`[data-testid="gallery-item"][data-photo="${id}"]`);
+    await item.getByTestId('gallery-make-profile').click();
+    await page.getByTestId('crop-save').click();
+    await expect(page.getByTestId('gallery-status')).toHaveText('Profile photo changed.');
+    await expect(item.getByTestId('gallery-adjust')).toBeVisible();
+  }
 });
 
 test('@M16 a Sifu adds a logo and a room photo to their school; the public page shows them and no rendition carries a GPS position', async ({ page, browser }) => {

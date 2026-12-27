@@ -8,7 +8,7 @@
 // The photo store and the evidence store are two private temporary folders, set before either
 // store is first made. Every image is generated here: a flat colour, nothing of a real person.
 
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -21,7 +21,7 @@ import { auditLog, entitlementGrant, evidenceFile, person, personPhoto } from '.
 import type { TestDatabase } from '../db/testing';
 import { currentUse } from '../entitlements/access';
 import { handlePhotoRequest } from '../photo-http';
-import { containsAscii, imageFacts, jpegWithGps, plainImage, TEST_EXIF_CAMERA } from '../storage/test-images';
+import { containsAscii, imageFacts, jpegWithGps, pixelAt, plainImage, TEST_EXIF_CAMERA, twoHalves } from '../storage/test-images';
 import {
   addGalleryPhoto,
   GALLERY_FULL_MESSAGE,
@@ -230,6 +230,59 @@ describe('caption, order and profile photo', () => {
     // ADR 0044: two gallery photos besides the profile photo; choosing another profile photo changes nothing.
     expect(await currentUse(getDb(), { kind: 'user', userId: owner.account.id }, 'photos')).toBe(2);
     expect(await actionsOf(owner.personId)).toEqual(['gallery.add', 'gallery.add', 'gallery.add', 'gallery.update', 'gallery.update', 'gallery.reorder', 'gallery.profile']);
+  });
+});
+
+describe('the visible part (ADR 0103)', () => {
+  const halves = async () => new File([new Uint8Array(await twoHalves())], 'demo.png', { type: 'image/png' });
+  const blueAt = async (row: { storageKey: string }) => (await pixelAt(new Uint8Array(readFileSync(path.join(photoRoot, `${row.storageKey}/512`))), 5, 100))[2] > 200;
+
+  it('is chosen with the upload, changed later under a new address, and kept with the photo', async () => {
+    const owner = await member('gallery-crop');
+    const left = (await addGalleryPhoto(owner.principal, { file: await halves(), crop: { x: 0, y: 0, size: 1 } }, meta)).photo;
+    expect(left.crop).toEqual({ x: 0, y: 0, size: 1 });
+    const [before] = await rowsOf(owner.personId);
+    expect(await blueAt(before!)).toBe(false);
+
+    const right = (await setProfilePhoto(owner.principal, { photoId: left.id, crop: { x: 0.5, y: 0, size: 1 } }, meta)).photo;
+    expect(right).toMatchObject({ id: left.id, isProfile: true, crop: { x: 0.5, y: 0, size: 1 }, width: 400, height: 200 });
+    expect(right.large).not.toBe(left.large);
+    const [after] = await rowsOf(owner.personId);
+    expect(await blueAt(after!)).toBe(true);
+    // The whole photo went along; the old files are gone, and nothing else is left behind.
+    expect(filesIn(photoRoot).filter((f) => f.includes(after!.storageKey))).toHaveLength(3);
+    expect(filesIn(photoRoot).filter((f) => f.includes(before!.storageKey))).toHaveLength(0);
+    expect((await getGallery(null, { slug: owner.slug })).photos[0]).toEqual(right);
+
+    // Without a part the photo keeps the one it has.
+    expect((await setProfilePhoto(owner.principal, { photoId: left.id }, meta)).photo).toEqual(right);
+  });
+
+  it('belongs to the owner alone, and a part outside the photo is refused or moved inside', async () => {
+    const owner = await member('gallery-crop-owner');
+    const other = await member('gallery-crop-other');
+    const photo = (await addGalleryPhoto(owner.principal, { file: await halves() }, meta)).photo;
+    expect(photo.crop).toBeNull();
+    const before = filesIn(photoRoot);
+    expect(await codeOf(setProfilePhoto(other.principal, { photoId: photo.id, crop: { x: 0, y: 0, size: 1 } }, meta))).toBe('NOT_FOUND');
+    expect(await codeOf(setProfilePhoto(null, { photoId: photo.id, crop: { x: 0, y: 0, size: 1 } }, meta))).toBe('UNAUTHORIZED');
+    expect(await codeOf(setProfilePhoto(owner.principal, { photoId: photo.id, crop: { x: 2, y: 0, size: 1 } }, meta))).toBe('BAD_REQUEST');
+    expect(filesIn(photoRoot)).toEqual(before);
+    await setProfilePhoto(owner.principal, { photoId: photo.id, crop: { x: 1, y: 1, size: 1 } }, meta);
+    expect(await blueAt((await rowsOf(owner.personId))[0]!)).toBe(true);
+  });
+
+  it('works for a photo stored before the whole photo was kept: its square becomes its whole photo', async () => {
+    const owner = await member('gallery-crop-old');
+    const photo = (await addGalleryPhoto(owner.principal, { file: await halves() }, meta)).photo;
+    const [row] = await rowsOf(owner.personId);
+    rmSync(path.join(photoRoot, `${row!.storageKey}/full`));
+    await getDb().update(personPhoto).set({ fullWidth: null, fullHeight: null }).where(eq(personPhoto.id, photo.id));
+    const cut = (await setProfilePhoto(owner.principal, { photoId: photo.id, crop: { x: 0.5, y: 0, size: 0.5 } }, meta)).photo;
+    expect(cut).toMatchObject({ width: 200, height: 200 });
+    const [after] = await rowsOf(owner.personId);
+    expect(after).toMatchObject({ width: 100, fullWidth: 200 });
+    expect(filesIn(photoRoot).filter((f) => f.includes(after!.storageKey))).toHaveLength(3);
   });
 });
 

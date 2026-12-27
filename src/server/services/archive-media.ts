@@ -37,7 +37,7 @@ import { requireArchiveEditor } from './archive-editor';
 import type { RequestMeta } from './context';
 import { ServiceError } from './errors';
 import { galleryPhotoDto, galleryPhotoDtos, galleryRows } from './gallery';
-import { deleteFiles, fileBytes, putRenditions, refusalMessage, sha256 } from './photos';
+import { cropColumns, type CutAgain, deleteFiles, fileBytes, photoCropInput, putRenditions, refusalMessage, sha256, withNewCut } from './photos';
 import { enqueue } from '../jobs/outbox';
 import { QUEUE } from '../jobs/queues';
 import { cleanVideos, type ProfileVideo, videoPageUrl, videosOf } from './videos';
@@ -61,11 +61,14 @@ export const archiveAddPhotoInput = z.object({
     .string()
     .max(PHOTO_CAPTION_MAX * 2, { error: `At most ${PHOTO_CAPTION_MAX} characters.` })
     .nullish(),
+  crop: photoCropInput.nullish(),
 });
 
 export const archiveSetProfilePhotoInput = z.object({
   personId: z.uuid({ error: NO_RECORD }),
   photoId: z.uuid({ error: 'Choose a photo.' }),
+  /** ADR 0103: the part of it to show; the part it shows now without one. */
+  crop: photoCropInput.nullish(),
 });
 
 export const archiveSetVideosInput = z.object({
@@ -165,7 +168,7 @@ export async function addArchivePhoto(
   const bytes = await fileBytes(parsed.data.file);
   let rendered: Awaited<ReturnType<typeof renderGalleryPhoto>>;
   try {
-    rendered = await renderGalleryPhoto(bytes);
+    rendered = await renderGalleryPhoto(bytes, parsed.data.crop);
   } catch (error) {
     if (error instanceof PhotoRefused) {
       const { code, message } = refusalMessage(error);
@@ -197,6 +200,7 @@ export async function addArchivePhoto(
         height: rendered.side,
         fullWidth: rendered.full.width,
         fullHeight: rendered.full.height,
+        ...cropColumns(parsed.data.crop),
         sizeBytes: large.byteLength,
         caption,
         position,
@@ -215,7 +219,7 @@ export async function addArchivePhoto(
         requestId: meta.requestId,
         ipHmac: meta.ipHmac,
       });
-      return { row: locked, added: { id, sha256: content, width: rendered.side, fullWidth: rendered.full.width, fullHeight: rendered.full.height, caption, takenYear: null, takenPlace: null, status: values.status, position } };
+      return { row: locked, added: { id, sha256: content, width: rendered.side, fullWidth: rendered.full.width, fullHeight: rendered.full.height, caption, takenYear: null, takenPlace: null, status: values.status, position, ...cropColumns(parsed.data.crop) } };
     }));
   } catch (error) {
     await deleteFiles(store, key, id);
@@ -226,20 +230,21 @@ export async function addArchivePhoto(
 }
 
 /** archiveEditor.setProfilePhoto: which photo of the record's gallery is its profile photo. */
-export async function setArchiveProfilePhoto(principal: Principal | null, raw: z.input<typeof archiveSetProfilePhotoInput>, meta: RequestMeta): Promise<{ personId: string; slug: string; changed: boolean }> {
+export async function setArchiveProfilePhoto(principal: Principal | null, raw: z.input<typeof archiveSetProfilePhotoInput>, meta: RequestMeta, store: ObjectStore = getPhotoStore()): Promise<{ personId: string; slug: string; changed: boolean }> {
   const p = requireArchiveEditor(principal);
   const parsed = archiveSetProfilePhotoInput.safeParse(raw);
   if (!parsed.success) throw new ServiceError('NOT_FOUND', NO_PHOTO);
-  const outcome = await getDb().transaction(async (tx) => {
+  const choose = async (tx: Transaction, apply?: () => Promise<CutAgain>) => {
     const row = await lockKept(tx, parsed.data.personId);
     const rows = await galleryRows(tx, row.id);
     const target = rows.find((r) => r.id === parsed.data.photoId);
     if (!target) throw new ServiceError('NOT_FOUND', NO_PHOTO);
-    if (target.status === 'active') return { row, changed: false };
+    const cut = await apply?.();
+    if (target.status === 'active' && !cut) return { row, changed: false };
     const previous = rows.find((r) => r.status === 'active');
     const now = new Date();
     // One active photo per person (person_photo_one_active_key): the old one first.
-    if (previous) await tx.update(personPhoto).set({ status: 'gallery', updatedAt: now }).where(eq(personPhoto.id, previous.id));
+    if (previous && previous.id !== target.id) await tx.update(personPhoto).set({ status: 'gallery', updatedAt: now }).where(eq(personPhoto.id, previous.id));
     await tx.update(personPhoto).set({ status: 'active', updatedAt: now }).where(eq(personPhoto.id, target.id));
     await tx.update(person).set({ photoId: target.id, updatedAt: now }).where(eq(person.id, row.id));
     await writeAudit(tx, {
@@ -249,12 +254,24 @@ export async function setArchiveProfilePhoto(principal: Principal | null, raw: z
       subjectType: 'person',
       subjectId: row.id,
       before: { photoId: previous?.id ?? null },
-      after: { photoId: target.id, archiveEditor: true },
+      after: { photoId: target.id, ...(cut ? { visiblePart: true, sha256: cut.sha256 } : {}), archiveEditor: true },
       requestId: meta.requestId,
       ipHmac: meta.ipHmac,
     });
     return { row, changed: true };
-  });
+  };
+  const { personId, photoId, crop } = parsed.data;
+  let outcome: { row: RecordRow; changed: boolean };
+  if (crop) {
+    // Refused before the photo is read: a member's record, no record, or a photo of another record.
+    const before = await recordRow(getDb(), eq(person.id, personId));
+    if (!before) throw new ServiceError('NOT_FOUND', NO_RECORD);
+    if (!kept(before)) throw new ServiceError('FORBIDDEN', MEMBER_RECORD);
+    if (!(await galleryRows(getDb(), personId)).some((r) => r.id === photoId)) throw new ServiceError('NOT_FOUND', NO_PHOTO);
+    outcome = await withNewCut(photoId, crop, store, choose);
+  } else {
+    outcome = await getDb().transaction((tx) => choose(tx));
+  }
   if (outcome.changed) changed(outcome.row.id);
   return { personId: outcome.row.id, slug: outcome.row.slug, changed: outcome.changed };
 }

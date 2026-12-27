@@ -36,6 +36,7 @@ import { Suspense } from 'react';
 
 import { UpcomingEvents } from '@/components/events/event-list';
 import { GalleryGrid } from '@/components/gallery/gallery-grid';
+import { ProfilePhotoLink } from '@/components/gallery/profile-photo-link';
 import { ArrowRightIcon } from '@/components/icons';
 import { LineageKey } from '@/components/lineage/key';
 import { FocusAfterRetry, LineageBoundary } from '@/components/lineage/lineage-boundary';
@@ -560,6 +561,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
     readWorks(profile),
   ]);
   const here = `/people/${profile.slug}`;
+  // ADR 0103: the profile photo in the gallery: the picture opens on it, and its owner adjusts it.
+  const photoIndex = profile.photo && gallery ? gallery.photos.findIndex((photo) => photo.isProfile) : -1;
   const query = await searchParams;
   const principal = await getRequestPrincipal();
   const passportStaff = passport !== null && hasStaff2FA(principal);
@@ -639,7 +642,18 @@ export default async function PersonPage({ params, searchParams }: Props) {
     <PersonLayout
       header={
         <>
-          <PersonIdentity profile={profile}>
+          <PersonIdentity
+            profile={profile}
+            openPhoto={
+              gallery && photoIndex >= 0
+                ? (picture) => (
+                    <ProfilePhotoLink photos={gallery.photos} index={photoIndex} name={gallery.displayName}>
+                      {picture}
+                    </ProfilePhotoLink>
+                  )
+                : null
+            }
+          >
             <p className="eyebrow">Profile</p>
             <PersonHeading profile={profile} />
             <PersonReadings profile={profile} />
@@ -652,7 +666,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
             {!profile.limited ? <KeeperHint claimState={profile.claimState} /> : null}
           </PersonIdentity>
           {/* M14: the owner's photo controls (their own record only, never a limited view). */}
-          {profile.isOwn && !profile.limited ? <PhotoControl hasPhoto={Boolean(profile.photo)} /> : null}
+          {profile.isOwn && !profile.limited ? <PhotoControl hasPhoto={Boolean(profile.photo)} photo={gallery?.photos[photoIndex] ?? null} /> : null}
           {profile.visibility === 'involved_only' ? <PrivateRecordNotice own={profile.isOwn} limited={profile.limited} /> : null}
           {trainedWith ? (
             <p>

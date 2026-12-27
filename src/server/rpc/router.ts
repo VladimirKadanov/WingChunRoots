@@ -988,7 +988,7 @@ export const router = {
         method: 'POST',
         path: '/photos/upload',
         summary:
-          'Upload or replace the profile photo of your own person (multipart `file`: JPEG, PNG or WebP, at most 5 MB): metadata and location removed, cropped square, stored as WebP at 96 and 512 px; counts as one photo of your plan (D07); audited',
+          'Upload or replace the profile photo of your own person (multipart `file`: JPEG, PNG or WebP, at most 5 MB): metadata and location removed, cropped to a square (optional `crop`: the visible part, as shares of the photo; the centre without it), stored as WebP at 96 and 512 px; counts as one photo of your plan (D07); audited',
       })
       .input(photoUploadInput)
       .handler(({ context, input }) => uploadPhoto(context.principal, input, context.meta)),
@@ -1038,7 +1038,7 @@ export const router = {
       .input(galleryReorderInput)
       .handler(({ context, input }) => reorderGallery(context.principal, input, context.meta)),
     setProfile: signedIn
-      .route({ method: 'POST', path: '/gallery/profile', summary: 'Make a photo of your own gallery your profile photo; the previous one stays in the gallery; audited' })
+      .route({ method: 'POST', path: '/gallery/profile', summary: 'Make a photo of your own gallery your profile photo; the previous one stays in the gallery; with `crop`, also choose its visible part (for the current profile photo too); audited' })
       .input(gallerySetProfileInput)
       .handler(({ context, input }) => setProfilePhoto(context.principal, input, context.meta)),
   },
@@ -1411,7 +1411,7 @@ export const router = {
       .input(archiveAddPhotoInput)
       .handler(({ context, input }) => addArchivePhoto(context.principal, input, context.meta)),
     setProfilePhoto: staffWithSecondFactor
-      .route({ method: 'POST', path: '/archive-editor/records/photos/profile', summary: 'Make a photo of a record kept by the archive its profile photo; the previous one stays in the gallery; audited' })
+      .route({ method: 'POST', path: '/archive-editor/records/photos/profile', summary: 'Make a photo of a record kept by the archive its profile photo; the previous one stays in the gallery; with `crop`, also choose its visible part (for the current profile photo too); audited' })
       .input(archiveSetProfilePhotoInput)
       .handler(({ context, input }) => setArchiveProfilePhoto(context.principal, input, context.meta)),
     setVideos: staffWithSecondFactor

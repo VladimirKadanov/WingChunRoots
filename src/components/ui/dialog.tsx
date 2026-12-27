@@ -21,10 +21,12 @@ export interface DialogProps {
   children?: ReactNode;
   /** Buttons at the bottom; a Close button is always in the corner. */
   footer?: ReactNode;
+  /** The corner button's name, where the page is not in English (the control panel). */
+  closeLabel?: string;
   className?: string;
 }
 
-export function Dialog({ trigger, open: openProp, onOpenChange, title, description, children, footer, className }: DialogProps) {
+export function Dialog({ trigger, open: openProp, onOpenChange, title, description, children, footer, closeLabel = 'Close', className }: DialogProps) {
   const [openState, setOpenState] = useState(false);
   const open = openProp ?? openState;
   const setOpen = (next: boolean) => {
@@ -57,7 +59,7 @@ export function Dialog({ trigger, open: openProp, onOpenChange, title, descripti
             {children ? <div className="mt-4">{children}</div> : null}
             {footer ? <div className="mt-6 flex flex-wrap justify-end gap-3">{footer}</div> : null}
             <BaseDialog.Close
-              aria-label="Close"
+              aria-label={closeLabel}
               className="absolute top-3 right-3 inline-grid size-11 place-items-center rounded-sm text-fg-muted hover:bg-surface-3 hover:text-fg active:bg-surface-pressed"
             >
               <CloseIcon size={20} />

@@ -31,8 +31,15 @@ export const photoDetailsSchema = z.object({
 });
 export type PhotoDetailsDto = z.infer<typeof photoDetailsSchema>;
 
-/** A photo of a person's gallery: also whether it is the profile photo, and its details (ADR 0104). */
-export const personGalleryPhotoSchema = galleryPhotoSchema.extend({ isProfile: z.boolean(), ...photoDetailsSchema.shape });
+/**
+ * A photo of a person's gallery: also whether it is the profile photo, and (ADR 0103) the part of
+ * the whole photo its squares show, as shares of it; null for the centred square; and its details (ADR 0104).
+ */
+export const personGalleryPhotoSchema = galleryPhotoSchema.extend({
+  isProfile: z.boolean(),
+  crop: z.object({ x: z.number(), y: z.number(), size: z.number() }).nullable(),
+  ...photoDetailsSchema.shape,
+});
 export type PersonGalleryPhotoDto = z.infer<typeof personGalleryPhotoSchema>;
 
 /** A school's logo: the 96 px and 512 px squares (the whole logo on a transparent ground). */

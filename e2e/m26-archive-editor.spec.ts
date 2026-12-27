@@ -321,9 +321,12 @@ test('@M26 an archivist adds a book in the Library, links its suggested author, 
   // A photo of the author, with its year, place and the other person.
   await page.goto(`/admin/review/records/${author}`);
   const photoForm = visible(page.getByTestId('record-photo-form'));
+  // The page's script takes the form over once it is there; the first photo's part is chosen (ADR 0103).
+  await expect(photoForm).toHaveAttribute('data-uploader', 'ready');
   await photoForm.locator('input[type="file"]').first().setInputFiles({ name: 'demo-photo.png', mimeType: 'image/png', buffer: Buffer.from(await plainImage('png', 480, 360)) });
   await photoForm.getByTestId('record-photo-add').click();
-  await page.waitForURL(/[?&]done=photo/);
+  await page.getByTestId('crop-save').click();
+  await expect(visible(page.getByText('The photo is added.')).first()).toBeVisible();
   await visible(page.getByTestId('record-photo-details')).click();
   await page.waitForURL(/\/admin\/archive\/photos\/[0-9a-f-]{36}$/);
   const details = visible(page.getByTestId('photo-details-form'));
@@ -368,4 +371,46 @@ test('@M26 an archivist adds a book in the Library, links its suggested author, 
   await expectNoAxeViolations(anonymous, 'the photo viewer with its details');
 
   await Promise.all([context.close(), visitor.close()]);
+});
+
+test('@M26 the first photo of a record, the next profile photo and the current one each get their visible part (ADR 0103) @admin', async ({ browser }) => {
+  const { context, page } = await signedIn(browser, 'admin');
+  const slug = await createRecord(page, `Demo Archive Pictured ${capital(letters(8))}`);
+  await page.goto(`/admin/review/records/${slug}`);
+  const photos = visible(page.getByTestId('record-photos'));
+  const add = async (width: number, height: number) => {
+    await photos.getByTestId('record-photo-form').locator('input[type="file"]').setInputFiles({ name: 'demo.png', mimeType: 'image/png', buffer: Buffer.from(await plainImage('png', width, height)) });
+    await photos.getByTestId('record-photo-add').click();
+  };
+
+  // The first photo becomes the profile photo: its part is chosen before it is sent.
+  // The page's script takes the form over once it is there.
+  await expect(photos.getByTestId('record-photo-form')).toHaveAttribute('data-uploader', 'ready');
+  await add(400, 200);
+  await expect(page.getByTestId('crop-editor')).toBeVisible();
+  await expectNoAxeViolations(page, 'the visible part of a record’s photo');
+  await page.getByTestId('crop-save').click();
+  await expect(visible(page.getByText('The photo is added.')).first()).toBeVisible();
+  await expect(photos.locator('[data-photo]')).toHaveCount(1);
+
+  // The next one goes straight to the gallery; it becomes the profile photo with its part.
+  await add(200, 400);
+  await expect(photos.locator('[data-photo]')).toHaveCount(2);
+  await expect(page.getByTestId('crop-editor')).toHaveCount(0);
+  await photos.getByRole('button', { name: 'Use as the profile photo' }).click();
+  await expect(page.getByTestId('crop-editor')).toBeVisible();
+  await page.getByTestId('crop-save').click();
+  await expect(visible(page.getByText('That photo is the profile photo now.')).first()).toBeVisible();
+  const second = photos.locator('[data-photo]').nth(1);
+  await expect(second.getByTestId('record-profile-photo')).toBeVisible();
+
+  // The current one is adjusted: a new part, a new address.
+  const before = (await second.locator('img').getAttribute('src'))!;
+  await second.getByTestId('record-photo-adjust').click();
+  await page.getByTestId('crop-zoom').focus();
+  await page.keyboard.press('End');
+  await page.getByTestId('crop-save').click();
+  await expect(visible(page.getByText('The visible part of the profile photo is saved.')).first()).toBeVisible();
+  await expect(second.locator('img')).not.toHaveAttribute('src', before);
+  await context.close();
 });
