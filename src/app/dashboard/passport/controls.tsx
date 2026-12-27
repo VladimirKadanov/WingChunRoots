@@ -12,7 +12,7 @@ import { useActionState, useId, useRef, useState } from 'react';
 
 import { fieldClassName } from '@/components/account/fields';
 import { MAX_BYTES, MAX_MB, messageOf, type Status, StatusLine, callRpc, uploadRpc } from '@/components/gallery/rpc';
-import { PHOTO_ACCEPT } from '@/components/lineage/photo-control';
+import { PHOTO_ACCEPT } from '@/lib/photo-accept';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { cx } from '@/lib/cx';
 import { type FormState, IDLE } from '@/lib/form-state';

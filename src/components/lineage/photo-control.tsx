@@ -26,9 +26,8 @@ import { callRpc, MAX_BYTES, MAX_MB, refusalOf, type Status, uploadRpc } from '@
 import { cropSourceOf, type CropRequest, PhotoCropper } from '@/components/photo-crop/photo-cropper';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { cx } from '@/lib/cx';
+import { PHOTO_ACCEPT } from '@/lib/photo-accept';
 import type { PersonGalleryPhotoDto } from '@/server/dto/gallery';
-
-export const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp';
 
 const UPLOAD_FAILED = 'The photo could not be uploaded. Try again.';
 

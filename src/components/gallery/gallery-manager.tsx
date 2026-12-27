@@ -15,7 +15,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { PHOTO_ACCEPT } from '@/components/lineage/photo-control';
+import { PHOTO_ACCEPT } from '@/lib/photo-accept';
 import { cropSourceOf, type CropRequest, PhotoCropper } from '@/components/photo-crop/photo-cropper';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { cx } from '@/lib/cx';
