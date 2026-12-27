@@ -115,9 +115,10 @@ test.describe('@M00b phone layout', () => {
   test.use({ viewport: PHONE });
 
   test('@M00b at 390x844 the app shell respects safe-area insets and has no horizontal scroll', async ({ page, browserName }) => {
-    // One loop over every route of e2e/routes.ts: M17 added twelve, and on mobile-webkit in CI the
-    // loop outgrew the default timeout (PR #34). Its checks are the same; only the time grows.
-    test.slow();
+    // One loop over every route of e2e/routes.ts: on mobile-webkit in CI it takes about 0.7 s a route,
+    // and outgrew the default timeout (PR #34) and then three times that (PR #136). Its checks are
+    // the same; the time grows with the routes.
+    test.setTimeout(Math.max(90_000, ROUTES_BY_ACCOUNT.length * 1_500));
     const insets = { top: 47, right: 0, bottom: 34, left: 0 };
     // Chromium can emulate a notch and a home indicator; WebKit outside a device cannot, so
     // there the test checks the viewport, the layout and the scroll only (env() is 0).
