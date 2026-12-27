@@ -21,7 +21,7 @@ import { and, eq, sql } from 'drizzle-orm';
 
 import { getDb } from '../src/server/db';
 import { auditLog, teachingRelationship } from '../src/server/db/schema';
-import { closeHelpers, giveOwnAddress, loadTestEnv } from './helpers/auth';
+import { closeHelpers, giveOwnAddress, loadTestEnv, signInAs } from './helpers/auth';
 import { apiPost, freshAccount, signInSeededAdmin } from './helpers/plans';
 import { freshContext, grantProSifu, placeOf, signedIn, sifuAccount, visible } from './helpers/schools';
 import { chooseCity, expectNoAxeViolations, switchColorScheme } from './helpers/ui';

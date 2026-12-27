@@ -129,7 +129,7 @@ export function InviteForm({ options, idempotencyKey, initial }: { options: Invi
             <MonthOptions />
           </SelectField>
         </div>
-        <p className="-mt-2 text-sm text-fg-muted">If the training has ended, give the year: it counts even with the box above ticked.</p>
+        <p className="-mt-2 text-sm text-fg-muted">An end year counts even with the box above ticked.</p>
       </section>
 
       <section aria-labelledby={`${formId}-invitation`} className="grid gap-4">

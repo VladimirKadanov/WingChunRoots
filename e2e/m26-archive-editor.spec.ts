@@ -428,11 +428,11 @@ test('@M26 saving one part of a record keeps what is typed in the others; a work
   await videos.locator('button[type="submit"]').click();
   await page.waitForURL(/[?&]done=videos-saved/);
   await expect(bio).toHaveValue('A fictional biography, typed and not saved.');
-  await expect(visible(page.getByTestId('typed-kept'))).toBeVisible();
+  await expect(visible(page.getByTestId('typed-kept'))).toContainText('not saved yet');
   // Kept for this return only.
   await page.goto(`/admin/review/records/${slug}`);
   await expect(bio).toHaveValue('');
-  await expect(page.getByTestId('typed-kept')).toHaveCount(0);
+  await expect(page.getByTestId('typed-kept')).toHaveText('');
 
   await page.goto('/admin/archive/works/new');
   const title = `Demo Orphan Book ${tag}`;

@@ -379,7 +379,7 @@ export function RequestForm({
                   <MonthOptions none="Not sure" />
                 </SelectField>
               </div>
-              <p className="-mt-2 text-sm text-fg-muted">If the training has ended, give the year: it counts even with the box above ticked.</p>
+              <p className="-mt-2 text-sm text-fg-muted">An end year counts even with the box above ticked.</p>
               <SelectField
                 form={formId}
                 name={name('schoolId')}
