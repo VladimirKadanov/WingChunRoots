@@ -19,7 +19,7 @@
 //      buffered (src/server/rpc/handler.ts) and again here; an empty file is refused;
 //   3. the type from the magic bytes (JPEG, PNG, WebP; 415 otherwise), never the name or the
 //      client's Content-Type; decoded with the decompression-bomb guard, turned upright, every
-//      metadata block dropped, a centred square at 96 and 512 px as WebP (../storage/photo.ts);
+//      metadata block dropped, the chosen square (ADR 0102; centred without one) at 96 and 512 px as WebP (../storage/photo.ts);
 //   4. a random storage key `photos/<48 hex>`, the renditions in the photo store (never the evidence
 //      store), then in one transaction (the profile photo never counts against 'photos', ADR 0044):
 //      the old photo `replaced`, the new row,
@@ -34,7 +34,8 @@ import { createHash } from 'node:crypto';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import * as z from 'zod';
 
-import { PHOTO_WRONG_TYPE_MESSAGE, photoTooLargeMessage } from '../../lib/photo-messages';
+import type { PhotoCrop } from '../../lib/photo-crop';
+import { PHOTO_CHANGED_MESSAGE, PHOTO_WRONG_TYPE_MESSAGE, photoTooLargeMessage } from '../../lib/photo-messages';
 import { writeAudit } from '../audit';
 import { hasStaff2FA, requireStaff2FA, requireUser } from '../auth/guards';
 import type { Principal } from '../auth/principal';
@@ -48,7 +49,7 @@ import type { PhotoDto } from '../dto/public';
 import type { Transaction } from '../jobs/outbox';
 import { logger } from '../log';
 import { getPhotoStore, newStorageKey, type ObjectStore } from '../storage';
-import { PhotoRefused, type PhotoSize, renderGalleryPhoto } from '../storage/photo';
+import { PhotoRefused, type PhotoSize, renderGalleryPhoto, renderProfilePhoto } from '../storage/photo';
 import { readObjectBytes } from '../storage/read';
 import type { RequestMeta } from './context';
 import { ServiceError } from './errors';
@@ -74,9 +75,21 @@ const slug = z
   .max(120, { error: 'Must be a profile address.' })
   .regex(new RegExp(SLUG_PATTERN), { error: 'Must be a profile address.' });
 
-/** photos.upload: one image file, for the account's own person. */
+/**
+ * ADR 0102: the visible part of a photo, as shares of the upright photo (src/lib/photo-crop.ts):
+ * `size` of its shorter side, `x` and `y` of its width and height. A square past an edge is moved
+ * inside the photo, never refused. Coerced: a multipart call of /api/v1 sends every field as text.
+ */
+export const photoCropInput = z.object({
+  x: z.coerce.number<number>().min(0).max(1),
+  y: z.coerce.number<number>().min(0).max(1),
+  size: z.coerce.number<number>().gt(0).max(1),
+});
+
+/** photos.upload: one image file, for the account's own person, with the part of it to show. */
 export const photoUploadInput = z.object({
   file: z.file({ error: 'Choose a photo.' }),
+  crop: photoCropInput.nullish(),
 });
 
 /** photos.remove: the own photo (no slug, or the own slug), or, for staff, anyone's with a reason. */
@@ -195,6 +208,63 @@ export async function putRenditions(store: ObjectStore, key: string, rendered: {
   if (rendered.full) await store.put(`${key}/full`, rendered.full.bytes, { contentType: 'image/webp', sha256: sha256(rendered.full.bytes) });
 }
 
+/** ADR 0102: the columns of a photo's visible part (all null for the centred square). */
+export const cropColumns = (crop: PhotoCrop | null | undefined) => ({ cropX: crop?.x ?? null, cropY: crop?.y ?? null, cropSize: crop?.size ?? null });
+
+/** What `cutAgain` changes on the photo's row. */
+export type CutAgain = ReturnType<typeof cropColumns> & Pick<typeof personPhoto.$inferInsert, 'storageKey' | 'sha256' | 'width' | 'height' | 'sizeBytes' | 'fullWidth' | 'fullHeight'>;
+
+/**
+ * ADR 0102: runs `work` with the squares of a stored photo cut again to `crop`, from its whole photo
+ * (the 512 px square of a photo of M14). They are written under a new storage key, whose content
+ * hash gives the photo a new address, so no cache keeps the old part. `work` (one transaction)
+ * calls `apply` where it holds the person's lock; when it fails the new files go, and once it
+ * commits the old ones do. Callers check who may do it before and inside `work`.
+ */
+export async function withNewCut<T>(photoId: string, crop: PhotoCrop, store: ObjectStore, work: (tx: Transaction, apply: () => Promise<CutAgain>) => Promise<T>): Promise<T> {
+  const [row] = await getDb()
+    .select({ storageKey: personPhoto.storageKey, fullWidth: personPhoto.fullWidth, fullHeight: personPhoto.fullHeight, width: personPhoto.width })
+    .from(personPhoto)
+    .where(eq(personPhoto.id, photoId));
+  if (!row) throw new ServiceError('NOT_FOUND', 'No such photo.');
+  const whole = await readObjectBytes(store, renditionFile(row.storageKey, 'full.webp', row.fullWidth !== null), { timeoutMs: PHOTO_READ_TIMEOUT_MS, maxBytes: PHOTO_RENDITION_MAX_BYTES });
+  if (!whole) throw new ServiceError('NOT_FOUND', 'No such photo.');
+  const cut = await renderProfilePhoto(whole, crop);
+  const large = cut.renditions[512];
+  const key = newStorageKey('photos');
+  const values: CutAgain = {
+    storageKey: key,
+    sha256: sha256(large),
+    width: cut.side,
+    height: cut.side,
+    sizeBytes: large.byteLength,
+    // A photo of M14 has only its square: that square is its whole photo from now on.
+    fullWidth: row.fullWidth ?? row.width,
+    fullHeight: row.fullHeight ?? row.width,
+    ...cropColumns(crop),
+  };
+  let result: T;
+  try {
+    await putRenditions(store, key, { renditions: cut.renditions, full: { bytes: whole } });
+    result = await getDb().transaction((tx) =>
+      work(tx, async () => {
+        const updated = await tx
+          .update(personPhoto)
+          .set({ ...values, updatedAt: new Date() })
+          .where(and(eq(personPhoto.id, photoId), eq(personPhoto.storageKey, row.storageKey)))
+          .returning({ id: personPhoto.id });
+        if (updated.length === 0) throw new ServiceError('CONFLICT', PHOTO_CHANGED_MESSAGE);
+        return values;
+      }),
+    );
+  } catch (error) {
+    await deleteFiles(store, key, photoId);
+    throw error;
+  }
+  await deleteFiles(store, row.storageKey, photoId);
+  return result;
+}
+
 /** M16: the position before every photo of the person's gallery (the first place). */
 export async function firstPosition(tx: { execute: (q: ReturnType<typeof sql>) => Promise<{ rows: Record<string, unknown>[] }> }, personId: string): Promise<number> {
   const result = await tx.execute(sql`SELECT COALESCE(MIN(position), 1) - 1 AS p FROM person_photo WHERE person_id = ${personId}::uuid AND status IN ('active', 'gallery')`);
@@ -231,7 +301,7 @@ async function uploadProfilePhoto(
   // M16: with the whole photo too, as every photo of the gallery (the profile photo is one of them).
   let rendered: Awaited<ReturnType<typeof renderGalleryPhoto>>;
   try {
-    rendered = await renderGalleryPhoto(bytes);
+    rendered = await renderGalleryPhoto(bytes, parsed.data.crop);
   } catch (error) {
     if (error instanceof PhotoRefused) {
       const { code, message } = refusalMessage(error);
@@ -275,6 +345,7 @@ async function uploadProfilePhoto(
         sizeBytes: large.byteLength,
         fullWidth: rendered.full.width,
         fullHeight: rendered.full.height,
+        ...cropColumns(parsed.data.crop),
         position,
         status: 'active',
         uploadedByUserId: p.user.id,

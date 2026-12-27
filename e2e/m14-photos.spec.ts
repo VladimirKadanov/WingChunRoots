@@ -13,7 +13,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { plainImage } from '../src/server/storage/test-images';
+import { pixelAt, plainImage, twoHalves } from '../src/server/storage/test-images';
 import { closeHelpers, giveOwnAddress, loadTestEnv, signInAs } from './helpers/auth';
 import { nodeOf, openExplorer, personIdOf } from './helpers/explorer';
 import { apiPost } from './helpers/plans';
@@ -67,6 +67,13 @@ test('@M14 the owner adds a photo with the keyboard, sees it on the profile, the
   const bytes = Buffer.from(await plainImage('png', 400, 300));
   await (await chooser).setFiles({ name: 'demo-photo.png', mimeType: 'image/png', buffer: bytes });
 
+  // ADR 0102: the visible part first, with the keyboard too: the zoom slider, then Save.
+  await expect(page.getByTestId('crop-editor')).toBeVisible();
+  await page.getByTestId('crop-zoom').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.getByTestId('crop-save').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('crop-editor')).toHaveCount(0);
   await expect(control.getByTestId('photo-status')).toHaveText('Photo added.');
   const photo = portrait(page).locator('img[data-person-photo]');
   await expect(photo).toBeVisible();
@@ -121,6 +128,76 @@ test('@M14 the owner adds a photo with the keyboard, sees it on the profile, the
   await anon.goto(LIST_PAGE);
   await expect(anon.locator(`li[data-person="${OWNER}"]`).filter({ visible: true }).first().locator('[data-person-monogram]')).toBeVisible();
   await visitor.close();
+});
+
+test('@M14 the owner drags the photo to its visible part, adjusts it later, and the picture opens whole (ADR 0102)', async ({ page }) => {
+  await signInAs(page, OWNER);
+  await apiPost(page, '/photos/remove', {});
+  await page.goto(`/people/${OWNER}`);
+  const control = page.getByTestId('photo-control').filter({ visible: true });
+  const status = control.getByTestId('photo-status');
+  const frame = page.getByTestId('crop-frame');
+  /** Drags the photo sideways by this share of the frame. */
+  const drag = async (share: number) => {
+    const box = (await frame.boundingBox())!;
+    const y = box.y + box.height / 2;
+    const x = box.x + box.width / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + (share * box.width) / 2, y, { steps: 4 });
+    await page.mouse.move(x + share * box.width, y, { steps: 4 });
+    await page.mouse.up();
+  };
+  /** The colours at the left and right edges of the served 512 px square. */
+  const edges = async () => {
+    const src = (await portrait(page).locator('img[data-person-photo]').getAttribute('src'))!;
+    const bytes = new Uint8Array(await (await page.request.get(src)).body());
+    return [await pixelAt(bytes, 5, 100), await pixelAt(bytes, 194, 100)].map(([r, , b]) => (r > b ? 'red' : 'blue'));
+  };
+  const file = { name: 'demo-halves.png', mimeType: 'image/png', buffer: Buffer.from(await twoHalves()) };
+
+  // Cancel (and Back, as every dialog) sends nothing.
+  await control.getByTestId('photo-input').setInputFiles(file);
+  await expect(frame).toBeVisible();
+  for (const theme of THEMES) {
+    await switchColorScheme(page, theme);
+    await expectNoAxeViolations(page, `the visible part of a photo (${theme})`);
+  }
+  await page.getByTestId('crop-cancel').click();
+  await expect(frame).toHaveCount(0);
+  await expect(portrait(page).locator('[data-person-monogram]')).toBeVisible();
+
+  // The photo is red on the left and blue on the right: dragged to the left, only blue shows.
+  await control.getByTestId('photo-input').setInputFiles(file);
+  await expect(frame).toBeVisible();
+  await drag(-0.9);
+  await page.getByTestId('crop-save').click();
+  await expect(status).toHaveText('Photo added.');
+  await expect(portrait(page).locator('img[data-person-photo]')).toBeVisible();
+  expect(await edges()).toEqual(['blue', 'blue']);
+  const first = (await portrait(page).locator('img[data-person-photo]').getAttribute('src'))!;
+
+  // "Adjust photo" opens on that part; without dragging, the slider moves it to the other end.
+  await control.getByTestId('photo-adjust').click();
+  await expect(frame).toBeVisible();
+  await page.getByTestId('crop-editor').getByText('Move without dragging').click();
+  const across = page.getByTestId('crop-across');
+  expect(Number(await across.inputValue())).toBeCloseTo(0.5, 1);
+  await across.focus();
+  await page.keyboard.press('Home');
+  await page.getByTestId('crop-save').click();
+  await expect(status).toHaveText('Photo adjusted.');
+  await expect(portrait(page).locator('img[data-person-photo]')).not.toHaveAttribute('src', first);
+  expect(await edges()).toEqual(['red', 'red']);
+
+  // The picture opens the whole photo, whatever part shows.
+  await page.getByTestId('profile-photo-link').click();
+  const whole = page.getByTestId('gallery-viewer-image');
+  await expect(whole).toHaveAttribute('src', /\/full\.webp$/);
+  await expect(whole).toHaveJSProperty('naturalWidth', 400);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('profile-photo-link')).toBeFocused();
+  await apiPost(page, '/photos/remove', {});
 });
 
 test('@M14 a file that is not an image is refused in words, and nothing changes', async ({ page }) => {

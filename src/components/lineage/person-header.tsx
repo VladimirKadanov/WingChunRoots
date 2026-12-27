@@ -53,12 +53,22 @@ export function PersonHeading({ profile, prefix }: { profile: Pick<PersonProfile
 /**
  * M14: the top of a person's page with the profile photo (or the monogram) beside the name and
  * what follows it. The photo's alt is the Latin display name; a `limited` record has no photo.
+ * ADR 0102: `openPhoto` wraps the picture in what opens it whole (the profile page).
  */
-export function PersonIdentity({ profile, children }: { profile: Pick<PersonProfileDto, 'displayName' | 'photo'>; children: ReactNode }) {
+export function PersonIdentity({
+  profile,
+  openPhoto,
+  children,
+}: {
+  profile: Pick<PersonProfileDto, 'displayName' | 'photo'>;
+  openPhoto?: ((picture: ReactNode) => ReactNode) | null;
+  children: ReactNode;
+}) {
+  const picture = <PersonAvatar name={profile.displayName} photo={profile.photo} size="lg" className={openPhoto ? undefined : 'mt-1'} />;
   return (
     // The name goes under the picture when it would not fit beside it (a narrow screen, large text).
     <div className="flex flex-wrap items-start gap-x-6 gap-y-4" data-testid="person-identity">
-      <PersonAvatar name={profile.displayName} photo={profile.photo} size="lg" className="mt-1" />
+      {openPhoto ? openPhoto(picture) : picture}
       <div className="grid min-w-0 flex-1 basis-[10rem] content-start gap-3">{children}</div>
     </div>
   );

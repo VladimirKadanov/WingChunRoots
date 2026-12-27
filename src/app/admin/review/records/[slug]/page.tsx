@@ -127,6 +127,8 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
                 ? t('The photo is added.')
                 : query.done === 'profile-photo'
                   ? t('That photo is the profile photo now.')
+                  : query.done === 'photo-adjusted'
+                    ? t('The visible part of the profile photo is saved.')
                   : query.done === 'photo-removed'
                     ? t('The photo is removed. Your reason is in the audit log.')
                     : query.done === 'videos-saved'

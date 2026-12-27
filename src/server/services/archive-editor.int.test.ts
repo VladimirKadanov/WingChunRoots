@@ -510,6 +510,11 @@ describe('names, roots, showing a record, its photos and videos (ADR 0092)', () 
       [first.photo.id, false],
       [second.photo.id, true],
     ]);
+    // ADR 0102: the visible part of the current profile photo, chosen again.
+    expect(await setArchiveProfilePhoto(archivist.principal, { personId: r.id, photoId: second.photo.id }, meta)).toMatchObject({ changed: false });
+    const part = { x: 0.25, y: 0, size: 1 };
+    expect(await setArchiveProfilePhoto(archivist.principal, { personId: r.id, photoId: second.photo.id, crop: part }, meta)).toMatchObject({ changed: true });
+    expect((await archiveMedia(archivist.principal, { slug: r.slug })).photos[1]).toMatchObject({ isProfile: true, crop: part });
     await setArchiveVideos(archivist.principal, { personId: r.id, videos: [{ title: 'Demo form', url: 'https://vimeo.com/123456789' }] }, meta);
     expect((await profileVideos(null, { slug: r.slug })).videos).toHaveLength(1);
     expect(await code(setArchiveVideos(archivist.principal, { personId: r.id, videos: [{ title: 'Demo', url: 'https://example.test/x' }] }, meta))).toBe('BAD_REQUEST');
@@ -517,6 +522,9 @@ describe('names, roots, showing a record, its photos and videos (ADR 0092)', () 
     const someone = await member('m26-media-member');
     expect(await code(addArchivePhoto(archivist.principal, { personId: someone.personId!, file: await photo() }, meta))).toBe('FORBIDDEN');
     expect(await code(setArchiveVideos(archivist.principal, { personId: someone.personId!, videos: [] }, meta))).toBe('FORBIDDEN');
+    expect(await code(setArchiveProfilePhoto(archivist.principal, { personId: someone.personId!, photoId: second.photo.id, crop: part }, meta))).toBe('FORBIDDEN');
+    const elsewhere = await createArchiveRecord(archivist.principal, { primaryName: 'Demo Other Pictured Record', lifeStatus: 'deceased', reason: 'A fictional register.' }, meta);
+    expect(await code(setArchiveProfilePhoto(archivist.principal, { personId: elsewhere.id, photoId: second.photo.id, crop: part }, meta))).toBe('NOT_FOUND');
     const moderator = await staff('m26-media-moderator', 'moderator');
     expect(await code(archiveMedia(moderator.principal, { slug: r.slug }))).toBe('FORBIDDEN');
     // The audit rows carry ids and counts, never the caption or the video's title.

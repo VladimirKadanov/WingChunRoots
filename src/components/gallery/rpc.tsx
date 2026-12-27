@@ -36,6 +36,14 @@ export function uploadRpc(path: string, fields: Record<string, unknown>, file: F
   return fetch(path, { method: 'POST', body: form, credentials: 'same-origin' });
 }
 
+/** A call's outcome: null when it worked, or the refusal in words. */
+export function refusalOf(call: Promise<Response>, fallback: string): Promise<string | null> {
+  return call.then(
+    async (response) => (response.ok ? null : await messageOf(response, fallback)),
+    () => 'The connection failed. Try again.',
+  );
+}
+
 /** What happened, in words in a polite status line; a refusal also has the alert icon. */
 export function StatusLine({ status, testId }: { status: Status; testId: string }): ReactNode {
   return (
