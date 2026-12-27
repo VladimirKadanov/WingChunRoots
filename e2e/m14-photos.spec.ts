@@ -56,13 +56,15 @@ test('@M14 the owner adds a photo with the keyboard, sees it on the profile, the
 
   // Keyboard only: Tab to the picker, Enter opens the system file chooser.
   await page.locator('body').click({ position: { x: 1, y: 1 } });
+  // Listening starts before the Tabs: Playwright turns it on in the browser a moment later, and a
+  // chooser that opens before that is cancelled unseen.
+  const chooser = page.waitForEvent('filechooser');
   await tabTo(page, 'photo-input');
   // The label drawn as the button shows the focus (an outline), at least 44 px tall.
   const label = control.locator('label');
   await expect(label).toHaveCSS('outline-style', 'solid');
   const box = await label.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(44);
-  const chooser = page.waitForEvent('filechooser');
   await page.keyboard.press('Enter');
   const bytes = Buffer.from(await plainImage('png', 400, 300));
   await (await chooser).setFiles({ name: 'demo-photo.png', mimeType: 'image/png', buffer: bytes });

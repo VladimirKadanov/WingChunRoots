@@ -51,11 +51,13 @@ test('@M16 an owner adds a photo with the keyboard, captions it, meets the Free 
 
   // Keyboard only: Tab to the picker, Enter opens the system file chooser.
   await page.locator('body').click({ position: { x: 1, y: 1 } });
+  // Listening starts before the Tabs: Playwright turns it on in the browser a moment later, and a
+  // chooser that opens before that is cancelled unseen.
+  const chooser = page.waitForEvent('filechooser');
   await tabTo(page, 'gallery-input');
   const label = page.getByTestId('gallery-manager').locator('label', { hasText: 'Add photo' });
   await expect(label).toHaveCSS('outline-style', 'solid');
   expect((await label.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  const chooser = page.waitForEvent('filechooser');
   await page.keyboard.press('Enter');
   await (await chooser).setFiles({ name: 'demo-photo.png', mimeType: 'image/png', buffer: Buffer.from(await plainImage('png', 400, 300)) });
   // The first photo becomes the profile photo: its visible part is chosen first (ADR 0103).
