@@ -32,6 +32,7 @@ import { handlePhotoRequest } from '../photo-http';
 import { writePersonKeys } from '../search/store';
 import { jobTemplateData } from '../jobs/outbox';
 import type { EmailSendJob } from '../jobs/queues';
+import { nameArchivePhotoPerson } from '../services/archive-photo-details';
 import { addBibliographyEntry } from '../services/bibliography';
 import { recordConsents } from '../services/consent';
 import { uploadEvidence } from '../services/evidence';
@@ -323,6 +324,15 @@ async function trialInquiryOf() {
 /** M14: a generated flat-colour image (fictional) as an upload. */
 async function photoFile(): Promise<File> {
   return new File([new Uint8Array(await plainImage('png', 160, 120))], 'demo-photo.png', { type: 'image/png' });
+}
+
+/** ADR 0104: a photo of a record kept by the archive, and another record to name in it. */
+async function matrixPhoto(): Promise<{ photoId: string; personId: string }> {
+  const by = world.archivist.principal;
+  const record = await createArchiveRecord(by, { primaryName: 'Demo Matrix Photo Record', lifeStatus: 'deceased', allowDuplicate: true, reason: 'Matrix (fictional)' }, meta);
+  const other = await createArchiveRecord(by, { primaryName: 'Demo Matrix Named Record', lifeStatus: 'deceased', allowDuplicate: true, reason: 'Matrix (fictional)' }, meta);
+  const added = await addArchivePhoto(by, { personId: record.id, file: await photoFile() }, meta);
+  return { photoId: added.photo.id, personId: other.id };
 }
 
 /** M14: an account whose own person has a profile photo; its person hidden when `hidden`. */
@@ -1714,6 +1724,33 @@ const ROWS: Row[] = [
     make: async () => {
       const p = await archivePair();
       return { input: { slug: p.teacher.slug } };
+    },
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
+  // ADR 0104: a work entered in the Library itself, its page, and the details of a photo.
+  {
+    path: 'bibliography.add (the Library itself)',
+    make: () => ({ input: { work: { kind: 'book', title: `Demo Matrix Library Book ${key()}` } } }),
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
+  {
+    path: 'archiveEditor.work',
+    make: async () => ({ input: { entryId: (await addBibliographyEntry(world.archivist.principal, { work: { kind: 'book', title: `Demo Matrix Library Book ${key()}` } }, meta)).id } }),
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
+  { path: 'archiveEditor.photo', make: async () => ({ input: { photoId: (await matrixPhoto()).photoId } }), expect: staffOnly({ archivist: 'ok', admin: 'ok' }) },
+  {
+    path: 'archiveEditor.updatePhoto',
+    make: async () => ({ input: { photoId: (await matrixPhoto()).photoId, caption: 'A fictional hall.', takenYear: '1965', takenPlace: 'Demo City' } }),
+    expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
+  },
+  { path: 'archiveEditor.namePhotoPerson', make: async () => ({ input: await matrixPhoto() }), expect: staffOnly({ archivist: 'ok', admin: 'ok' }) },
+  {
+    path: 'archiveEditor.unnamePhotoPerson',
+    make: async () => {
+      const input = await matrixPhoto();
+      await nameArchivePhotoPerson(world.archivist.principal, input, meta);
+      return { input };
     },
     expect: staffOnly({ archivist: 'ok', admin: 'ok' }),
   },
@@ -3448,6 +3485,15 @@ const ACTIONS: { action: string; row: string; form: FormFrom; roles: Who[]; call
   { action: 'src/app/admin/archive/record-actions.ts#saveRecordWorkAction', row: 'bibliography.tie (an archive record)', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
   { action: 'src/app/admin/archive/record-actions.ts#tieRecordWorkAction', row: 'bibliography.tie (an archive record)', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
   { action: 'src/app/admin/archive/record-actions.ts#untieRecordWorkAction', row: 'bibliography.untie (an archive record)', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
+  // ADR 0104.
+  { action: 'src/app/admin/archive/record-actions.ts#linkRecordWorkAuthorAction', row: 'bibliography.tie (an archive record)', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
+  { action: 'src/app/admin/archive/works/actions.ts#addLibraryWorkAction', row: 'bibliography.add (the Library itself)', form: (i) => ({ 'work.kind': 'book', 'work.title': String((i.work as { title: string }).title) }), roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
+  { action: 'src/app/admin/archive/works/actions.ts#saveLibraryWorkAction', row: 'archiveEditor.work', form: (i) => ({ entryId: String(i.entryId), 'work.kind': 'article', 'work.title': `Demo Matrix Changed ${key()}` }), roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
+  { action: 'src/app/admin/archive/works/actions.ts#tieLibraryWorkAction', row: 'bibliography.tie (an archive record)', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
+  { action: 'src/app/admin/archive/works/actions.ts#untieLibraryWorkAction', row: 'bibliography.untie (an archive record)', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
+  { action: 'src/app/admin/archive/photos/actions.ts#savePhotoDetailsAction', row: 'archiveEditor.updatePhoto', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
+  { action: 'src/app/admin/archive/photos/actions.ts#namePhotoPersonAction', row: 'archiveEditor.namePhotoPerson', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
+  { action: 'src/app/admin/archive/photos/actions.ts#unnamePhotoPersonAction', row: 'archiveEditor.unnamePhotoPerson', form: same, roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'archivist', 'admin'] },
   {
     action: 'src/app/people/[slug]/bibliography-actions.ts#removeProfileWorkAction',
     row: 'bibliography.remove',

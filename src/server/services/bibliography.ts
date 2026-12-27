@@ -4,6 +4,7 @@
 // (`mentioned`). The same work then shows on each of those profiles.
 //
 //   people.bibliography           public: the works tied to a public person, with the other public people of each
+//   archiveEditor.work            one work with everyone it is tied to and the profiles its authors' names match (ADR 0104)
 //   profile.bibliography          the account's own profile: its works, and which of them it may edit
 //   archiveEditor.bibliography    the same for a record the archive keeps
 //   bibliography.search          the catalogue, for the "Add from the catalogue" search of both
@@ -46,7 +47,8 @@ import { SLUG_PATTERN } from '../db/schema/persons';
 import { LIBRARY_PAGE_SIZE, type LibraryDto, type ProfileBibliographyDto, toPublicLibrary, toPublicProfileBibliography } from '../dto/public';
 import type { Executor } from '../entitlements/access';
 import { BIBLIOGRAPHY_LANGS } from '../../lib/bibliography-langs';
-import { ARCHIVE_EDITOR_ROLES, requireArchiveEditor } from './archive-editor';
+import { ARCHIVE_EDITOR_ROLES, type ArchiveRecordRef, refsOf, requireArchiveEditor } from './archive-editor';
+import { type AuthorMatch, matchAuthors } from './bibliography-authors';
 import type { RequestMeta } from './context';
 import { ServiceError } from './errors';
 import { cleanLinkUrl } from './featured-profile';
@@ -124,13 +126,20 @@ export const searchBibliographyInput = z.object({
   personId: z.uuid().nullish(),
 });
 export const addBibliographyInput = z.object({
-  personId: z.uuid({ error: NO_PROFILE }),
-  role: z.string().max(20),
+  /** The profile it is tied to. The archive's staff may leave it out: the work is entered in the Library itself (ADR 0104). */
+  personId: z.uuid({ error: NO_PROFILE }).nullish(),
+  role: z.string().max(20).optional(),
   work: workInput,
   /** Enter it although a work with the same title and year is in the catalogue (another edition). */
   allowDuplicate: z.boolean().optional(),
 });
-export const updateBibliographyInput = z.object({ entryId: z.uuid({ error: NO_WORK }), work: workInput });
+export const updateBibliographyInput = z.object({
+  entryId: z.uuid({ error: NO_WORK }),
+  work: workInput,
+  /** The archive's staff only: listed in the Library without a public profile too (ADR 0104). */
+  libraryListed: z.boolean().optional(),
+});
+export const archiveWorkInput = z.object({ entryId: z.uuid({ error: NO_WORK }) });
 export const tieBibliographyInput = z.object({ personId: z.uuid({ error: NO_PROFILE }), entryId: z.uuid({ error: NO_WORK }), role: z.string().max(20) });
 export const untieBibliographyInput = z.object({ personId: z.uuid({ error: NO_PROFILE }), entryId: z.uuid({ error: NO_WORK }) });
 export const removeBibliographyInput = z.object({ entryId: z.uuid({ error: NO_WORK }), reason: z.string().max(4000) });
@@ -159,6 +168,18 @@ export interface BibliographyEditorEntry extends BibliographyDetails {
   otherProfiles: number;
   /** Taken off the public pages by the moderators, with their reason; null while shown. */
   removed: { reason: string } | null;
+  /** The archive's staff only: profiles whose name one of the authors matches, not tied yet, to confirm (ADR 0104). */
+  authorMatches: AuthorMatch[];
+}
+
+/** ADR 0104: a work with everyone it is tied to, for the archive's staff. */
+export interface ArchiveWorkView extends BibliographyDetails {
+  id: string;
+  cover: BibliographyCover | null;
+  removed: { reason: string } | null;
+  libraryListed: boolean;
+  people: { person: ArchiveRecordRef; role: BibliographyRole; /** A record the archive keeps; a member's own profile is theirs to change. */ canChange: boolean }[];
+  authorMatches: AuthorMatch[];
 }
 
 export interface BibliographyView {
@@ -311,8 +332,10 @@ async function editorWorks(db: Executor, principal: Principal, personId: string)
   // On the account's own profile every work is on its own profile; on a record of the archive only
   // the archive's staff edit (canEditWork lets them whatever the second argument).
   const own = await db.select({ id: person.id }).from(person).where(and(eq(person.id, personId), eq(person.claimedByUserId, principal.user.id)));
+  const matches = isArchiveEditor(principal) ? await matchAuthors(db, rows.filter((r) => r.removedReason === null)) : null;
   return rows.map(({ createdBy, removedReason, coverSha, ...r }) => ({
     ...r,
+    authorMatches: matches?.get(r.id) ?? [],
     cover: bibliographyCoverOf(r.id, coverSha),
     removed: removedReason === null ? null : { reason: removedReason },
     canEdit: removedReason === null && canEditWork(principal, createdBy, own.length > 0),
@@ -345,6 +368,40 @@ export async function archiveBibliography(principal: Principal | null, raw: z.in
   return { personId: row.id, slug: row.slug, editable: kept(row), works: await editorWorks(db, p, row.id), max: BIBLIOGRAPHY_PER_PERSON_MAX };
 }
 
+/** archiveEditor.work: one work of the catalogue, for the staff who keep the archive (ADR 0104). */
+export async function archiveWork(principal: Principal | null, raw: z.input<typeof archiveWorkInput>): Promise<ArchiveWorkView> {
+  requireArchiveEditor(principal);
+  const parsed = archiveWorkInput.safeParse(raw);
+  if (!parsed.success) throw new ServiceError('NOT_FOUND', NO_WORK);
+  const db = getDb();
+  const [row] = await db
+    .select({ id: bibliographyEntry.id, ...DETAILS, removedReason: bibliographyEntry.removedReason, coverSha: bibliographyEntry.coverSha256, libraryListed: bibliographyEntry.libraryListed })
+    .from(bibliographyEntry)
+    .where(eq(bibliographyEntry.id, parsed.data.entryId));
+  if (!row) throw new ServiceError('NOT_FOUND', NO_WORK);
+  const { removedReason, coverSha, ...details } = row;
+  const ties = await db
+    .select({ personId: bibliographyPerson.personId, role: bibliographyPerson.role, stewardship: person.stewardship, claimedBy: person.claimedByUserId })
+    .from(bibliographyPerson)
+    .innerJoin(person, and(eq(person.id, bibliographyPerson.personId), isNull(person.deletedAt)))
+    .where(eq(bibliographyPerson.entryId, row.id))
+    .orderBy(asc(bibliographyPerson.createdAt), asc(bibliographyPerson.id));
+  const refs = await refsOf(
+    db,
+    ties.map((t) => t.personId),
+  );
+  return {
+    ...details,
+    cover: bibliographyCoverOf(row.id, coverSha),
+    removed: removedReason === null ? null : { reason: removedReason },
+    people: ties.flatMap((t) => {
+      const ref = refs.get(t.personId);
+      return ref ? [{ person: ref, role: t.role, canChange: kept(t) }] : [];
+    }),
+    authorMatches: removedReason === null ? ((await matchAuthors(db, [row])).get(row.id) ?? []) : [],
+  };
+}
+
 /** bibliography.search: works of the catalogue whose title, English title or authors hold the words (10 at most, not removed). */
 export async function searchBibliography(principal: Principal | null, raw: z.input<typeof searchBibliographyInput>): Promise<{ hits: CatalogueHit[] }> {
   const p = requireUser(principal);
@@ -372,10 +429,10 @@ export async function searchBibliography(principal: Principal | null, raw: z.inp
   // profile or on the account's own (a work only on hidden profiles stays out of sight).
   const visible = isArchiveEditor(p)
     ? sql`true`
-    : sql`EXISTS (SELECT 1 FROM bibliography_person v
+    : sql`(bibliography_entry.library_listed OR EXISTS (SELECT 1 FROM bibliography_person v
                    WHERE v.entry_id = bibliography_entry.id
                      AND (v.person_id IN (SELECT id FROM v_public_person)
-                          OR v.person_id IN (SELECT id FROM person WHERE claimed_by_user_id = ${p.user.id}::uuid AND deleted_at IS NULL)))`;
+                          OR v.person_id IN (SELECT id FROM person WHERE claimed_by_user_id = ${p.user.id}::uuid AND deleted_at IS NULL))))`;
   const rows = await db
     .select({
       id: bibliographyEntry.id,
@@ -484,10 +541,11 @@ async function cachedLibrary(words: string[], kind: BibliographyKind | null, lan
   'use cache';
   cacheLife('minutes');
   const db = getDb();
-  // A work is in the library while it is not removed and at least one public person is tied to it.
+  // A work is in the library while it is not removed and at least one public person is tied to it, or
+  // the archive entered it in the library itself (ADR 0104).
   const conditions = [
     sql`w.removed_at IS NULL`,
-    sql`EXISTS (SELECT 1 FROM bibliography_person t JOIN v_public_person v ON v.id = t.person_id WHERE t.entry_id = w.id)`,
+    sql`(w.library_listed OR EXISTS (SELECT 1 FROM bibliography_person t JOIN v_public_person v ON v.id = t.person_id WHERE t.entry_id = w.id))`,
     ...words.map(
       (word) =>
         sql`(lower(w.title) LIKE ${likeOf(word)} OR lower(coalesce(w.title_en, '')) LIKE ${likeOf(word)} OR lower(coalesce(w.authors, '')) LIKE ${likeOf(word)} OR lower(coalesce(w.container, '')) LIKE ${likeOf(word)} OR coalesce(w.isbn, '') = ${word.replace(/[\s-]/g, '').toUpperCase()} OR coalesce(w.year::text, '') = ${word})`,
@@ -588,7 +646,7 @@ async function countOn(db: Executor, personId: string): Promise<number> {
   return row?.n ?? 0;
 }
 
-/** bibliography.add: a new work of the catalogue, tied to one profile. */
+/** bibliography.add: a new work of the catalogue, tied to one profile, or (the archive's staff) entered in the Library itself. */
 export async function addBibliographyEntry(principal: Principal | null, raw: z.input<typeof addBibliographyInput>, meta: RequestMeta): Promise<{ id: string }> {
   const p = requireUser(principal);
   const parsed = addBibliographyInput.safeParse(raw);
@@ -596,14 +654,16 @@ export async function addBibliographyEntry(principal: Principal | null, raw: z.i
     if (parsed.error.issues.some((i) => i.path[0] === 'personId')) throw new ServiceError('NOT_FOUND', NO_PROFILE);
     throw new ServiceError('BAD_REQUEST', CHECK, { form: CHECK });
   }
+  const personId = parsed.data.personId ?? null;
+  if (personId === null) requireArchiveEditor(p);
   const fields: Record<string, string> = {};
-  const role = cleanRole(parsed.data.role, fields);
+  const role = personId === null ? null : cleanRole(parsed.data.role ?? '', fields);
   const work = cleanWork(parsed.data.work, fields);
   if (Object.keys(fields).length > 0) throw new ServiceError('BAD_REQUEST', CHECK, fields);
   const db = getDb();
   const result = await db.transaction(async (tx) => {
-    const profile = await profileFor(tx, p, parsed.data.personId, true);
-    if ((await countOn(tx, profile.id)) >= BIBLIOGRAPHY_PER_PERSON_MAX) throw new ServiceError('CONFLICT', TOO_MANY, { form: TOO_MANY });
+    const profile = personId === null ? null : await profileFor(tx, p, personId, true);
+    if (profile && (await countOn(tx, profile.id)) >= BIBLIOGRAPHY_PER_PERSON_MAX) throw new ServiceError('CONFLICT', TOO_MANY, { form: TOO_MANY });
     if (!parsed.data.allowDuplicate) {
       const [same] = await tx
         .select({ id: bibliographyEntry.id })
@@ -614,9 +674,9 @@ export async function addBibliographyEntry(principal: Principal | null, raw: z.i
     }
     const [created] = await tx
       .insert(bibliographyEntry)
-      .values({ ...work, createdByUserId: p.user.id })
+      .values({ ...work, createdByUserId: p.user.id, libraryListed: profile === null })
       .returning({ id: bibliographyEntry.id });
-    await tx.insert(bibliographyPerson).values({ entryId: created!.id, personId: profile.id, role, addedByUserId: p.user.id });
+    if (profile && role) await tx.insert(bibliographyPerson).values({ entryId: created!.id, personId: profile.id, role, addedByUserId: p.user.id });
     await writeAudit(tx, {
       action: 'bibliography.add',
       actorUserId: p.user.id,
@@ -626,11 +686,11 @@ export async function addBibliographyEntry(principal: Principal | null, raw: z.i
       subjectType: 'bibliography_entry',
       subjectId: created!.id,
       before: null,
-      after: { personId: profile.id, role, kind: work.kind },
+      after: { personId: profile?.id ?? null, role, kind: work.kind },
     });
-    return { id: created!.id, personId: profile.id };
+    return { id: created!.id, personId: profile?.id ?? null };
   });
-  invalidatePublic([LIBRARY_TAG, personTag(result.personId)], 'procedure');
+  invalidatePublic([LIBRARY_TAG, ...(result.personId ? [personTag(result.personId)] : [])], 'procedure');
   return { id: result.id };
 }
 
@@ -642,22 +702,25 @@ export async function updateBibliographyEntry(principal: Principal | null, raw: 
     if (parsed.error.issues.some((i) => i.path[0] === 'entryId')) throw new ServiceError('NOT_FOUND', NO_WORK);
     throw new ServiceError('BAD_REQUEST', CHECK, { form: CHECK });
   }
+  const listed = parsed.data.libraryListed;
+  if (listed !== undefined) requireArchiveEditor(p);
   const fields: Record<string, string> = {};
   const work = cleanWork(parsed.data.work, fields);
   if (Object.keys(fields).length > 0) throw new ServiceError('BAD_REQUEST', CHECK, fields);
   const db = getDb();
   const outcome = await db.transaction(async (tx) => {
     const [row] = await tx
-      .select({ id: bibliographyEntry.id, ...DETAILS, createdBy: bibliographyEntry.createdByUserId, removedAt: bibliographyEntry.removedAt })
+      .select({ id: bibliographyEntry.id, ...DETAILS, createdBy: bibliographyEntry.createdByUserId, removedAt: bibliographyEntry.removedAt, libraryListed: bibliographyEntry.libraryListed })
       .from(bibliographyEntry)
       .where(eq(bibliographyEntry.id, parsed.data.entryId))
       .for('update');
     if (!row) throw new ServiceError('NOT_FOUND', NO_WORK);
     if (row.removedAt) throw new ServiceError('CONFLICT', REMOVED, { form: REMOVED });
     if (!canEditWork(p, row.createdBy, row.createdBy === p.user.id && (await onOwnProfile(tx, p, row.id)))) throw new ServiceError('FORBIDDEN', NOT_EDITABLE);
-    const changedFields = (Object.keys(work) as (keyof BibliographyDetails)[]).filter((k) => row[k] !== work[k]);
+    const changedFields: string[] = (Object.keys(work) as (keyof BibliographyDetails)[]).filter((k) => row[k] !== work[k]);
+    if (listed !== undefined && listed !== row.libraryListed) changedFields.push('libraryListed');
     if (changedFields.length === 0) return { changed: false, people: [] as string[] };
-    await tx.update(bibliographyEntry).set({ ...work, updatedAt: new Date() }).where(eq(bibliographyEntry.id, row.id));
+    await tx.update(bibliographyEntry).set({ ...work, ...(listed === undefined ? {} : { libraryListed: listed }), updatedAt: new Date() }).where(eq(bibliographyEntry.id, row.id));
     await writeAudit(tx, {
       action: 'bibliography.update',
       actorUserId: p.user.id,

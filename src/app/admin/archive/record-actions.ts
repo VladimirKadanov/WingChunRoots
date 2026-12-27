@@ -14,7 +14,7 @@ import { randomBytes } from 'node:crypto';
 import { headers } from 'next/headers';
 import { redirect, unstable_rethrow } from 'next/navigation';
 
-import { addFormId, editFormId, SEARCH_PARAM, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
+import { addFormId, authorFormId, editFormId, SEARCH_PARAM, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
 import { atOutcome } from '@/components/relationships/outcome-id';
 import { postedCover, postedWork, workInput } from '@/lib/bibliography-form';
 import { textValue } from '@/lib/form-data';
@@ -264,5 +264,15 @@ export async function untieRecordWorkAction(_previous: FormState, form: FormData
   await run(form, untieFormId(RECORD_WORKS_PREFIX, entryId), {}, async (c) => {
     await c.bibliography.untie({ personId: uuid(form, 'personId'), entryId });
     return 'work-untied';
+  });
+}
+
+/** "Link as the author" (bibliography.tie, ADR 0104): a record one of the work's authors matches. */
+export async function linkRecordWorkAuthorAction(_previous: FormState, form: FormData): Promise<void> {
+  const entryId = uuid(form, 'entryId');
+  const personId = uuid(form, 'personId');
+  await run(form, authorFormId(RECORD_WORKS_PREFIX, entryId, personId), {}, async (c) => {
+    await c.bibliography.tie({ personId, entryId, role: 'author' });
+    return 'author-linked';
   });
 }

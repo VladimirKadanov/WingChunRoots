@@ -8,7 +8,8 @@
 // with their words for a screen reader), the arrow keys while the focus is inside the viewer
 // (single keys only inside the component, WCAG 2.1.4), and a swipe on a touch screen. The position
 // ("Photo 2 of 5") is the dialog's title, so it is read on every move; the caption is under the
-// photo and is its alt text (the name and the position without one).
+// photo and is its alt text (the name and the position without one). ADR 0104: under it the year and
+// the place of the photo and the public people in it, each a link to their profile.
 
 import { type PointerEvent, useRef } from 'react';
 
@@ -16,7 +17,7 @@ import { ArrowLeftIcon, ArrowRightIcon } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Dialog } from '@/components/ui/dialog';
 import { cx } from '@/lib/cx';
-import type { GalleryPhotoDto } from '@/server/dto/gallery';
+import type { ViewerPhoto } from './gallery-grid';
 import { photoAlt } from './gallery-grid';
 
 /** How far a finger moves sideways before it counts as a swipe, in CSS px. */
@@ -28,7 +29,7 @@ export default function GalleryViewer({
   index,
   onIndexChange,
 }: {
-  photos: readonly GalleryPhotoDto[];
+  photos: readonly ViewerPhoto[];
   name: string;
   /** The photo shown, or null while the viewer is closed. */
   index: number | null;
@@ -95,6 +96,7 @@ export default function GalleryViewer({
               {current.caption}
             </p>
           ) : null}
+          <PhotoDetails photo={current} />
           {count > 1 ? (
             <div className="flex flex-wrap justify-between gap-3">
               <button type="button" className={cx(buttonVariants({ variant: 'secondary' }))} onClick={() => go(-1)} data-testid="gallery-previous">
@@ -111,5 +113,31 @@ export default function GalleryViewer({
         </div>
       ) : null}
     </Dialog>
+  );
+}
+
+/** ADR 0104: "1965 · Hong Kong" and "In the photo: …"; nothing when the photo has none of them. */
+function PhotoDetails({ photo }: { photo: ViewerPhoto }) {
+  const when = [photo.takenYear, photo.takenPlace].filter(Boolean).join(' · ');
+  const people = photo.people ?? [];
+  if (!when && people.length === 0) return null;
+  return (
+    <div className="grid gap-1 text-ui" data-testid="gallery-viewer-details">
+      {when ? <p className="text-fg-muted">{when}</p> : null}
+      {people.length > 0 ? (
+        <p className="flex flex-wrap items-center gap-x-1.5">
+          <span className="text-fg-muted">In the photo:</span>
+          {people.map((person, i) => (
+            <span key={person.slug} className="inline-flex items-center">
+              {/* A plain link: the page it opens replaces the viewer. */}
+              <a href={`/people/${person.slug}`} className="link inline-flex min-h-11 items-center" lang="und-Latn" translate="no">
+                {person.displayName}
+              </a>
+              {i < people.length - 1 ? <span className="text-fg-muted">,</span> : null}
+            </span>
+          ))}
+        </p>
+      ) : null}
+    </div>
   );
 }

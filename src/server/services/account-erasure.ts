@@ -82,6 +82,7 @@ import {
   personVideo,
   personName,
   personPhoto,
+  personPhotoPerson,
   relationshipEvent,
   reviewCase,
   reviewEvent,
@@ -242,6 +243,7 @@ export const USER_REFERENCES: readonly UserReference[] = [
   { table: 'bibliography_entry', column: 'created_by_user_id', action: 'clear', why: 'a book or article the account entered in the catalogue' },
   { table: 'bibliography_entry', column: 'removed_by_user_id', action: 'clear', why: 'a work the account took off the public pages' },
   { table: 'bibliography_person', column: 'added_by_user_id', action: 'clear', why: 'a work the account tied to a profile' },
+  { table: 'person_photo_person', column: 'added_by_user_id', action: 'clear', why: 'a person the account named in a photo of the archive (ADR 0104)' },
   { table: 'passport_certificate', column: 'created_by_user_id', action: 'clear', why: 'passport entries the account wrote' },
   { table: 'passport_certificate', column: 'withdrawn_by_user_id', action: 'clear', why: 'as above' },
   { table: 'passport_certificate', column: 'removed_by_user_id', action: 'clear', why: 'as above' },
@@ -771,6 +773,8 @@ async function eraseInTransaction(tx: Transaction, request: ErasureRequest, file
     await tx.delete(personVideo).where(eq(personVideo.personId, own.id));
     // ADR 0048: nobody follows an erased profile any more.
     await tx.delete(personFollow).where(eq(personFollow.personId, own.id));
+    // ADR 0104: no photo of the archive names an erased profile any more.
+    await tx.delete(personPhotoPerson).where(eq(personPhotoPerson.personId, own.id));
     // M14/M16: every photo of the gallery, the profile photo among them: marked removed, files deleted
     // after the commit; no row keeps the hash of the file the account uploaded.
     const photos = await tx

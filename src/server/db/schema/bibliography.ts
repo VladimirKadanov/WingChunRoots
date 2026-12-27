@@ -7,7 +7,7 @@
 // a cover picture, stored like an organization's logo.
 
 import { sql } from 'drizzle-orm';
-import { check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { authUser } from './auth';
 import {
@@ -61,6 +61,8 @@ export const bibliographyEntry = pgTable(
     coverStorageKey: text('cover_storage_key'),
     coverSha256: text('cover_sha256'),
     coverSide: integer('cover_side'),
+    /** ADR 0104: the archive entered it in the Library itself: listed there without a public profile too. */
+    libraryListed: boolean('library_listed').notNull().default(false),
     ...timestamps(),
   },
   (t) => [

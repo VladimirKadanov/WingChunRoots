@@ -29,3 +29,7 @@ export const RECORD_RANK_ROWS = 10;
 export const RECORD_TEACHER_UNKNOWN_FORM = 'archive-record-teacher-unknown';
 /** ADR 0100: the id stem of the record page's books-and-articles forms (src/components/bibliography). */
 export const RECORD_WORKS_PREFIX = 'archive-record-works';
+/** ADR 0104: the page of one work of the Library, and the page of one photo of a record. */
+export const LIBRARY_WORK_PREFIX = 'archive-library-work';
+export const PHOTO_DETAILS_FORM = 'archive-photo-details';
+export const photoPersonFormId = (action: 'add' | 'remove', personId: string) => `archive-photo-person-${action}-${personId}`;

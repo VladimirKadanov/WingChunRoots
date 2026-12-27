@@ -4,7 +4,8 @@
 // read on the server through bibliography.library (the same procedure as /api/v1), so the list is
 // in the first HTML and works without JavaScript. Each work names the public people it is tied to
 // and how (wrote it, about them, mentions them). A read that fails shows an error state with Retry,
-// never an empty library (plan §5.6).
+// never an empty library (plan §5.6). ADR 0104: the staff who keep the archive also get "Add a book or
+// article" and "Edit and link people" under each work; both open the control panel.
 
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -17,7 +18,8 @@ import { buttonVariants } from '@/components/ui/button-variants';
 import { languageName } from '@/lib/bibliography-langs';
 import { cx } from '@/lib/cx';
 import type { LibraryDto } from '@/server/dto/public';
-import { BIBLIOGRAPHY_KINDS } from '@/server/services/bibliography';
+import { getRequestPrincipal } from '@/server/auth/web';
+import { BIBLIOGRAPHY_KINDS, isArchiveEditor } from '@/server/services/bibliography';
 import { failure, lineageClient } from '../people/[slug]/data';
 
 export const instant = false;
@@ -126,6 +128,7 @@ function People({ work }: { work: Work }) {
 export default async function LibraryPage({ searchParams }: Props) {
   const filters = filtersOf(await searchParams);
   const library = await loadLibrary(filters);
+  const staff = isArchiveEditor(await getRequestPrincipal());
   const searched = Boolean(filters.q || filters.kind || filters.lang);
   const pages = library ? Math.max(1, Math.ceil(library.total / library.pageSize)) : 1;
   return (
@@ -134,6 +137,13 @@ export default async function LibraryPage({ searchParams }: Props) {
       <p className="mt-3 max-w-[60ch] text-ui text-fg-muted">
         Books and articles by Wing Chun teachers and about them. <span className="max-md:hidden">Each one is tied to the profiles of the people it concerns.</span>
       </p>
+      {staff ? (
+        <p className="mt-4">
+          <Link href="/admin/archive/works/new" prefetch={false} className={buttonVariants({ variant: 'secondary' })} data-testid="library-add">
+            Add a book or article
+          </Link>
+        </p>
+      ) : null}
       <SearchForm filters={filters} langs={library?.langs ?? []} />
       {library === null ? (
         <ErrorPanel title="The library could not be loaded." className="mt-6">
@@ -170,6 +180,14 @@ export default async function LibraryPage({ searchParams }: Props) {
               <li key={work.id} className="grid gap-1 border-b border-border-subtle pb-4" data-testid="library-work">
                 <Citation t={english} locale="en" work={work} />
                 <People work={work} />
+                {staff ? (
+                  <p className="text-sm">
+                    <Link href={`/admin/archive/works/${work.id}`} prefetch={false} className="link inline-flex min-h-11 items-center" data-testid="library-edit">
+                      Edit and link people
+                      <span className="sr-only">: {work.title}</span>
+                    </Link>
+                  </p>
+                ) : null}
               </li>
             ))}
           </ul>

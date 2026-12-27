@@ -142,7 +142,10 @@ import {
   updateBibliographyInput,
   libraryCatalogue,
   libraryInput,
+  archiveWork,
+  archiveWorkInput,
 } from '../services/bibliography';
+import { archivePhoto, archivePhotoInput, archivePhotoPersonInput, archiveUpdatePhotoInput, nameArchivePhotoPerson, unnameArchivePhotoPerson, updateArchivePhoto } from '../services/archive-photo-details';
 import { removeBibliographyCover, removeCoverInput, setBibliographyCover, setCoverInput } from '../services/bibliography-covers';
 import { archiveRanks, archiveRanksInput, archiveSetRanksInput, setArchiveRanks } from '../services/archive-ranks';
 import { archiveSetTeacherUnknownInput, archiveTeacherUnknown, archiveTeacherUnknownInput, setArchiveTeacherUnknown } from '../services/archive-teacher-unknown';
@@ -1302,7 +1305,7 @@ export const router = {
       .input(searchBibliographyInput)
       .handler(({ context, input }) => searchBibliography(context.principal, input)),
     add: signedIn
-      .route({ method: 'POST', path: '/bibliography/add', summary: "Enter a new book or article and tie it to a profile: the account's own, or (archivists and administrators) a record no account owns; refuses a second work with the same title and year unless allowDuplicate; audited" })
+      .route({ method: 'POST', path: '/bibliography/add', summary: "Enter a new book or article and tie it to a profile: the account's own, or (archivists and administrators) a record no account owns, or, without a profile, the Library itself; refuses a second work with the same title and year unless allowDuplicate; audited" })
       .input(addBibliographyInput)
       .handler(({ context, input }) => addBibliographyEntry(context.principal, input, context.meta)),
     update: signedIn
@@ -1429,6 +1432,27 @@ export const router = {
       .route({ method: 'GET', path: '/archive-editor/records/{slug}/bibliography', summary: 'The books and articles tied to a record, and whether this staff member may change them (an archivist or an administrator; a record no account owns)' })
       .input(archiveBibliographyInput)
       .handler(({ context, input }) => archiveBibliography(context.principal, input)),
+    // ADR 0104: one work of the Library with its people, and the year, place and people of a photo.
+    work: staffWithSecondFactor
+      .route({ method: 'GET', path: '/archive-editor/works/{entryId}', summary: 'One work of the catalogue with everyone it is tied to, and the profiles whose name one of its authors matches, to confirm (an archivist or an administrator)' })
+      .input(archiveWorkInput)
+      .handler(({ context, input }) => archiveWork(context.principal, input)),
+    photo: staffWithSecondFactor
+      .route({ method: 'GET', path: '/archive-editor/photos/{photoId}', summary: 'A photo of a record with its caption, year, place and the people named in it, and whether this staff member may change them (an archivist or an administrator)' })
+      .input(archivePhotoInput)
+      .handler(({ context, input }) => archivePhoto(context.principal, input)),
+    updatePhoto: staffWithSecondFactor
+      .route({ method: 'POST', path: '/archive-editor/photos/update', summary: 'Change the caption, the year and the place of a photo of a record kept by the archive; audited' })
+      .input(archiveUpdatePhotoInput)
+      .handler(({ context, input }) => updateArchivePhoto(context.principal, input, context.meta)),
+    namePhotoPerson: staffWithSecondFactor
+      .route({ method: 'POST', path: '/archive-editor/photos/people/add', summary: 'Name a person in a photo of a record kept by the archive (at most 60); only public people are shown; audited' })
+      .input(archivePhotoPersonInput)
+      .handler(({ context, input }) => nameArchivePhotoPerson(context.principal, input, context.meta)),
+    unnamePhotoPerson: staffWithSecondFactor
+      .route({ method: 'POST', path: '/archive-editor/photos/people/remove', summary: 'Take a person off a photo of a record kept by the archive; audited' })
+      .input(archivePhotoPersonInput)
+      .handler(({ context, input }) => unnameArchivePhotoPerson(context.principal, input, context.meta)),
     // Tester feedback 2026-12-12 (docs/adr/0094-archive-ranks.md): the ranks of a record without an owner.
     ranks: staffWithSecondFactor
       .route({ method: 'GET', path: '/archive-editor/records/{slug}/ranks', summary: 'The ranks the archive recorded on a record, the latest first, and whether this staff member may change them (an archivist or an administrator)' })

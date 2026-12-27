@@ -131,8 +131,13 @@ export async function exportAccountData(principal: Principal | null, meta: Reque
                 FROM bibliography_person t JOIN bibliography_entry w ON w.id = t.entry_id
                WHERE t.person_id = ${personId}::uuid ORDER BY w.year DESC NULLS LAST, w.title`),
             photos: await q(sql`
-              SELECT ph.id, ph.status, ph.caption, ph.width, ph.height, ph.size_bytes, ph.created_at, ph.removed_at
+              SELECT ph.id, ph.status, ph.caption, ph.taken_year, ph.taken_place, ph.width, ph.height, ph.size_bytes, ph.created_at, ph.removed_at
                 FROM person_photo ph WHERE ph.person_id = ${personId}::uuid ORDER BY ph.created_at`),
+            // ADR 0104: the photos on other profiles that name the person.
+            namedInPhotos: await q(sql`
+              SELECT ph.id, ph.caption, ph.taken_year, ph.taken_place, t.created_at
+                FROM person_photo_person t JOIN person_photo ph ON ph.id = t.photo_id AND ph.status IN ('active', 'gallery')
+               WHERE t.person_id = ${personId}::uuid ORDER BY t.created_at`),
           }
         : null;
 
