@@ -134,7 +134,7 @@ export async function orientedJpeg(): Promise<Uint8Array> {
   return new Uint8Array([...jpeg.subarray(0, 2), ...app1, ...jpeg.subarray(2)]);
 }
 
-/** ADR 0102: a photo of 400 x 200: the left half red, the right half blue. */
+/** ADR 0103: a photo of 400 x 200: the left half red, the right half blue. */
 export async function twoHalves(): Promise<Uint8Array> {
   const blue = await sharp({ create: { width: 200, height: 200, channels: 3, background: { r: 0, g: 0, b: 255 } } }).png().toBuffer();
   const image = sharp({ create: { width: 400, height: 200, channels: 3, background: { r: 255, g: 0, b: 0 } } }).composite([{ input: blue, left: 200, top: 0 }]);

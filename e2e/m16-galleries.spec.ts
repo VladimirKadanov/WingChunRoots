@@ -58,7 +58,7 @@ test('@M16 an owner adds a photo with the keyboard, captions it, meets the Free 
   const chooser = page.waitForEvent('filechooser');
   await page.keyboard.press('Enter');
   await (await chooser).setFiles({ name: 'demo-photo.png', mimeType: 'image/png', buffer: Buffer.from(await plainImage('png', 400, 300)) });
-  // The first photo becomes the profile photo: its visible part is chosen first (ADR 0102).
+  // The first photo becomes the profile photo: its visible part is chosen first (ADR 0103).
   await page.getByTestId('crop-save').click();
   await expect(page.getByTestId('gallery-status')).toHaveText('Photo added.');
   await expect(page.getByTestId('gallery-item')).toHaveCount(1);
@@ -94,7 +94,7 @@ test('@M16 an owner adds a photo with the keyboard, captions it, meets the Free 
   await expect(page.getByTestId('gallery-input')).not.toHaveAttribute('aria-disabled', 'true');
 });
 
-test('@M16 the owner makes another photo of the gallery the profile photo and chooses its visible part (ADR 0102)', async ({ page }) => {
+test('@M16 the owner makes another photo of the gallery the profile photo and chooses its visible part (ADR 0103)', async ({ page }) => {
   await signInAs(page, 'demo-pro-sifu-8');
   await page.goto('/dashboard/photos');
   const items = page.getByTestId('gallery-item');

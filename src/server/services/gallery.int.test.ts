@@ -233,7 +233,7 @@ describe('caption, order and profile photo', () => {
   });
 });
 
-describe('the visible part (ADR 0102)', () => {
+describe('the visible part (ADR 0103)', () => {
   const halves = async () => new File([new Uint8Array(await twoHalves())], 'demo.png', { type: 'image/png' });
   const blueAt = async (row: { storageKey: string }) => (await pixelAt(new Uint8Array(readFileSync(path.join(photoRoot, `${row.storageKey}/512`))), 5, 100))[2] > 200;
 

@@ -7,7 +7,7 @@
 //     `failOn: 'error'`; an animated image keeps its first frame;
 //   - `.rotate()` turns the pixels upright by the EXIF orientation first, so the photo stays
 //     upright once that tag is gone;
-//   - a square, the part its owner chose (ADR 0102) or the centre, is cut from it and encoded again as WebP at every size of PHOTO_SIZES (no
+//   - a square, the part its owner chose (ADR 0103) or the centre, is cut from it and encoded again as WebP at every size of PHOTO_SIZES (no
 //     larger than the square itself: a small photo is never blown up); sharp copies no metadata
 //     (no EXIF with its GPS position, no XMP, IPTC, ICC or comment) unless asked, and it is not.
 

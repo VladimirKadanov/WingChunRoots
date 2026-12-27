@@ -1,4 +1,4 @@
-// The words of the visible-part editor (ADR 0102), apart from it so that the control panel can hand
+// The words of the visible-part editor (ADR 0103), apart from it so that the control panel can hand
 // its own (Bulgarian for administrators, ADR 0043) and the pages stay English.
 
 export interface CropWords {

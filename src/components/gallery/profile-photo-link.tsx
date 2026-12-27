@@ -1,6 +1,6 @@
 'use client';
 
-// The profile picture that opens (ADR 0102): the round picture beside the name is a link to the
+// The profile picture that opens (ADR 0103): the round picture beside the name is a link to the
 // whole photo, so it opens without JavaScript too; with it, the gallery's viewer opens on the profile
 // photo, and the person's other photos follow with Previous and Next (./gallery-viewer.tsx).
 

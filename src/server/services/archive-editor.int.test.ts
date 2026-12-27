@@ -510,7 +510,7 @@ describe('names, roots, showing a record, its photos and videos (ADR 0092)', () 
       [first.photo.id, false],
       [second.photo.id, true],
     ]);
-    // ADR 0102: the visible part of the current profile photo, chosen again.
+    // ADR 0103: the visible part of the current profile photo, chosen again.
     expect(await setArchiveProfilePhoto(archivist.principal, { personId: r.id, photoId: second.photo.id }, meta)).toMatchObject({ changed: false });
     const part = { x: 0.25, y: 0, size: 1 };
     expect(await setArchiveProfilePhoto(archivist.principal, { personId: r.id, photoId: second.photo.id, crop: part }, meta)).toMatchObject({ changed: true });

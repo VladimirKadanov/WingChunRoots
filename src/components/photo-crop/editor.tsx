@@ -1,6 +1,6 @@
 'use client';
 
-// The editor of a photo's visible part (ADR 0102), loaded by ./photo-cropper.tsx on first use: the
+// The editor of a photo's visible part (ADR 0103), loaded by ./photo-cropper.tsx on first use: the
 // photo behind a square frame with the circle of the profile picture drawn in it. The photo is
 // dragged with a finger or the mouse, zoomed with the slider or two fingers, and, without dragging
 // (WCAG 2.5.7) and with a keyboard, moved with two more sliders. It only chooses: the server cuts

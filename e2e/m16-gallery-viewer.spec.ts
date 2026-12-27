@@ -94,7 +94,7 @@ test('@M16 by touch on a phone (a click on the desktop): a tap opens the viewer,
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test('@M16 the profile picture opens the viewer on the profile photo, and Back returns to the profile (ADR 0102)', async ({ page, isMobile }) => {
+test('@M16 the profile picture opens the viewer on the profile photo, and Back returns to the profile (ADR 0103)', async ({ page, isMobile }) => {
   await page.goto(SEEDED);
   const link = page.getByTestId('profile-photo-link');
   await expect(link).toHaveAttribute('href', /\/full\.webp$/);

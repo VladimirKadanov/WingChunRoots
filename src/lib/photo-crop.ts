@@ -1,4 +1,4 @@
-// The visible part of a photo (ADR 0102): the square its owner chose for the round profile picture,
+// The visible part of a photo (ADR 0103): the square its owner chose for the round profile picture,
 // the lineage cards and the gallery's thumbnails. Pure arithmetic, shared by the editor in the
 // browser and the renderer on the server (src/server/storage/photo.ts), so both cut the same square.
 //

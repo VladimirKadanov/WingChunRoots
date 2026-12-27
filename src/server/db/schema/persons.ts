@@ -185,7 +185,7 @@ export const personPhoto = pgTable(
     position: integer('position').notNull().default(0),
     fullWidth: integer('full_width'),
     fullHeight: integer('full_height'),
-    // ADR 0102: the part of the photo its squares show, as shares of the upright photo
+    // ADR 0103: the part of the photo its squares show, as shares of the upright photo
     // (src/lib/photo-crop.ts); all three null while it is the centred square.
     cropX: doublePrecision('crop_x'),
     cropY: doublePrecision('crop_y'),

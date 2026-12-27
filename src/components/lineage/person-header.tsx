@@ -53,7 +53,7 @@ export function PersonHeading({ profile, prefix }: { profile: Pick<PersonProfile
 /**
  * M14: the top of a person's page with the profile photo (or the monogram) beside the name and
  * what follows it. The photo's alt is the Latin display name; a `limited` record has no photo.
- * ADR 0102: `openPhoto` wraps the picture in what opens it whole (the profile page).
+ * ADR 0103: `openPhoto` wraps the picture in what opens it whole (the profile page).
  */
 export function PersonIdentity({
   profile,

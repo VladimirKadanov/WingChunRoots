@@ -21,7 +21,7 @@ export const galleryPhotoSchema = z.object({
 export type GalleryPhotoDto = z.infer<typeof galleryPhotoSchema>;
 
 /**
- * A photo of a person's gallery: also whether it is the profile photo, and (ADR 0102) the part of
+ * A photo of a person's gallery: also whether it is the profile photo, and (ADR 0103) the part of
  * the whole photo its squares show, as shares of it; null for the centred square.
  */
 export const personGalleryPhotoSchema = galleryPhotoSchema.extend({

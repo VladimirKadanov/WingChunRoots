@@ -38,7 +38,7 @@ export function GalleryManager({ view }: { view: GalleryView }) {
   const photos = shown.from === view.photos ? shown.photos : view.photos;
   const setPhotos = (next: PersonGalleryPhotoDto[]) => setShown({ from: view.photos, photos: next });
   const focusAfter = useRef<string | null>(null);
-  // ADR 0102: "Choose the visible part", for the photo that is or becomes the profile photo.
+  // ADR 0103: "Choose the visible part", for the photo that is or becomes the profile photo.
   const [request, setRequest] = useState<CropRequest | null>(null);
   const busy = status.kind === 'busy';
   const canAdd = view.allowance?.canAdd ?? false;

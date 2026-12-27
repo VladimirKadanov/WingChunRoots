@@ -270,7 +270,7 @@ test('@M26 an archivist adds a book about a historical record from the catalogue
   await Promise.all([context.close(), visitor.close(), moderator.context.close()]);
 });
 
-test('@M26 the first photo of a record, the next profile photo and the current one each get their visible part (ADR 0102) @admin', async ({ browser }) => {
+test('@M26 the first photo of a record, the next profile photo and the current one each get their visible part (ADR 0103) @admin', async ({ browser }) => {
   const { context, page } = await signedIn(browser, 'admin');
   const slug = await createRecord(page, `Demo Archive Pictured ${capital(letters(8))}`);
   await page.goto(`/admin/review/records/${slug}`);

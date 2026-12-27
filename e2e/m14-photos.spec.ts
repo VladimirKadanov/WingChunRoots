@@ -67,7 +67,7 @@ test('@M14 the owner adds a photo with the keyboard, sees it on the profile, the
   const bytes = Buffer.from(await plainImage('png', 400, 300));
   await (await chooser).setFiles({ name: 'demo-photo.png', mimeType: 'image/png', buffer: bytes });
 
-  // ADR 0102: the visible part first, with the keyboard too: the zoom slider, then Save.
+  // ADR 0103: the visible part first, with the keyboard too: the zoom slider, then Save.
   await expect(page.getByTestId('crop-editor')).toBeVisible();
   await page.getByTestId('crop-zoom').focus();
   await page.keyboard.press('ArrowRight');
@@ -130,7 +130,7 @@ test('@M14 the owner adds a photo with the keyboard, sees it on the profile, the
   await visitor.close();
 });
 
-test('@M14 the owner drags the photo to its visible part, adjusts it later, and the picture opens whole (ADR 0102)', async ({ page }) => {
+test('@M14 the owner drags the photo to its visible part, adjusts it later, and the picture opens whole (ADR 0103)', async ({ page }) => {
   await signInAs(page, OWNER);
   await apiPost(page, '/photos/remove', {});
   await page.goto(`/people/${OWNER}`);

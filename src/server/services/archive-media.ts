@@ -64,7 +64,7 @@ export const archiveAddPhotoInput = z.object({
 export const archiveSetProfilePhotoInput = z.object({
   personId: z.uuid({ error: NO_RECORD }),
   photoId: z.uuid({ error: 'Choose a photo.' }),
-  /** ADR 0102: the part of it to show; the part it shows now without one. */
+  /** ADR 0103: the part of it to show; the part it shows now without one. */
   crop: photoCropInput.nullish(),
 });
 

@@ -1,6 +1,6 @@
 'use client';
 
-// "Choose the visible part" (ADR 0102): what a photo control needs to open the editor
+// "Choose the visible part" (ADR 0103): what a photo control needs to open the editor
 // (./editor.tsx), which is loaded on first use, so it adds nothing to a page's first JavaScript.
 
 import { lazy, Suspense } from 'react';

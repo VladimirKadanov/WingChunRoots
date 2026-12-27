@@ -74,7 +74,7 @@ describe('renderGalleryPhoto', () => {
     expect(bottom[2]).toBeGreaterThan(200);
   });
 
-  it('cuts the squares from the part its owner chose, upright, and keeps the whole photo (ADR 0102)', async () => {
+  it('cuts the squares from the part its owner chose, upright, and keeps the whole photo (ADR 0103)', async () => {
     const right = await renderGalleryPhoto(await twoHalves(), { x: 0.5, y: 0, size: 1 });
     expect(right.side).toBe(200);
     for (const x of [2, 197]) expect((await pixelAt(right.renditions[512], x, 100))[2]).toBeGreaterThan(200);

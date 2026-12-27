@@ -19,7 +19,7 @@
 //      buffered (src/server/rpc/handler.ts) and again here; an empty file is refused;
 //   3. the type from the magic bytes (JPEG, PNG, WebP; 415 otherwise), never the name or the
 //      client's Content-Type; decoded with the decompression-bomb guard, turned upright, every
-//      metadata block dropped, the chosen square (ADR 0102; centred without one) at 96 and 512 px as WebP (../storage/photo.ts);
+//      metadata block dropped, the chosen square (ADR 0103; centred without one) at 96 and 512 px as WebP (../storage/photo.ts);
 //   4. a random storage key `photos/<48 hex>`, the renditions in the photo store (never the evidence
 //      store), then in one transaction (the profile photo never counts against 'photos', ADR 0044):
 //      the old photo `replaced`, the new row,
@@ -76,7 +76,7 @@ const slug = z
   .regex(new RegExp(SLUG_PATTERN), { error: 'Must be a profile address.' });
 
 /**
- * ADR 0102: the visible part of a photo, as shares of the upright photo (src/lib/photo-crop.ts):
+ * ADR 0103: the visible part of a photo, as shares of the upright photo (src/lib/photo-crop.ts):
  * `size` of its shorter side, `x` and `y` of its width and height. A square past an edge is moved
  * inside the photo, never refused. Coerced: a multipart call of /api/v1 sends every field as text.
  */
@@ -208,14 +208,14 @@ export async function putRenditions(store: ObjectStore, key: string, rendered: {
   if (rendered.full) await store.put(`${key}/full`, rendered.full.bytes, { contentType: 'image/webp', sha256: sha256(rendered.full.bytes) });
 }
 
-/** ADR 0102: the columns of a photo's visible part (all null for the centred square). */
+/** ADR 0103: the columns of a photo's visible part (all null for the centred square). */
 export const cropColumns = (crop: PhotoCrop | null | undefined) => ({ cropX: crop?.x ?? null, cropY: crop?.y ?? null, cropSize: crop?.size ?? null });
 
 /** What `cutAgain` changes on the photo's row. */
 export type CutAgain = ReturnType<typeof cropColumns> & Pick<typeof personPhoto.$inferInsert, 'storageKey' | 'sha256' | 'width' | 'height' | 'sizeBytes' | 'fullWidth' | 'fullHeight'>;
 
 /**
- * ADR 0102: runs `work` with the squares of a stored photo cut again to `crop`, from its whole photo
+ * ADR 0103: runs `work` with the squares of a stored photo cut again to `crop`, from its whole photo
  * (the 512 px square of a photo of M14). They are written under a new storage key, whose content
  * hash gives the photo a new address, so no cache keeps the old part. `work` (one transaction)
  * calls `apply` where it holds the person's lock; when it fails the new files go, and once it

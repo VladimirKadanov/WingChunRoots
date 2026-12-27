@@ -92,7 +92,7 @@ export const galleryReorderInput = z.object({
 /** gallery.setProfile: which photo of the own gallery is the profile photo. */
 export const gallerySetProfileInput = z.object({
   photoId: z.uuid({ error: 'Choose a photo.' }),
-  /** ADR 0102: the part of it to show; the part it shows now without one. */
+  /** ADR 0103: the part of it to show; the part it shows now without one. */
   crop: photoCropInput.nullish(),
 });
 

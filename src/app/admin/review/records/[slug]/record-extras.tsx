@@ -74,7 +74,7 @@ export function PublishSection({
   );
 }
 
-/** The list whose photos the script opens in "Choose the visible part" (ADR 0102). */
+/** The list whose photos the script opens in "Choose the visible part" (ADR 0103). */
 const RECORD_PHOTO_LIST = 'record-photo-list';
 
 /** The record's photos: the profile photo first in the order kept, "Use as the profile photo", "Remove photo", and the uploader. */
@@ -103,7 +103,7 @@ export function PhotosSection({ t, media, results }: { t: AdminT; media: Archive
                     <p className="text-sm font-semibold" data-testid="record-profile-photo">
                       {t('Profile photo')}
                     </p>
-                    {/* ADR 0102: needs the script, which shows it (record-photo-uploader.tsx). */}
+                    {/* ADR 0103: needs the script, which shows it (record-photo-uploader.tsx). */}
                     <button type="button" hidden data-photo-adjust={photo.id} className={cx(buttonVariants({ variant: 'secondary', size: 'sm' }), 'justify-self-start [&[hidden]]:hidden')} data-testid="record-photo-adjust">
                       {t('Adjust the visible part')}
                     </button>

@@ -11,7 +11,7 @@
 // its magic bytes, the image re-encoded without EXIF and GPS. The 5 MB check here only spares a
 // long wait (DEFAULT D07).
 //
-// ADR 0102: a chosen file first opens "Choose the visible part" (../photo-crop/), which sends the
+// ADR 0103: a chosen file first opens "Choose the visible part" (../photo-crop/), which sends the
 // photo with the part; "Adjust photo" opens it again for the photo that is there.
 //
 // What happened is said in words in a polite status line, never by colour alone; a refusal also

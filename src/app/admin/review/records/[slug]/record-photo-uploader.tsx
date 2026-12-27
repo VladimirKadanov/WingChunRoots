@@ -7,7 +7,7 @@
 // submit and sends the photo, up to 5 MB, straight to archiveEditor.addPhoto through /api/rpc, as a
 // member's gallery upload does, then reloads the page at its outcome.
 //
-// ADR 0102: it also opens "Choose the visible part" (src/components/photo-crop/) for the photo that is
+// ADR 0103: it also opens "Choose the visible part" (src/components/photo-crop/) for the photo that is
 // or becomes the profile photo: the record's first photo before it is sent, "Use as the profile photo"
 // in place of the plain form's submit, and "Adjust the visible part" (hidden until this script runs).
 

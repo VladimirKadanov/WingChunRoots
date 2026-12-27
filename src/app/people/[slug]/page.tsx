@@ -537,7 +537,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
     readWorks(profile),
   ]);
   const here = `/people/${profile.slug}`;
-  // ADR 0102: the profile photo in the gallery: the picture opens on it, and its owner adjusts it.
+  // ADR 0103: the profile photo in the gallery: the picture opens on it, and its owner adjusts it.
   const photoIndex = profile.photo && gallery ? gallery.photos.findIndex((photo) => photo.isProfile) : -1;
   const query = await searchParams;
   const principal = await getRequestPrincipal();
