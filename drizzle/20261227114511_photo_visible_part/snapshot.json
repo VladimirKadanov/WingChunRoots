@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "a0d93e5e-8ef2-44bf-9dc4-572cf2b73e20",
+  "id": "eb3a6a2d-f542-4553-8e87-381c40ef66c9",
   "prevIds": [
-    "2ebcba5c-7b0e-4873-8a84-65557729b1a3"
+    "21bbd977-f7f9-4db2-ac4a-28d184422101"
   ],
   "ddl": [
     {
@@ -423,6 +423,12 @@
     {
       "isRlsEnabled": false,
       "name": "person_video",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "video_thumbnail",
       "entityType": "tables",
       "schema": "public"
     },
@@ -11557,6 +11563,136 @@
       "name": "id",
       "entityType": "columns",
       "schema": "public",
+      "table": "video_thumbnail"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "provider",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "video_thumbnail"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "video_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "video_thumbnail"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "status",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "video_thumbnail"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "storage_key",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "video_thumbnail"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "sha256",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "video_thumbnail"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "name": "attempts",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "video_thumbnail"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "checked_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "video_thumbnail"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "video_thumbnail"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "video_thumbnail"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
       "table": "bibliography_entry"
     },
     {
@@ -20095,6 +20231,34 @@
       "nameExplicit": true,
       "columns": [
         {
+          "value": "provider",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "video_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "video_thumbnail_video_key",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "video_thumbnail"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
           "value": "created_by_user_id",
           "isExpression": false,
           "asc": true,
@@ -25868,6 +26032,16 @@
         "id"
       ],
       "nameExplicit": false,
+      "name": "video_thumbnail_pkey",
+      "schema": "public",
+      "table": "video_thumbnail",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
       "name": "bibliography_entry_pkey",
       "schema": "public",
       "table": "bibliography_entry",
@@ -28148,6 +28322,34 @@
       "entityType": "checks",
       "schema": "public",
       "table": "person_video"
+    },
+    {
+      "value": "\"provider\" IN ('youtube', 'vimeo')",
+      "name": "video_thumbnail_provider_check",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "video_thumbnail"
+    },
+    {
+      "value": "\"status\" IN ('ready', 'missing', 'failed')",
+      "name": "video_thumbnail_status_check",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "video_thumbnail"
+    },
+    {
+      "value": "(\"provider\" = 'youtube' AND \"video_id\" ~ '^[A-Za-z0-9_-]{11}$') OR (\"provider\" = 'vimeo' AND \"video_id\" ~ '^[0-9]{6,12}$')",
+      "name": "video_thumbnail_id_format",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "video_thumbnail"
+    },
+    {
+      "value": "(\"status\" = 'ready') = (\"storage_key\" IS NOT NULL AND \"sha256\" IS NOT NULL)",
+      "name": "video_thumbnail_file",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "video_thumbnail"
     },
     {
       "value": "\"kind\" IN ('book', 'article', 'chapter', 'thesis', 'other')",
