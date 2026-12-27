@@ -87,11 +87,11 @@ check "directory exists and is not empty: docs/screenshots/M02/" bash -c '[ -d d
 check "the two M02 migrations exist (auth_accounts, auth_roles_sessions)" test "${#M02_SQL[@]}" -eq 2
 
 # 2. Packages and commands -----------------------------------------------------------------------
-check "better-auth 1.7.10, oRPC (server and openapi, same version), zod and uqr are pinned exactly" node -e "
+check "better-auth 1.7.16, oRPC (server and openapi, same version), zod and uqr are pinned exactly" node -e "
   const p = require('./package.json');
   const d = p.dependencies || {};
   const exact = (n) => /^\d+\.\d+\.\d+$/.test(d[n] || '');
-  process.exit(d['better-auth'] === '1.7.10' && ['@orpc/server', '@orpc/openapi', 'zod', 'uqr'].every(exact)
+  process.exit(d['better-auth'] === '1.7.16' && ['@orpc/server', '@orpc/openapi', 'zod', 'uqr'].every(exact)
     && d['@orpc/server'] === d['@orpc/openapi'] ? 0 : 1)"
 check "TOTP codes in tests come from src/server/auth/otp.ts (node:crypto), not a second OTP library" bash -c '
   [ -f src/server/auth/otp.ts ] && [ -f src/server/auth/otp.test.ts ] &&
