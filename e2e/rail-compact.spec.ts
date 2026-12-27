@@ -22,7 +22,7 @@ test('@nav the dashboard folds the site rail to icons that name themselves on ho
   await signInAs(page, 'demo-root-a');
   await page.goto('/dashboard');
   await expect.poll(() => width(page)).toBeLessThanOrEqual(80);
-  for (const name of ['Home', 'Lineage', 'Schools', 'Organizations', 'Events']) await expect(railLink(page, name)).toBeVisible();
+  for (const name of ['Home', 'Lineage', 'Schools', 'Organizations', 'Events', 'Library']) await expect(railLink(page, name)).toBeVisible();
 
   // The name is hidden until the icon is pointed at or focused.
   const schools = railLink(page, 'Schools');

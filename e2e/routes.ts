@@ -294,3 +294,10 @@ export const SCREEN_SIZES: readonly ScreenSize[] = [
 ];
 
 export const KEY_ROUTES: readonly AppRoute[] = ROUTES.filter((route) => route.key);
+
+/**
+ * Every route, grouped by account, for a test that opens them all in one page: each return to a staff
+ * account waits for a fresh TOTP code (up to 30 s), and in the order above those waits outgrew the
+ * timeouts of mobile-webkit in CI.
+ */
+export const ROUTES_BY_ACCOUNT: readonly AppRoute[] = [...ROUTES].sort((a, b) => (a.signInAs ?? '').localeCompare(b.signInAs ?? ''));

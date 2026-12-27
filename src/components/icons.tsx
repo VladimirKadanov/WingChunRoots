@@ -75,6 +75,14 @@ export const OrganizationsIcon = icon(
     <path d="M6 4.5h11.5l-2.7 4.2 2.7 4.3H6" />
   </>,
 );
+/** ADR 0100: the Library item of the side rail, an open book. */
+export const BookIcon = icon(
+  'Book',
+  <>
+    <path d="M12 6.5c-2-1.6-4.7-2-8-1.5v13c3.3-.5 6 0 8 1.5 2-1.5 4.7-2 8-1.5V5c-3.3-.5-6-.1-8 1.5z" />
+    <path d="M12 6.5V19.5" />
+  </>,
+);
 /** Journey review P2-8 (ADR 0084): the signed-in "Me" tab, a head and shoulders. */
 export const MeIcon = icon(
   'Me',
