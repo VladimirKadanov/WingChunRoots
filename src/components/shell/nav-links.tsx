@@ -16,26 +16,21 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useSyncExternalStore } from 'react';
-import { CalendarIcon, LineageIcon, OrganizationsIcon, PinIcon, SchoolsIcon } from '@/components/icons';
 import { cx } from '@/lib/cx';
 import { ME_ITEM, NAV_ITEMS, type NavItem } from './nav';
-
-// The house drawing serves Home; the school finder is a map pin (docs/adr/0039); Organizations is
-// a banner (docs/adr/0051). The Me tab's drawing and count come drawn from the server (TabSession).
-const ICONS = { home: SchoolsIcon, lineage: LineageIcon, schools: PinIcon, organizations: OrganizationsIcon, events: CalendarIcon } as const;
+import type { NavIcons } from './nav-icons';
 
 const subscribeNever = () => () => {};
 
 export type NavVariant = 'tabs' | 'rail';
 
-/** One destination. `icon`: a drawing the server rendered (the Me tab, with its unread count). */
+/** One destination. `icon`: its drawing, rendered on the server (nav-icons.tsx). */
 function NavItemLink({ item, variant, pathname, icon }: { item: NavItem; variant: NavVariant; pathname: string | null; icon?: ReactNode }) {
   // A destination that is not built yet renders the shared not-found page, which is prerendered
   // without its address. Its tab becomes current only after hydration, so the server HTML and
   // the first client render agree (useSyncExternalStore uses the server snapshot to hydrate).
   const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
   const current = pathname !== null && item.match(pathname) && (item.built || hydrated);
-  const Icon = item.icon === 'me' ? null : ICONS[item.icon];
   const label = variant === 'tabs' ? (item.tabLabel ?? item.label) : item.label;
   return (
     <li className={cx(variant === 'tabs' && 'flex min-w-0 flex-1')}>
@@ -47,7 +42,7 @@ function NavItemLink({ item, variant, pathname, icon }: { item: NavItem; variant
         // The classes live in globals.css (nav-tab, nav-rail): the shell's script stays small.
         className={variant === 'tabs' ? 'group nav-tab' : 'group nav-rail'}
       >
-        {Icon ? <Icon size={variant === 'tabs' ? 23 : 21} /> : icon}
+        {icon}
         {/* Large text (Android font scale) or a narrow phone: the queries are in em of the
             label's own size, so they follow the text size. When the widest label ("SCHOOLS",
             5.7 em with the caption tracking) no longer fits, the tracking tightens (5 em);
@@ -61,27 +56,24 @@ function NavItemLink({ item, variant, pathname, icon }: { item: NavItem; variant
   );
 }
 
-/** P2-8: signed in, the phone tabs swap Organizations for Me, whose drawing (with the unread count) the server renders. */
-export interface TabSession {
-  me: ReactNode;
-}
-
 /**
- * The links; `pathname` null means no tab is current (the Suspense fallback). On the tabs,
- * `session` signed in swaps Organizations for Me (the shell reads the session on the server).
+ * The links; `pathname` null means no tab is current (the Suspense fallback). On the tabs, `icons`
+ * with a Me drawing (signed in, P2-8) swaps Organizations for Me: the shell reads the session on the server.
+ * Rail-only items (the Library) are left out of the tabs.
  */
-export function NavList({ variant, pathname, session }: { variant: NavVariant; pathname: string | null; session?: TabSession }) {
-  const items = variant === 'tabs' && session ? [...NAV_ITEMS.filter((item) => item.icon !== 'organizations'), ME_ITEM] : NAV_ITEMS;
+export function NavList({ variant, pathname, icons }: { variant: NavVariant; pathname: string | null; icons: NavIcons }) {
+  const tabs = NAV_ITEMS.filter((item) => !item.railOnly);
+  const items = variant === 'rail' ? NAV_ITEMS : icons.me ? [...tabs.filter((item) => item.icon !== 'organizations'), ME_ITEM] : tabs;
   return (
     <ul className={cx(variant === 'tabs' ? 'flex flex-1' : 'flex flex-col gap-0.5')}>
       {items.map((item) => (
-        <NavItemLink key={item.href} item={item} variant={variant} pathname={pathname} icon={session?.me} />
+        <NavItemLink key={item.href} item={item} variant={variant} pathname={pathname} icon={icons[item.icon]} />
       ))}
     </ul>
   );
 }
 
 /** The links with the current page from the router. Render inside <Suspense> (see above). */
-export function NavLinks({ variant, session }: { variant: NavVariant; session?: TabSession }) {
-  return <NavList variant={variant} pathname={usePathname()} session={session} />;
+export function NavLinks({ variant, icons }: { variant: NavVariant; icons: NavIcons }) {
+  return <NavList variant={variant} pathname={usePathname()} icons={icons} />;
 }

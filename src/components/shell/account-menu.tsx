@@ -126,6 +126,10 @@ export function AccountMenu({ variant, menu, signOut }: { variant: 'bar' | 'rail
           <Row href="/organizations" testId="account-menu-organizations">
             Organizations
           </Row>
+          {/* Owner request 2026-12-27: the phone tabs have no room for the Library (a rail item). */}
+          <Row href="/library" testId="account-menu-library">
+            Library
+          </Row>
           <Separator />
           <Row href="/account/plan">Plan and billing</Row>
           <Row href="/account/security">Account and security</Row>

@@ -25,9 +25,10 @@ test('@nav the menu leads to the organizations, which become the current item; n
   const item = nav.getByRole('link', { name: phone ? 'Orgs' : 'Organizations', exact: true }).filter({ visible: true });
   await expect(item).toHaveAttribute('href', '/organizations');
   await expect(nav.getByRole('link', { name: 'Me', exact: true }).filter({ visible: true })).toHaveCount(0);
-  // Five items, in this order, on either form of the menu (the list's links: not the brand link).
+  // Five tabs on phones; the rail adds the Library (owner request 2026-12-27), in this order (the
+  // list's links: not the brand link).
   await expect(nav.locator('li > a').filter({ visible: true })).toHaveText(
-    phone ? ['Home', 'Lineage', 'Schools', 'Orgs', 'Events'] : ['Home', 'Lineage', 'Schools', 'Organizations', 'Events'],
+    phone ? ['Home', 'Lineage', 'Schools', 'Orgs', 'Events'] : ['Home', 'Lineage', 'Schools', 'Organizations', 'Events', 'Library'],
   );
 
   await item.click();
@@ -39,6 +40,30 @@ test('@nav the menu leads to the organizations, which become the current item; n
   await page.goto('/organizations/demo-federation-north');
   await expect(page.getByRole('heading', { level: 1, name: 'Demo Federation North' })).toBeVisible();
   await expect(item).toHaveAttribute('aria-current', 'page');
+});
+
+test('@nav the Library is a rail item on computers and is reached from the home page and the account menu on phones', async ({ page }) => {
+  // Owner request 2026-12-27: the phone tab bar has no room for a sixth tab.
+  await page.goto('/');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  const phone = (page.viewportSize()?.width ?? 1280) < 768;
+  const item = nav.getByRole('link', { name: 'Library', exact: true }).filter({ visible: true });
+  if (phone) {
+    await expect(item).toHaveCount(0);
+    await page.getByTestId('home-library').click();
+  } else {
+    await expect(item).toHaveAttribute('href', '/library');
+    await item.click();
+  }
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
+  if (!phone) await expect(item).toHaveAttribute('aria-current', 'page');
+
+  // Signed in, the account menu has it too (on phones the only menu that does).
+  await signInAs(page, 'demo-root-a');
+  await page.goto('/schools');
+  await page.getByTestId('account-menu-trigger').filter({ visible: true }).click();
+  await expect(page.getByTestId('account-menu-library').filter({ visible: true })).toHaveAttribute('href', '/library');
 });
 
 test('@nav the palette finds an approved organization by its name and opens its page', async ({ page }) => {
