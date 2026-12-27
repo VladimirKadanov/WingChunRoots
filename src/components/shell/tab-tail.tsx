@@ -6,18 +6,19 @@
 import { MeIcon } from '@/components/icons';
 import { getRequestPrincipal } from '@/server/auth/web';
 import { loadMenu } from './account-entry';
+import { TAB_ICONS } from './nav-icons';
 import { NavLinks } from './nav-links';
 
 export async function SessionTabs() {
   const principal = await getRequestPrincipal();
-  if (!principal) return <NavLinks variant="tabs" />;
+  if (!principal) return <NavLinks variant="tabs" icons={TAB_ICONS} />;
   let unread = 0;
   try {
     unread = (await loadMenu())?.unreadNotifications ?? 0;
   } catch {
     // A slow or failed read never breaks the tabs: Me still opens the dashboard.
   }
-  return <NavLinks variant="tabs" session={{ me: <MeDrawing unread={unread} /> }} />;
+  return <NavLinks variant="tabs" icons={{ ...TAB_ICONS, me: <MeDrawing unread={unread} /> }} />;
 }
 
 /** The Me tab's head and shoulders, with the unread count where phones draw it (and in words for a screen reader). */

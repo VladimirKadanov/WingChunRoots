@@ -10,6 +10,7 @@ import { Suspense, type ReactNode } from 'react';
 import { BrandMark } from '@/components/brand/brand-mark';
 import { AccountEntry, AccountSlot } from './account-entry';
 import { FocusInView } from './focus-in-view';
+import { RAIL_ICONS, TAB_ICONS } from './nav-icons';
 import { NavLinks, NavList } from './nav-links';
 import { SearchField, SearchHost } from './search-trigger';
 import { SessionTabs } from './tab-tail';
@@ -68,13 +69,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <div className="flex flex-1 md:hidden">
             {/* Journey review P2-8 (ADR 0084): the tabs follow the session (Me when signed in). */}
-            <Suspense fallback={<NavList variant="tabs" pathname={null} />}>
+            <Suspense fallback={<NavList variant="tabs" pathname={null} icons={TAB_ICONS} />}>
               <SessionTabs />
             </Suspense>
           </div>
           <div className="hidden md:block">
-            <Suspense fallback={<NavList variant="rail" pathname={null} />}>
-              <NavLinks variant="rail" />
+            <Suspense fallback={<NavList variant="rail" pathname={null} icons={RAIL_ICONS} />}>
+              <NavLinks variant="rail" icons={RAIL_ICONS} />
             </Suspense>
           </div>
           <div className="mt-auto hidden flex-col gap-3.5 px-2 pt-6 md:flex rail-compact:items-center rail-compact:px-0">
