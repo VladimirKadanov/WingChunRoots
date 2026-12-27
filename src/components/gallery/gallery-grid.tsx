@@ -15,8 +15,8 @@ import { lazy, Suspense, useState } from 'react';
 import { cx } from '@/lib/cx';
 import type { GalleryPhotoDto } from '@/server/dto/gallery';
 
-const loadViewer = () => import('./gallery-viewer');
-const GalleryViewer = lazy(loadViewer);
+export const loadViewer = () => import('./gallery-viewer');
+export const GalleryViewer = lazy(loadViewer);
 
 /** The alt text of a photo: its caption, or the subject's name and its place in the gallery. */
 export function photoAlt(photo: Pick<GalleryPhotoDto, 'caption'>, name: string, index: number, count: number): string {

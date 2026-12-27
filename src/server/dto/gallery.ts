@@ -20,8 +20,14 @@ export const galleryPhotoSchema = z.object({
 });
 export type GalleryPhotoDto = z.infer<typeof galleryPhotoSchema>;
 
-/** A photo of a person's gallery: also whether it is the profile photo. */
-export const personGalleryPhotoSchema = galleryPhotoSchema.extend({ isProfile: z.boolean() });
+/**
+ * A photo of a person's gallery: also whether it is the profile photo, and (ADR 0103) the part of
+ * the whole photo its squares show, as shares of it; null for the centred square.
+ */
+export const personGalleryPhotoSchema = galleryPhotoSchema.extend({
+  isProfile: z.boolean(),
+  crop: z.object({ x: z.number(), y: z.number(), size: z.number() }).nullable(),
+});
 export type PersonGalleryPhotoDto = z.infer<typeof personGalleryPhotoSchema>;
 
 /** A school's logo: the 96 px and 512 px squares (the whole logo on a transparent ground). */
