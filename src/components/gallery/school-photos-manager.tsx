@@ -10,7 +10,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { PHOTO_ACCEPT } from '@/components/lineage/photo-control';
+import { PHOTO_ACCEPT } from '@/lib/photo-accept';
 import { LOGO_GROUND } from '@/components/ink/logo-ground';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { cx } from '@/lib/cx';

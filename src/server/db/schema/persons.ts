@@ -3,7 +3,7 @@
 // account gets its own record at onboarding (stewardship = self, claimed_by_user_id).
 
 import { sql } from 'drizzle-orm';
-import { type AnyPgColumn, boolean, check, date, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, boolean, check, date, doublePrecision, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { authUser } from './auth';
 import { reviewCase } from './evidence';
@@ -186,6 +186,11 @@ export const personPhoto = pgTable(
     position: integer('position').notNull().default(0),
     fullWidth: integer('full_width'),
     fullHeight: integer('full_height'),
+    // ADR 0103: the part of the photo its squares show, as shares of the upright photo
+    // (src/lib/photo-crop.ts); all three null while it is the centred square.
+    cropX: doublePrecision('crop_x'),
+    cropY: doublePrecision('crop_y'),
+    cropSize: doublePrecision('crop_size'),
     ...timestamps(),
   },
   (t) => [
@@ -196,6 +201,10 @@ export const personPhoto = pgTable(
     check(
       'person_photo_full_size',
       sql`(${t.fullWidth} IS NULL AND ${t.fullHeight} IS NULL) OR (${t.fullWidth} BETWEEN 1 AND ${sql.raw(String(PHOTO_FULL_MAX_SIDE))} AND ${t.fullHeight} BETWEEN 1 AND ${sql.raw(String(PHOTO_FULL_MAX_SIDE))})`,
+    ),
+    check(
+      'person_photo_crop',
+      sql`(${t.cropX} IS NULL AND ${t.cropY} IS NULL AND ${t.cropSize} IS NULL) OR (${t.cropX} IS NOT NULL AND ${t.cropY} IS NOT NULL AND ${t.cropSize} IS NOT NULL AND ${t.cropX} BETWEEN 0 AND 1 AND ${t.cropY} BETWEEN 0 AND 1 AND ${t.cropSize} > 0 AND ${t.cropSize} <= 1)`,
     ),
     // One current photo per person.
     uniqueIndex('person_photo_one_active_key').on(t.personId).where(sql`${t.status} = 'active'`),
