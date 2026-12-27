@@ -71,7 +71,10 @@ export default async function ArchivePhotoPage({ params, searchParams }: Props) 
     );
   }
   const q = typeof query.q === 'string' ? query.q.slice(0, 200) : '';
-  const found = photo.editable && q.trim() ? ((await pageRead(client.archiveEditor.search({ q })))?.records ?? []) : null;
+  const search = photo.editable && q.trim() ? await pageRead(client.archiveEditor.search({ q })) : undefined;
+  // A failed search is not "nobody has this name": that would invite a duplicate record.
+  if (search === null) return <LoadError words={loadErrorWords(t)} {...archiveLoadError(t)} retryHref={`${page}?q=${encodeURIComponent(q)}`} />;
+  const found = search?.records ?? null;
   const states = new Map<string, FormState>();
   for (const form of [PHOTO_DETAILS_FORM, ...photo.people.map((p) => photoPersonFormId('remove', p.id)), ...(found ?? []).map((r) => photoPersonFormId('add', r.id))]) {
     const state = await readFormResult(form, query.outcome);

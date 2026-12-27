@@ -70,7 +70,10 @@ export default async function LibraryWorkPage({ params, searchParams }: Props) {
     );
   }
   const q = typeof query.q === 'string' ? query.q.slice(0, 200) : '';
-  const found = q.trim() ? ((await pageRead(client.archiveEditor.search({ q })))?.records ?? []) : null;
+  const search = q.trim() ? await pageRead(client.archiveEditor.search({ q })) : undefined;
+  // A failed search is not "nobody has this name": that would invite a duplicate record.
+  if (search === null) return <LoadError words={loadErrorWords(t)} {...archiveLoadError(t)} retryHref={`${page}?q=${encodeURIComponent(q)}`} />;
+  const found = search?.records ?? null;
   const editForm = editFormId(LIBRARY_WORK_PREFIX, work.id);
   const states = new Map<string, FormState>();
   for (const form of [
