@@ -21,6 +21,9 @@
 // short hint in an empty Teachers section, and the report and correction links grouped at the
 // bottom under "Something wrong?".
 //
+// ADR 0104: the sections in the tester's order (biography and lineage, photos, videos, books and
+// articles), with quick links to them above.
+//
 // ADR 0040: "Is this you? Ask to claim this profile" under the header of a public, unclaimed record
 // of a living person (claimProfileHref), to /people/<slug>/claim. Plain words: the eyebrow says
 // "Profile"; an unclaimed record and a teacher row marked "Cross-lineage" get a one-line hint.
@@ -448,7 +451,6 @@ function removableEntries(passport: PassportDto): { value: string; label: string
 
 /** M16: "Photos": the grid and its viewer; for the owner the count and "Manage photos". */
 function Photos({ gallery }: { gallery: GalleryView }) {
-  if (gallery.photos.length === 0 && !gallery.canChange) return null;
   return (
     <section aria-labelledby="photos-heading" className="grid gap-4 border-t border-border-subtle pt-6" data-testid="profile-gallery">
       <h2 id="photos-heading" className="font-display text-2xl">
@@ -518,6 +520,27 @@ function About({ bio }: { bio: string }) {
   );
 }
 
+/**
+ * ADR 0104 (owner decision 2026-12-27: quick links, not tabs): one link to each main section of the page, in
+ * a row that wraps; nothing is hidden. Left out when the page has only the teachers and the students.
+ */
+function QuickLinks({ contents }: { contents: readonly { id: string; label: string }[] }) {
+  if (contents.length <= RELATION_HEADINGS.length) return null;
+  return (
+    <nav aria-label="On this page" data-testid="profile-quick-links">
+      <ul className="flex flex-wrap gap-2">
+        {contents.map((c) => (
+          <li key={c.id}>
+            <a href={`#${c.id}`} className="inline-flex min-h-11 items-center rounded-xs border border-border-subtle px-3 text-ui whitespace-nowrap hover:border-border-strong">
+              {c.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 export default async function PersonPage({ params, searchParams }: Props) {
   const read = await profileFor(params);
   if (read.state === 'none') return <PersonNotFound />;
@@ -564,6 +587,52 @@ export default async function PersonPage({ params, searchParams }: Props) {
         students: relations.students.own.length,
       }
     : undefined;
+
+  // Walkthrough 2026-12-11 (ADR 0093): an archive record of someone who has died has no passport (no
+  // "Current rank", no "Training since"); ADR 0094: it shows its ranks alone, beside the lineage.
+  const ranksOnly = profile.kind === 'historical' && profile.lifeStatus === 'deceased';
+  const passportSection = passport ? (
+        <PassportView
+          passport={passport}
+          own={profile.isOwn}
+          ranksOnly={ranksOnly}
+          footer={
+            <>
+              {query['passport-removed'] === '1' && passportStaff ? (
+                <p role="status" className="text-sm font-semibold" data-testid="passport-removed">
+                  The entry was removed. Its owner was told why.
+                </p>
+              ) : null}
+              {profile.isOwn ? (
+                <p className="text-sm">
+                  <Link href="/dashboard/passport" prefetch={false} className="link inline-flex min-h-11 items-center" data-testid="manage-passport">
+                    Manage your passport
+                  </Link>
+                </p>
+              ) : null}
+              {removable.length > 0 ? (
+                <section aria-labelledby="passport-moderation" className="grid gap-3 rounded-sm border border-border-strong p-4" data-testid="passport-moderation">
+                  <h3 id="passport-moderation" className="font-display text-lg">
+                    Moderation
+                  </h3>
+                  <PassportRemoveForm slug={profile.slug} entries={removable} initial={removeOutcome} />
+                </section>
+              ) : null}
+            </>
+          }
+        />
+      ) : null;
+  const photos = gallery && (gallery.photos.length > 0 || gallery.canChange) ? gallery : null;
+  const passportShown = passport !== null && (!ranksOnly || passport.ranks.length > 0);
+  // ADR 0104: the quick links name the sections of this page, in their order.
+  const contents = [
+    profile.bio ? { id: 'about-heading', label: 'About' } : null,
+    ...RELATION_HEADINGS.map(({ id, title }) => ({ id, label: title })),
+    passportShown && ranksOnly ? { id: 'passport-heading', label: 'Ranks' } : null,
+    photos ? { id: 'photos-heading', label: 'Photos' } : null,
+    videos.length > 0 ? { id: 'videos-heading', label: 'Videos' } : null,
+    works.length > 0 ? { id: 'works-heading', label: 'Books and articles' } : null,
+  ].filter((entry) => entry !== null);
 
   return (
     <PersonLayout
@@ -630,6 +699,10 @@ export default async function PersonPage({ params, searchParams }: Props) {
       }
     >
       <p id="relations-status" role="status" className="sr-only" />
+      <QuickLinks contents={contents} />
+      {/* ADR 0104 (tester feedback 2026-12-27): the biography and the lineage, the photos, the videos, the
+          books and articles, then the rest; the quick links above them. */}
+      {profile.bio ? <About bio={profile.bio} /> : null}
       <LineageBoundary what="teachers and students" headings={RELATION_HEADINGS}>
         {relations.ok ? (
           <Relations profile={profile} teachers={relations.teachers} students={relations.students} trainedWith={trainedWith} />
@@ -646,44 +719,12 @@ export default async function PersonPage({ params, searchParams }: Props) {
         )}
       </LineageBoundary>
       {parts ? <ProfileParts parts={parts} name={profile.displayName} /> : null}
-      {profile.bio ? <About bio={profile.bio} /> : null}
-      <ProfileLinks slug={profile.slug} links={links} staff={linksStaff} removed={linksStaff && query['link-removed'] === '1'} initial={linkOutcome} />
+      {ranksOnly ? passportSection : null}
+      {photos ? <Photos gallery={photos} /> : null}
       <ProfileVideos slug={profile.slug} videos={videos} playing={playing} staff={linksStaff} removed={linksStaff && query['video-removed'] === '1'} initial={videoOutcome} />
       <ProfileBibliography slug={profile.slug} name={profile.displayName} works={works} staff={linksStaff} removed={linksStaff ? (query['work-removed'] === '1' ? 'work' : query['work-removed'] === 'cover' ? 'cover' : null) : null} initial={workOutcome} />
-      {passport ? (
-        <PassportView
-          passport={passport}
-          own={profile.isOwn}
-          // Walkthrough 2026-12-11 (ADR 0093): an archive record of someone who has died has no
-          // passport (no "Current rank", no "Training since"); ADR 0094: it shows its ranks alone.
-          ranksOnly={profile.kind === 'historical' && profile.lifeStatus === 'deceased'}
-          footer={
-            <>
-              {query['passport-removed'] === '1' && passportStaff ? (
-                <p role="status" className="text-sm font-semibold" data-testid="passport-removed">
-                  The entry was removed. Its owner was told why.
-                </p>
-              ) : null}
-              {profile.isOwn ? (
-                <p className="text-sm">
-                  <Link href="/dashboard/passport" prefetch={false} className="link inline-flex min-h-11 items-center" data-testid="manage-passport">
-                    Manage your passport
-                  </Link>
-                </p>
-              ) : null}
-              {removable.length > 0 ? (
-                <section aria-labelledby="passport-moderation" className="grid gap-3 rounded-sm border border-border-strong p-4" data-testid="passport-moderation">
-                  <h3 id="passport-moderation" className="font-display text-lg">
-                    Moderation
-                  </h3>
-                  <PassportRemoveForm slug={profile.slug} entries={removable} initial={removeOutcome} />
-                </section>
-              ) : null}
-            </>
-          }
-        />
-      ) : null}
-      {gallery ? <Photos gallery={gallery} /> : null}
+      {ranksOnly ? null : passportSection}
+      <ProfileLinks slug={profile.slug} links={links} staff={linksStaff} removed={linksStaff && query['link-removed'] === '1'} initial={linkOutcome} />
       {events ? (
         <UpcomingEvents
           items={events.items}

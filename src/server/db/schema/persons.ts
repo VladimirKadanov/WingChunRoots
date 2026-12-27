@@ -23,8 +23,10 @@ import {
   PERSON_KINDS,
   PHOTO_CAPTION_MAX,
   PHOTO_FULL_MAX_SIDE,
+  PHOTO_PLACE_MAX,
   PHOTO_REASON_MAX,
   PHOTO_STATUSES,
+  PHOTO_YEAR_MIN,
   ROMANIZATIONS,
   STEWARDSHIPS,
   timestamps,
@@ -182,6 +184,9 @@ export const personPhoto = pgTable(
     // the gallery (smallest first) and the size of the `full` rendition, the whole photo at most
     // PHOTO_FULL_MAX_SIDE on its longer side; null for a photo stored before M16 (512 px only).
     caption: text('caption'),
+    // ADR 0104: the year the photo was taken and the place, as the archive records them.
+    takenYear: integer('taken_year'),
+    takenPlace: text('taken_place'),
     position: integer('position').notNull().default(0),
     fullWidth: integer('full_width'),
     fullHeight: integer('full_height'),
@@ -192,6 +197,8 @@ export const personPhoto = pgTable(
     // M16: the gallery of a person, in its order.
     index('person_photo_gallery_idx').on(t.personId, t.position).where(sql`${t.status} IN ('active', 'gallery')`),
     check('person_photo_caption_length', sql`${t.caption} IS NULL OR char_length(${t.caption}) BETWEEN 1 AND ${sql.raw(String(PHOTO_CAPTION_MAX))}`),
+    check('person_photo_taken_year_range', sql`${t.takenYear} IS NULL OR ${t.takenYear} BETWEEN ${sql.raw(String(PHOTO_YEAR_MIN))} AND ${sql.raw(String(PERSON_YEAR_MAX))}`),
+    check('person_photo_taken_place_length', sql`${t.takenPlace} IS NULL OR char_length(${t.takenPlace}) BETWEEN 1 AND ${sql.raw(String(PHOTO_PLACE_MAX))}`),
     check(
       'person_photo_full_size',
       sql`(${t.fullWidth} IS NULL AND ${t.fullHeight} IS NULL) OR (${t.fullWidth} BETWEEN 1 AND ${sql.raw(String(PHOTO_FULL_MAX_SIDE))} AND ${t.fullHeight} BETWEEN 1 AND ${sql.raw(String(PHOTO_FULL_MAX_SIDE))})`,
@@ -209,6 +216,30 @@ export const personPhoto = pgTable(
     check('person_photo_size_check', sql`${t.sizeBytes} > 0`),
     check('person_photo_removed_has_time', sql`${t.status} <> 'removed' OR ${t.removedAt} IS NOT NULL`),
     check('person_photo_reason_length', sql`${t.removalReason} IS NULL OR char_length(${t.removalReason}) BETWEEN 1 AND ${sql.raw(String(PHOTO_REASON_MAX))}`),
+  ],
+);
+
+/**
+ * ADR 0104 (owner decision 2026-12-27): a person seen in a photo, named by the archive's staff. Naming a
+ * living person needs no consent (owner decision); a person who is not public is never shown.
+ */
+export const personPhotoPerson = pgTable(
+  'person_photo_person',
+  {
+    id: idColumn(),
+    photoId: uuid('photo_id')
+      .notNull()
+      .references(() => personPhoto.id, { onDelete: 'cascade' }),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    addedByUserId: uuid('added_by_user_id').references(() => authUser.id, { onDelete: 'restrict' }),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('person_photo_person_key').on(t.photoId, t.personId),
+    index('person_photo_person_person_id_idx').on(t.personId),
+    index('person_photo_person_added_by_user_id_idx').on(t.addedByUserId),
   ],
 );
 

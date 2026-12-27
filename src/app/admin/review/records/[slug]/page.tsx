@@ -28,10 +28,10 @@ import { serverClient } from '@/server/rpc/server';
 import { ARCHIVE_FORM, RESTORE_FORM, TAKEDOWN_FORM } from '../../form-ids';
 import { RECORD_PART_END_FORM, RECORD_PHOTO_ADD_FORM, RECORD_PHOTO_PROFILE_FORM, RECORD_PHOTO_REMOVE_FORM, RECORD_PUBLISH_FORM, RECORD_RANKS_FORM, RECORD_TEACHER_UNKNOWN_FORM, RECORD_VIDEOS_FORM, RECORD_WORKS_PREFIX } from '../../../archive/form-ids';
 import { PhotosSection, PublishSection, RanksSection, TeacherUnknownSection, VideosSection } from './record-extras';
-import { addRecordWorkAction, saveRecordWorkAction, tieRecordWorkAction, untieRecordWorkAction } from '../../../archive/record-actions';
+import { addRecordWorkAction, linkRecordWorkAuthorAction, saveRecordWorkAction, tieRecordWorkAction, untieRecordWorkAction } from '../../../archive/record-actions';
 import { PartsSection } from './record-parts';
 import { BibliographyEditor } from '@/components/bibliography/bibliography-editor';
-import { addFormId, editFormId, SEARCH_PARAM, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
+import { addFormId, authorFormId, editFormId, SEARCH_PARAM, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
 import type { FormState } from '@/lib/form-state';
 import { ArchiveForm, TakeDownForm } from '../../forms';
 import { translateState } from '../../text';
@@ -143,6 +143,8 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
                                 ? t('The work is added to the catalogue and to this record.')
                                 : query.done === 'work-added-no-cover'
                                   ? t('The work is added to the catalogue and to this record, but its cover picture could not be used. Open Change under the work to choose another picture.')
+                                : query.done === 'author-linked'
+                                  ? t('The profile is linked as the author. The work shows on it too.')
                                 : query.done === 'work-saved'
                                   ? t('The work is saved.')
                                   : query.done === 'work-tied'
@@ -193,7 +195,7 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
   if (works) {
     const ids = [
       addFormId(RECORD_WORKS_PREFIX),
-      ...works.works.flatMap((w) => [editFormId(RECORD_WORKS_PREFIX, w.id), untieFormId(RECORD_WORKS_PREFIX, w.id)]),
+      ...works.works.flatMap((w) => [editFormId(RECORD_WORKS_PREFIX, w.id), untieFormId(RECORD_WORKS_PREFIX, w.id), ...w.authorMatches.map((m) => authorFormId(RECORD_WORKS_PREFIX, w.id, m.person.id))]),
       ...(worksHits ?? []).map((h) => tieFormId(RECORD_WORKS_PREFIX, h.id)),
     ];
     for (const id of ids) {
@@ -238,7 +240,7 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
             t={t}
             locale={t.locale}
             view={works}
-            forms={{ prefix: RECORD_WORKS_PREFIX, page: `/admin/review/records/${record.slug}`, add: addRecordWorkAction, save: saveRecordWorkAction, tie: tieRecordWorkAction, untie: untieRecordWorkAction }}
+            forms={{ prefix: RECORD_WORKS_PREFIX, page: `/admin/review/records/${record.slug}`, add: addRecordWorkAction, save: saveRecordWorkAction, tie: tieRecordWorkAction, untie: untieRecordWorkAction, linkAuthor: linkRecordWorkAuthorAction }}
             states={worksStates}
             query={worksQuery}
             hits={worksHits}

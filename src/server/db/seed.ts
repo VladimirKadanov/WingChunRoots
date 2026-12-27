@@ -86,6 +86,7 @@ import {
   personName,
   personNameKey,
   personPhoto,
+  personPhotoPerson,
   personRedirect,
   personVideo,
   bibliographyEntry,
@@ -188,6 +189,7 @@ export const RESETTABLE_TABLES: readonly PgTable[] = [
   personName,
   personNameKey,
   personPhoto,
+  personPhotoPerson,
   // ADR 0050: the videos of a profile (no demo rows).
   personVideo,
   // ADR 0100: the books and articles catalogue (no demo rows).

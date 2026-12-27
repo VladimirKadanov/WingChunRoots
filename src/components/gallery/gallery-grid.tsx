@@ -13,7 +13,10 @@
 import { lazy, Suspense, useState } from 'react';
 
 import { cx } from '@/lib/cx';
-import type { GalleryPhotoDto } from '@/server/dto/gallery';
+import type { GalleryPhotoDto, PhotoDetailsDto } from '@/server/dto/gallery';
+
+/** A photo as the viewer shows it; a person's photos also have their details (ADR 0104). */
+export type ViewerPhoto = GalleryPhotoDto & Partial<PhotoDetailsDto>;
 
 const loadViewer = () => import('./gallery-viewer');
 const GalleryViewer = lazy(loadViewer);
@@ -29,7 +32,7 @@ export function GalleryGrid({
   label,
   testId = 'gallery-grid',
 }: {
-  photos: readonly GalleryPhotoDto[];
+  photos: readonly ViewerPhoto[];
   /** Whose photos (a person's Latin display name, a school's name): the alt text without a caption. */
   name: string;
   /** The list's accessible name ("Photos of Demo Person"). */

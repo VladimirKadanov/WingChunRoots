@@ -18,6 +18,7 @@
 //   - its parts of the system (ADR 0095) move too; a part the kept record already has, or one between
 //     the two records, is ended (reason 'merge');
 //   - its books and articles (ADR 0100) move too; a work both records have stays once;
+//   - other records' photos that name it (ADR 0104) name the kept record;
 //   - its names become other spellings of the kept record (the primary one an alias), except the ones
 //     it already has; the search keys of both are written again (M07);
 //   - a biography moves in a language the kept record has none in; the kept record's own stays;
@@ -44,6 +45,7 @@ import { writePersonKeys } from '../search/store';
 import { ARCHIVE_REASON_MAX, requireArchiveEditor } from './archive-editor';
 import type { RequestMeta } from './context';
 import { ServiceError } from './errors';
+import { movePhotoNamings } from './archive-photo-details';
 import { moveBibliographyTies } from './bibliography';
 import { publishPeople } from './publication';
 import { CYCLE_MESSAGE, publicTags, recordEvent, VERIFY_LOCK } from './relationships';
@@ -72,6 +74,8 @@ const HANDLED = new Set([
   'part_teaching',
   // ADR 0100: the record's ties to books and articles move to the kept record.
   'bibliography_person',
+  // ADR 0104: the photos of other records that name this one name the kept record.
+  'person_photo_person',
   // ADR 0098: the "teacher not known" mark and a living record's consent move to the kept record.
   'unknown_teacher',
   'living_record_consent',
@@ -283,6 +287,8 @@ export async function mergeRecordsInTx(
     }
     // ADR 0100: the books and articles move; a work both records have stays once.
     const movedWorks = await moveBibliographyTies(tx, from.id, into.id);
+    // ADR 0104: the photos that name it; one naming both stays once.
+    await movePhotoNamings(tx, from.id, into.id);
 
     // Names: other spellings of the kept record, unless it has them already.
     const names = await tx.select().from(personName).where(inArray(personName.personId, [from.id, into.id]));

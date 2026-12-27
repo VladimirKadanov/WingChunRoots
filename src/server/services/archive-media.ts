@@ -8,6 +8,7 @@
 //   archiveEditor.addPhoto         one photo (multipart `file`, optional `caption`), processed as every photo
 //   archiveEditor.setProfilePhoto  which photo of the gallery is the profile photo
 //   archiveEditor.setVideos        the videos, in order (a title and a YouTube or Vimeo address each)
+//   archiveEditor.photo …          (archive-photo-details.ts, ADR 0104) the year, the place and the people of a photo
 //   gallery.remove                 (existing) staff remove a photo with a reason
 //
 // Who: an archivist or an administrator with a verified second factor (ARCHIVE_EDITOR_ROLES), and
@@ -35,7 +36,7 @@ import { PhotoRefused, renderGalleryPhoto } from '../storage/photo';
 import { requireArchiveEditor } from './archive-editor';
 import type { RequestMeta } from './context';
 import { ServiceError } from './errors';
-import { galleryPhotoDto, galleryRows } from './gallery';
+import { galleryPhotoDto, galleryPhotoDtos, galleryRows } from './gallery';
 import { deleteFiles, fileBytes, putRenditions, refusalMessage, sha256 } from './photos';
 import { cleanVideos, type ProfileVideo, videoPageUrl, videosOf } from './videos';
 
@@ -122,7 +123,7 @@ export async function archiveMedia(principal: Principal | null, raw: z.input<typ
   const db = getDb();
   const row = await recordRow(db, eq(person.slug, parsed.data.slug));
   if (!row) throw new ServiceError('NOT_FOUND', NO_RECORD);
-  const photos = (await galleryRows(db, row.id)).map(galleryPhotoDto);
+  const photos = await galleryPhotoDtos(db, await galleryRows(db, row.id));
   const videos = (await videosOf(db, row.id)).map((v) => ({ ...v, url: videoPageUrl(v.provider, v.videoId) }));
   return {
     personId: row.id,
@@ -212,7 +213,7 @@ export async function addArchivePhoto(
         requestId: meta.requestId,
         ipHmac: meta.ipHmac,
       });
-      return { row: locked, added: { id, sha256: content, width: rendered.side, fullWidth: rendered.full.width, fullHeight: rendered.full.height, caption, status: values.status, position } };
+      return { row: locked, added: { id, sha256: content, width: rendered.side, fullWidth: rendered.full.width, fullHeight: rendered.full.height, caption, takenYear: null, takenPlace: null, status: values.status, position } };
     }));
   } catch (error) {
     await deleteFiles(store, key, id);

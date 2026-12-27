@@ -9,7 +9,8 @@
 //     account that entered it while it is on its own profile, or the archive's staff);
 //   - remove: also staff with a verified second factor, with a reason (audited; the account that
 //     entered the work is told);
-//   - read: everyone while the work is not taken down and is on a public profile; otherwise the
+//   - read: everyone while the work is not taken down and is on a public profile or listed in the
+//     Library by the archive (ADR 0104); otherwise the
 //     archive's staff and the account whose own profile it is on. Anyone else gets 404.
 //
 // Logs and audit rows carry ids, sizes and hashes, never a storage key or a file name.
@@ -237,7 +238,7 @@ export async function openBibliographyCover(
   const db = getDb();
   const rows = await db.execute<{ key: string | null; sha: string | null; removed: boolean; public: boolean }>(sql`
     SELECT w.cover_storage_key AS key, w.cover_sha256 AS sha, w.removed_at IS NOT NULL AS removed,
-           EXISTS (SELECT 1 FROM bibliography_person t JOIN v_public_person v ON v.id = t.person_id WHERE t.entry_id = w.id) AS public
+           (w.library_listed OR EXISTS (SELECT 1 FROM bibliography_person t JOIN v_public_person v ON v.id = t.person_id WHERE t.entry_id = w.id)) AS public
       FROM bibliography_entry w WHERE w.id = ${address.id}::uuid`);
   const row = rows.rows[0];
   if (!row || row.removed || !row.key || !row.sha || !row.sha.startsWith(address.hash)) return null;

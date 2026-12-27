@@ -77,6 +77,8 @@ export const ROUTES: readonly AppRoute[] = [
   { path: '/admin/archive/people', name: 'archive-people', status: 200, milestone: 'M26', signInAs: 'admin' },
   // Review 2026-11-13 (ADR 0088): the requests naming a record without an account.
   { path: '/admin/archive/naming', name: 'archive-naming', status: 200, milestone: 'M26', signInAs: 'admin' },
+  // ADR 0104: a work entered in the Library itself (a work's and a photo's own pages have fresh ids: e2e/m26-archive-editor.spec.ts runs axe on them).
+  { path: '/admin/archive/works/new', name: 'archive-work-new', status: 200, milestone: 'M26', signInAs: 'admin' },
   { path: '/admin/archive/lineages/demo-lineage-c/links', name: 'archive-links', status: 200, milestone: 'M26', signInAs: 'demo-archivist' },
   // The explorer (M05): its starting page. The three graph views and the list view need a demo
   // person's id, so they are screen states (e2e/screenshots.spec.ts, e2e/visual.spec.ts; axe in
