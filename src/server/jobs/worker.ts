@@ -25,6 +25,7 @@ import { billingEventHandler, billingGraceHandler } from './billing';
 import { planExpiryHandler } from './plan-expiry';
 import { schoolActivityHandler } from './school-activity';
 import { familyDigestHandler } from './family-digest';
+import { videoThumbnailsHandler } from './video-thumbnails';
 import { jobTemplateData, jobUnsubscribe } from './outbox';
 import { type EmailSendJob, ensureQueues, type JobData, QUEUE, type QueueName, type QueueOptions, SCHEDULES } from './queues';
 
@@ -263,6 +264,8 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
   await boss.work(QUEUE.billingGrace, work, billingGraceHandler(db, log, boss));
   // ADR 0048: the weekly digest of the kung fu family.
   await boss.work(QUEUE.familyDigest, work, familyDigestHandler(db, log, boss));
+  // ADR 0102: the thumbnails of the profile videos.
+  await boss.work(QUEUE.videosThumbnails, work, videoThumbnailsHandler(db, log));
 
   if (schedules) {
     for (const { queue, cron } of SCHEDULES) await boss.schedule(queue, cron, null, { tz: 'UTC', missed: 'once' });

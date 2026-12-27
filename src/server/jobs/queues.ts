@@ -49,6 +49,11 @@ export const QUEUE = {
    * account's teachers and of new ranks of the people it follows (src/server/jobs/family-digest.ts).
    */
   familyDigest: 'family.digest',
+  /**
+   * ADR 0102: after a profile's videos change, and every hour, fetch the missing thumbnails and
+   * delete the unused ones (src/server/jobs/video-thumbnails.ts).
+   */
+  videosThumbnails: 'videos.thumbnails',
 } as const;
 
 export type QueueName = (typeof QUEUE)[keyof typeof QUEUE];
@@ -100,6 +105,7 @@ export interface JobData {
   [QUEUE.billingEvent]: BillingEventJob;
   [QUEUE.billingGrace]: Record<string, never>;
   [QUEUE.familyDigest]: Record<string, never>;
+  [QUEUE.videosThumbnails]: Record<string, never>;
 }
 
 /** Options of a queue; policy and partition stay at their defaults (standard, shared job table). */
@@ -148,6 +154,8 @@ export const QUEUE_OPTIONS: ReadonlyArray<readonly [QueueName, QueueOptions]> = 
   [QUEUE.billingGrace, { retryLimit: 3, retryDelay: 60, retryBackoff: true, retryDelayMax: 900, expireInSeconds: 600, deleteAfterSeconds: 7 * DAY }],
   // ADR 0048: a weekly pass over the accounts; idempotent by the notice key of the week.
   [QUEUE.familyDigest, { retryLimit: 3, retryDelay: 60, retryBackoff: true, retryDelayMax: 900, expireInSeconds: 600, deleteAfterSeconds: 7 * DAY }],
+  // ADR 0102: at most 20 videos a pass, each request bounded to 8 s; idempotent by the stored rows.
+  [QUEUE.videosThumbnails, { retryLimit: 3, retryDelay: 30, retryBackoff: true, retryDelayMax: 600, expireInSeconds: 600, deleteAfterSeconds: DAY }],
 ];
 
 /** Recurring jobs: cron in UTC. */
@@ -162,6 +170,8 @@ export const SCHEDULES: ReadonlyArray<{ queue: QueueName; cron: string }> = [
   { queue: QUEUE.billingGrace, cron: '37 * * * *' },
   // ADR 0048: Mondays at 07:13 UTC, the weekly digest of the kung fu family.
   { queue: QUEUE.familyDigest, cron: '13 7 * * 1' },
+  // ADR 0102: hourly at :52, the thumbnails still missing or no longer used.
+  { queue: QUEUE.videosThumbnails, cron: '52 * * * *' },
 ];
 
 /**

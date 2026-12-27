@@ -121,6 +121,7 @@ export const OBJECT_FAMILIES: readonly ObjectFamily[] = [
  */
 export const NOT_OBJECT_COLUMNS: readonly { table: string; column: string; reason: string }[] = [
   { table: 'billing_event', column: 'object_id', reason: "the payment provider's own object id, not a stored file" },
+  { table: 'video_thumbnail', column: 'storage_key', reason: 'a copy of a public picture of YouTube or Vimeo (ADR 0102): the worker fetches it again when its file is missing' },
 ];
 
 /**
