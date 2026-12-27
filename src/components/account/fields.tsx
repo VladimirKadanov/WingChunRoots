@@ -432,6 +432,15 @@ export function SelectField({
   const errorId = `${id}-error`;
   const ref = useRef<HTMLSelectElement>(null);
   const hydrated = useRef(false);
+  // A select without a state of its own: the same reset takes it back to its first option, and a new
+  // `defaultValue` does not move it (walkthrough 2026-12-27: a refused event lost its school). After
+  // an answer it shows what was sent, as the text fields do.
+  const answered = useRef(state);
+  useEffect(() => {
+    if (answered.current === state) return;
+    answered.current = state;
+    if (ref.current && defaultValue !== undefined) ref.current.value = state.values?.[name] ?? defaultValue;
+  }, [state, name, defaultValue]);
   useEffect(() => {
     const select = ref.current;
     if (!select || value === undefined || !onValue) return;
@@ -457,7 +466,7 @@ export function SelectField({
           autoComplete={autoComplete}
           required={!optional}
           value={value}
-          defaultValue={defaultValue}
+          defaultValue={defaultValue === undefined ? undefined : (state.values?.[name] ?? defaultValue)}
           disabled={disabled}
           onChange={onValue ? (event) => onValue(event.currentTarget.value) : undefined}
           autoFocus={autoFocus}

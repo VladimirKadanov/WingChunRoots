@@ -13,7 +13,7 @@ export const BG_GRANTS: AdminDict = {
   'grants match the search': 'подарени плана отговарят на търсенето',
   'grant in all': 'подарен план общо',
   'grants in all': 'подарени плана общо',
-  'Give a test plan of the pilot to an account, or revoke one. There are no payments in the pilot. Every grant and revocation is kept in the audit log with its reason; confirmed links never change.': 'Дайте на акаунт тестов план от пилотния етап или отменете такъв. В пилотния етап няма плащания. Всяко даване и отмяна се пази в одитния журнал с причината си; потвърдените връзки никога не се променят.',
+  'Give a test plan of the pilot to an account, or revoke one. A plan given here is free: no payment is made for it. Every grant and revocation is kept in the audit log with its reason; confirmed links never change.': 'Дайте на акаунт тестов план от пилотния етап или отменете такъв. План, даден оттук, е безплатен: за него няма плащане. Всяко даване и отмяна се пази в одитния журнал с причината си; потвърдените връзки никога не се променят.',
   'Pilot access requests': 'Заявки за пилотен достъп',
   'No open pilot access request matches this search.': 'Няма отворена заявка за пилотен достъп, която да отговаря на търсенето.',
   'No pilot access request is waiting for an answer.': 'Няма заявка за пилотен достъп, която да чака отговор.',

@@ -204,6 +204,24 @@ test('@M17 a Professional Sifu publishes three events in a month, the fourth is 
   }
 });
 
+test('@M17 a refused event keeps the choices of its lists (ADR 0105)', async ({ page }) => {
+  await signInAs(page, 'demo-pro-sifu-8');
+  await page.goto('/dashboard/events/new');
+  const form = visible(page.getByTestId('event-form'));
+  await form.getByLabel('Title').fill('Demo event without its dates');
+  await form.getByLabel('Kind').selectOption('camp');
+  await form.getByLabel('Open to').selectOption('members_only');
+  const school = form.getByLabel('School', { exact: false }).first();
+  const chosen = (await school.locator('option').last().getAttribute('value'))!;
+  expect(chosen).not.toBe('');
+  await school.selectOption(chosen);
+  await form.getByRole('button', { name: 'Publish the event' }).click();
+  await expect(form.locator('[aria-invalid="true"]').first()).toBeVisible();
+  await expect(form.getByLabel('Kind')).toHaveValue('camp');
+  await expect(form.getByLabel('Open to')).toHaveValue('members_only');
+  await expect(school).toHaveValue(chosen);
+});
+
 test('@M17 a Free Sifu cannot publish: the upgrade prompt shows only benefits that exist now, and the API refuses', async ({ page }) => {
   await sifuAccount(page, 'Free Event Sifu');
   await page.goto('/dashboard/events');

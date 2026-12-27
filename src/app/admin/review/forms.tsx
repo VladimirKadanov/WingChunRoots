@@ -474,7 +474,7 @@ export function ArchiveForm({ record, initial, admin = false }: { record: Archiv
   };
   const historical = record.kind === 'historical';
   return (
-    <form id={formId} action={action} noValidate aria-busy={pending || undefined} className="grid gap-6" data-testid="archive-form">
+    <form id={formId} data-keep={ARCHIVE_FORM} action={action} noValidate aria-busy={pending || undefined} className="grid gap-6" data-testid="archive-form">
       <FormMessage form={formId} state={state} labels={labels} />
       <input type="hidden" name="personId" value={record.id} />
       <input type="hidden" name="slug" value={record.slug} />

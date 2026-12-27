@@ -41,7 +41,9 @@ export function GalleryManager({ view }: { view: GalleryView }) {
   // ADR 0103: "Choose the visible part", for the photo that is or becomes the profile photo.
   const [request, setRequest] = useState<CropRequest | null>(null);
   const busy = status.kind === 'busy';
-  const canAdd = view.allowance?.canAdd ?? false;
+  // On a plan with the profile photo only, the same button changes that photo (walkthrough 2026-12-27).
+  const replaces = !view.allowance?.canAdd && view.allowance?.limit === 0;
+  const canAdd = replaces || (view.allowance?.canAdd ?? false);
 
   useEffect(() => {
     if (!focusAfter.current) return;
@@ -91,13 +93,15 @@ export function GalleryManager({ view }: { view: GalleryView }) {
       return;
     }
     // The first photo becomes the profile photo, so its visible part is chosen now.
-    const source = photos.some((p) => p.isProfile) ? null : await cropSourceOf(file).catch(() => null);
+    const source = !replaces && photos.some((p) => p.isProfile) ? null : await cropSourceOf(file).catch(() => null);
+    const url = replaces ? '/api/rpc/photos/upload' : '/api/rpc/gallery/add';
+    const doneText = replaces ? 'Profile photo changed.' : 'Photo added.';
     if (source) {
       setStatus({ kind: 'idle', text: '' });
-      setRequest({ ...source, crop: null, save: (crop) => refusalOf(uploadRpc('/api/rpc/gallery/add', { crop }, file), FAILED), saved: () => saved('Photo added.') });
+      setRequest({ ...source, crop: null, save: (crop) => refusalOf(uploadRpc(url, { crop }, file), FAILED), saved: () => saved(doneText) });
       return;
     }
-    void run('Uploading the photo…', 'Photo added.', () => uploadRpc('/api/rpc/gallery/add', {}, file));
+    void run('Uploading the photo…', doneText, () => uploadRpc(url, {}, file));
   }
 
   function move(index: number, step: -1 | 1) {
@@ -125,7 +129,7 @@ export function GalleryManager({ view }: { view: GalleryView }) {
     <div className="grid gap-6" data-testid="gallery-manager">
       <section aria-labelledby={`${id}-add`} className="grid gap-2">
         <h2 id={`${id}-add`} className="font-display text-2xl">
-          Add a photo
+          {replaces ? 'Change your photo' : 'Add a photo'}
         </h2>
         {view.allowance ? (
           <p className="text-ui" data-testid="gallery-manager-allowance">
@@ -160,15 +164,13 @@ export function GalleryManager({ view }: { view: GalleryView }) {
               (busy || !canAdd) && 'cursor-not-allowed opacity-70',
             )}
           >
-            Add photo
+            {replaces ? 'Replace profile photo' : 'Add photo'}
           </label>
         </div>
         <p id={hintId} className="max-w-[60ch] text-sm text-fg-muted">
           {canAdd
-            ? `JPEG, PNG or WebP, up to ${MAX_MB} MB. Its location and camera details are removed. Your first photo becomes your profile photo.`
-            : view.allowance?.limit === 0
-              ? 'Change your profile photo on your profile page. A gallery comes with a higher plan.'
-              : 'Your plan’s gallery photos are all in use. Remove a photo to add another.'}
+            ? `JPEG, PNG or WebP, up to ${MAX_MB} MB. Its location and camera details are removed. ${replaces ? 'The new photo takes the place of the one you have.' : 'Your first photo becomes your profile photo.'}`
+            : 'Your plan’s gallery photos are all in use. Remove a photo to add another.'}
         </p>
         <StatusLine status={status} testId="gallery-status" />
       </section>
@@ -227,11 +229,18 @@ export function GalleryManager({ view }: { view: GalleryView }) {
                     >
                       {photo.isProfile ? 'Adjust photo' : 'Use as profile photo'}
                     </button>
+                  </div>
+                  {/* Asked before it is done: a removed photo does not come back (walkthrough 2026-12-27). */}
+                  <details>
+                    <summary className={cx(buttonVariants({ variant: 'ghost' }), 'cursor-pointer')} data-testid="gallery-remove">
+                      Remove…
+                    </summary>
+                    <p className="my-2 text-sm">The photo is deleted for good.</p>
                     <button
                       type="button"
                       aria-disabled={busy || undefined}
-                      className={buttonVariants({ variant: 'ghost' })}
-                      data-testid="gallery-remove"
+                      className={buttonVariants({ variant: 'danger' })}
+                      data-testid="gallery-remove-confirm"
                       onClick={() =>
                         void run(
                           'Removing the photo…',
@@ -241,9 +250,9 @@ export function GalleryManager({ view }: { view: GalleryView }) {
                         )
                       }
                     >
-                      Remove
+                      Remove photo
                     </button>
-                  </div>
+                  </details>
                 </div>
               </li>
             ))}

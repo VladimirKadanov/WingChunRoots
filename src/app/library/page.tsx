@@ -26,7 +26,7 @@ export const instant = false;
 
 export const metadata: Metadata = {
   title: 'Library',
-  description: 'Books and articles by Wing Chun teachers and about them, each tied to the profiles of the people it concerns.',
+  description: 'Books and articles by Wing Chun teachers and about them, with links to the profiles of the people they concern.',
   alternates: { canonical: '/library' },
 };
 
@@ -135,7 +135,7 @@ export default async function LibraryPage({ searchParams }: Props) {
     <div className="mx-auto max-w-content px-page pt-6 pb-10 md:pt-11 md:pb-14">
       <h1 className="font-display text-feature">Library</h1>
       <p className="mt-3 max-w-[60ch] text-ui text-fg-muted">
-        Books and articles by Wing Chun teachers and about them. <span className="max-md:hidden">Each one is tied to the profiles of the people it concerns.</span>
+        Books and articles by Wing Chun teachers and about them. <span className="max-md:hidden">Each one links to the profiles of the people it concerns, when they have one here.</span>
       </p>
       {staff ? (
         <p className="mt-4">

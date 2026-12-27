@@ -12,9 +12,10 @@ import { PageRedirect } from '@/components/account/page-redirect';
 import { loadErrorWords } from '@/components/admin/i18n/load-error-words';
 import { getAdminT } from '@/components/admin/i18n/server';
 import { AuthorMatches } from '@/components/bibliography/author-matches';
-import { CoverField, DetailFields, Message, RoleField, roleLabel } from '@/components/bibliography/bibliography-editor';
+import { CoverField, DetailFields, Field, Message, RoleField, roleLabel } from '@/components/bibliography/bibliography-editor';
 import { Citation } from '@/components/bibliography/citation';
 import { authorFormId, editFormId, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
+import { KeepTyped } from '@/components/forms/keep-typed';
 import { OutcomeNote } from '@/components/relationships/parts';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { cx } from '@/lib/cx';
@@ -23,12 +24,12 @@ import { guardRoute } from '@/server/auth/web';
 import { readFormResult } from '@/server/forms/flash';
 import { pageRead, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
-import { LIBRARY_WORK_PREFIX } from '../../form-ids';
-import { Column } from '../../grid-parts';
+import { LIBRARY_WORK_PREFIX, LIBRARY_WORK_REMOVE_FORM } from '../../form-ids';
+import { Column, fieldClass } from '../../grid-parts';
 import { archiveLoadError } from '../../labels';
 import { RecordLine } from '../../parts';
 import { ArchiveDenied, RecordSearch } from '../../record-search';
-import { saveLibraryWorkAction, tieLibraryWorkAction, untieLibraryWorkAction } from '../actions';
+import { removeLibraryWorkAction, saveLibraryWorkAction, tieLibraryWorkAction, untieLibraryWorkAction } from '../actions';
 
 export const instant = false;
 
@@ -62,7 +63,7 @@ export default async function LibraryWorkPage({ params, searchParams }: Props) {
       <Column>
         <h1 className="font-display text-feature">{t('No such work')}</h1>
         <p className="mt-3 text-ui">
-          <Link href="/library" className="link inline-flex min-h-11 items-center">
+          <Link href="/admin/archive/works" className="link inline-flex min-h-11 items-center">
             {t('Library')}
           </Link>
         </p>
@@ -78,6 +79,7 @@ export default async function LibraryWorkPage({ params, searchParams }: Props) {
   const states = new Map<string, FormState>();
   for (const form of [
     editForm,
+    LIBRARY_WORK_REMOVE_FORM,
     ...work.authorMatches.map((m) => authorFormId(LIBRARY_WORK_PREFIX, work.id, m.person.id)),
     ...work.people.map((p) => untieFormId(LIBRARY_WORK_PREFIX, p.person.id)),
     ...(found ?? []).map((r) => tieFormId(LIBRARY_WORK_PREFIX, r.id)),
@@ -86,6 +88,7 @@ export default async function LibraryWorkPage({ params, searchParams }: Props) {
     if (state) states.set(form, state);
   }
   const editState = states.get(editForm) ?? IDLE;
+  const removeState = states.get(LIBRARY_WORK_REMOVE_FORM) ?? IDLE;
   const listed = editState.values ? editState.values.libraryListed === '1' : work.libraryListed;
   const done =
     query.done === 'added'
@@ -98,13 +101,15 @@ export default async function LibraryWorkPage({ params, searchParams }: Props) {
             ? t('The person is linked. The work shows on their profile too.')
             : query.done === 'unlinked'
               ? t('The person is off this work.')
-              : null;
+              : query.done === 'removed'
+                ? t('The work is off every public page. The reason is kept in the audit log.')
+                : null;
   const onWork = new Map(work.people.map((p) => [p.person.id, p.role]));
   return (
     <Column>
       <div className="max-w-[46rem]">
         <p className="eyebrow">
-          <Link href="/library" className="link inline-flex min-h-11 items-center">
+          <Link href="/admin/archive/works" className="link inline-flex min-h-11 items-center">
             {t('Library')}
           </Link>
         </p>
@@ -114,6 +119,7 @@ export default async function LibraryWorkPage({ params, searchParams }: Props) {
             <OutcomeNote testId="library-work-outcome">{done}</OutcomeNote>
           </div>
         ) : null}
+        <KeepTyped stamp={`${String(query.n)}-${String(query.outcome)}`} note={t('What you typed in the other parts of this page is still there. It is not saved yet.')} />
         <div className="mt-6 grid gap-8">
           <div className="grid gap-3">
             <Citation t={t} locale={t.locale} work={work} />
@@ -205,6 +211,27 @@ export default async function LibraryWorkPage({ params, searchParams }: Props) {
                 </div>
               </form>
             </section>
+          )}
+
+          {/* Walkthrough 2026-12-27: a work nobody is linked to has no profile to be removed from. */}
+          {work.removed ? null : (
+            <details open={removeState.status === 'error'} className="border-t border-border-subtle pt-4">
+              <summary className="link inline-flex min-h-11 cursor-pointer items-center text-ui" data-testid="library-work-remove-open">
+                {t('Remove the work')}
+              </summary>
+              <form id={LIBRARY_WORK_REMOVE_FORM} action={removeLibraryWorkAction.bind(null, IDLE)} noValidate className="mt-2 grid gap-4" data-testid="library-work-remove-form">
+                <Message t={t} form={LIBRARY_WORK_REMOVE_FORM} state={removeState} />
+                <input type="hidden" name="entryId" value={work.id} />
+                <Field t={t} form={LIBRARY_WORK_REMOVE_FORM} name="reason" label={t('Reason for removing the work')} hint={t('Required. The work leaves the Library and every profile. The reason is kept in the audit log and sent to the account that entered it.')} state={removeState}>
+                  {(props) => <textarea {...props} name="reason" rows={2} maxLength={1000} required defaultValue={removeState.values?.reason ?? ''} className={cx(fieldClass, 'py-2')} />}
+                </Field>
+                <div>
+                  <button type="submit" className={buttonVariants({ variant: 'danger', size: 'lg' })} data-testid="library-work-remove">
+                    {t('Remove the work')}
+                  </button>
+                </div>
+              </form>
+            </details>
           )}
         </div>
       </div>

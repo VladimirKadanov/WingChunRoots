@@ -38,7 +38,7 @@ export default async function NewLibraryWorkPage({ searchParams }: { searchParam
     <Column>
       <div className="max-w-[46rem]">
         <p className="eyebrow">
-          <Link href="/library" className="link inline-flex min-h-11 items-center">
+          <Link href="/admin/archive/works" className="link inline-flex min-h-11 items-center">
             {t('Library')}
           </Link>
         </p>

@@ -19,6 +19,7 @@ import type { AdminT } from '@/components/admin/i18n/translate';
 import { LoadError } from '@/components/account/load-error';
 import { reviewLoadError } from '@/app/admin/review/load-error-text';
 import { PageRedirect } from '@/components/account/page-redirect';
+import { KeepTyped } from '@/components/forms/keep-typed';
 import { OutcomeNote } from '@/components/relationships/parts';
 import { formatSize } from '@/lib/file-size';
 import { guardRoute } from '@/server/auth/web';
@@ -224,6 +225,8 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
           <OutcomeNote testId="record-outcome">{done}</OutcomeNote>
         </div>
       ) : null}
+      {/* Each part of the page is saved on its own: what is typed in the others stays (walkthrough 2026-12-27). */}
+      {record.editable ? <KeepTyped stamp={`${String(query.n)}-${String(query.outcome)}`} note={t('What you typed in the other parts of this page is still there. It is not saved yet.')} /> : null}
       <div className="mt-8 grid gap-8">
         {showPublish ? <PublishSection t={t} record={record} state={publishResult} /> : null}
         {record.editable ? (

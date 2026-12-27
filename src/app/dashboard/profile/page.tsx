@@ -16,6 +16,7 @@ import { PageRedirect } from '@/components/account/page-redirect';
 import { BibliographyEditor } from '@/components/bibliography/bibliography-editor';
 import { english } from '@/components/bibliography/citation';
 import { addFormId, editFormId, SEARCH_PARAM, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
+import { KeepTyped } from '@/components/forms/keep-typed';
 import { buttonVariants } from '@/components/ui/button-variants';
 import type { FormState } from '@/lib/form-state';
 import type { ProfileFormValues } from '@/lib/profile-form';
@@ -128,6 +129,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
             your links can still open it, and you can keep editing it. The reason was sent to you as a notice.
           </p>
         ) : null}
+        {/* Each part of the page is saved on its own: what is typed in the others stays (walkthrough 2026-12-27). */}
+        <KeepTyped stamp={`${String(query['works-done'])}-${String(query.outcome)}`} note="What you typed in the other parts of this page is still there. It is not saved yet." />
         <div className="mt-8">
           <ProfileEditor
             initialValues={initialValues}

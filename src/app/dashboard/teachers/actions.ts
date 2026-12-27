@@ -53,8 +53,9 @@ function readPeriods(form: FormData) {
       const value = textValue(form, field(name), 40);
       if (value) values[field(name)] = value;
     }
-    const ongoing = ticked(form, field('ongoing'));
-    if (ongoing) values[field('ongoing')] = 'on';
+    // The box starts ticked (walkthrough 2026-12-27), so an end that was given says the training ended.
+    const ongoing = ticked(form, field('ongoing')) && textValue(form, field('toYear'), 4) === '';
+    values[field('ongoing')] = ongoing ? 'on' : '';
     const schoolId = textValue(form, field('schoolId'), 40);
     return {
       from: partialDate(textValue(form, field('fromYear'), 4), textValue(form, field('fromMonth'), 2)),

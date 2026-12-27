@@ -15,6 +15,12 @@ describe('the authors of a work (ADR 0104)', () => {
     expect(authorKeys('Demo, Siu Ming')).toContain('demo siu ming');
   });
 
+  it('reads several names with the family name first', () => {
+    expect(authorNames('Demo, Siu Ming; Example, Ka Fai')).toEqual(expect.arrayContaining(['Demo, Siu Ming', 'Example, Ka Fai']));
+    expect(authorNames('Demo, Siu Ming and Example, Ka Fai')).toEqual(expect.arrayContaining(['Demo, Siu Ming', 'Example, Ka Fai']));
+    expect(authorNames('Demo, Siu Ming, Example Two & Demo Three')).not.toContain('Demo, Siu Ming');
+  });
+
   it('looks a name up with the family name first or last', () => {
     expect(authorKeys('Siu-Míng Demo')).toEqual(['siu ming demo', 'demo siu ming', 'ming demo siu']);
     expect(authorKeys('示例甲')).toEqual([...new Set(authorKeys('示例甲'))]);

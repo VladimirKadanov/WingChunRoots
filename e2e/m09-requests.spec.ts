@@ -156,7 +156,8 @@ async function fillRequest(page: Page, options: RequestOptions) {
   await field(page, /^Lineage of this training/).selectOption({ label: options.lineage });
   await field(page, 'Started (year)').fill(options.fromYear ?? '2019');
   if (options.fromMonth) await visible(page.getByRole('combobox', { name: 'Month' })).first().selectOption(options.fromMonth);
-  if (options.ongoing ?? true) await visible(page.getByRole('checkbox', { name: 'I still train with this teacher' })).check();
+  // Ticked from the start (ADR 0105).
+  await visible(page.getByRole('checkbox', { name: 'I still train with this teacher' })).setChecked(options.ongoing ?? true);
   if (options.toYear) await field(page, 'Ended (year) (optional)').fill(options.toYear);
   if (options.note) await field(page, 'Note to your teacher (optional)').fill(options.note);
 }

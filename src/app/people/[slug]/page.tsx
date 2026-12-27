@@ -636,6 +636,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
     photos ? { id: 'photos-heading', label: 'Photos' } : null,
     videos.length > 0 ? { id: 'videos-heading', label: 'Videos' } : null,
     works.length > 0 ? { id: 'works-heading', label: 'Books and articles' } : null,
+    passportShown && !ranksOnly ? { id: 'passport-heading', label: 'Training passport' } : null,
+    events && events.items.length > 0 ? { id: 'upcoming-events', label: 'Upcoming events' } : null,
   ].filter((entry) => entry !== null);
 
   return (

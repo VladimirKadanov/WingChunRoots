@@ -134,7 +134,7 @@ export default async function AdminGrantsPage({ searchParams }: { searchParams: 
         </p>
         <p className="max-w-[72ch] text-ui text-fg-muted">
           {t(
-            'Give a test plan of the pilot to an account, or revoke one. There are no payments in the pilot. Every grant and revocation is kept in the audit log with its reason; confirmed links never change.',
+            'Give a test plan of the pilot to an account, or revoke one. A plan given here is free: no payment is made for it. Every grant and revocation is kept in the audit log with its reason; confirmed links never change.',
           )}
         </p>
       </header>

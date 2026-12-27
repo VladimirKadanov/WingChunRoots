@@ -14,6 +14,7 @@ import { serverClient } from '@/server/rpc/server';
 interface Section {
   href: string;
   label: string;
+  also?: readonly string[];
   count?: 'openReview' | 'systemProblems';
 }
 
@@ -39,7 +40,8 @@ export const SECTIONS: readonly { label: string; sections: readonly Section[] }[
     label: 'Archive',
     sections: [
       { href: '/admin/archive', label: 'Lineages' },
-      { href: '/admin/archive/people', label: 'People & records' },
+      { href: '/admin/archive/people', label: 'People & records', also: ['/admin/archive/photos'] },
+      { href: '/admin/archive/works', label: 'Library' },
       { href: '/admin/review/records', label: 'Shared records' },
       { href: '/admin/archive/naming', label: 'Naming requests' },
     ],
@@ -71,6 +73,7 @@ function label(t: AdminT, text: string): string {
     case 'Archive': return t('Archive');
     case 'Lineages': return t('Lineages');
     case 'People & records': return t('People & records');
+    case 'Library': return t('Library');
     case 'Shared records': return t('Shared records');
     case 'Naming requests': return t('Naming requests');
     case 'Money': return t('Money');
@@ -96,6 +99,7 @@ export function adminNavGroups(
       .map((section) => ({
         href: section.href,
         label: label(t, section.label),
+        also: section.also,
         count: section.count && counts ? counts[section.count] : null,
         countLabel: section.count ? label(t, COUNT_LABELS[section.count]) : undefined,
         alert: section.count === 'systemProblems',

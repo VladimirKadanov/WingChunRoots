@@ -18,6 +18,7 @@ export const BG_SHELL: AdminDict = {
   'Archive': 'Архив',
   'Lineages': 'Линии',
   'People & records': 'Хора и записи',
+  'Library': 'Библиотека',
   'Shared records': 'Общи записи',
   'Money': 'Плащания',
   'Billing': 'Абонаменти',

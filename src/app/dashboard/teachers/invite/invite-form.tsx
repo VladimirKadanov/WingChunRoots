@@ -122,13 +122,14 @@ export function InviteForm({ options, idempotencyKey, initial }: { options: Invi
             <MonthOptions />
           </SelectField>
         </div>
-        <CheckboxField form={formId} name="ongoing" label="I still train with this teacher" state={state} />
+        <CheckboxField form={formId} name="ongoing" label="I still train with this teacher" state={state} defaultChecked />
         <div className={ROW}>
           <TextField form={formId} name="toYear" label="Ended (year)" optional autoComplete="off" inputMode="numeric" maxLength={4} state={state} />
           <SelectField form={formId} name="toMonth" label="Month" optional autoComplete="off" state={state} {...select('toMonth')}>
             <MonthOptions />
           </SelectField>
         </div>
+        <p className="-mt-2 text-sm text-fg-muted">If the training has ended, give the year: it counts even with the box above ticked.</p>
       </section>
 
       <section aria-labelledby={`${formId}-invitation`} className="grid gap-4">

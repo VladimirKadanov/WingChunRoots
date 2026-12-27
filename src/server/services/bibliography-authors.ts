@@ -23,13 +23,16 @@ const MATCHES_MAX = 8;
 
 /** "Demo A, Demo B and Demo C (ed.)" → the three names. */
 export function authorNames(authors: string): string[] {
-  const names = authors
-    .replace(/\([^)]*\)/g, ' ')
-    .split(/[,;&、，；\n]|\s(?:and|with|и)\s/iu)
-    .map((name) => name.replace(/\s+/g, ' ').trim())
-    .filter((name) => name.length > 1);
-  // "Demo, Author" may be one name with the family name first: the whole is looked up too.
-  if (names.length === 2 && /^[^,]+,[^,]+$/.test(authors)) names.push(authors.replace(/\s+/g, ' ').trim());
+  const tidy = (name: string) => name.replace(/\s+/g, ' ').trim();
+  const text = authors.replace(/\([^)]*\)/g, ' ');
+  const between = (part: string) => part.split(/[;&；\n]|\s(?:and|with|и)\s/iu).map(tidy).filter(Boolean);
+  const oneComma = (part: string) => /^[^,，、]{2,}, ?[^,，、]{2,}$/.test(part);
+  // "Demo, Author" may be one name with the family name first: the whole is looked up too. So may
+  // each part of "Demo, One; Demo, Two" and of "Demo, One and Demo, Two" (walkthrough 2026-12-27):
+  // when every part has its comma, or when one word stands before it.
+  const parts = between(text);
+  const inverted = parts.filter((part) => oneComma(part) && (parts.every(oneComma) || !part.split(',')[0]!.includes(' ')));
+  const names = [...inverted, ...parts.flatMap((part) => part.split(/[,、，]/u).map(tidy))].filter((name) => name.length > 1);
   return [...new Set(names)].slice(0, 12);
 }
 

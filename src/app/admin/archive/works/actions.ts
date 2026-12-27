@@ -1,7 +1,7 @@
 'use server';
 
 // The Server Actions of a work's page in the control panel (ADR 0104): thin wrappers over
-// bibliography.add, .update, .setCover, .removeCover, .tie and .untie (src/server/rpc/parity.ts).
+// bibliography.add, .update, .setCover, .removeCover, .tie, .untie and .remove (src/server/rpc/parity.ts).
 
 import { unstable_rethrow } from 'next/navigation';
 
@@ -9,7 +9,7 @@ import { addFormId, authorFormId, editFormId, tieFormId, untieFormId } from '@/c
 import { postedCover, postedWork, workInput } from '@/lib/bibliography-form';
 import { textValue } from '@/lib/form-data';
 import type { FormState } from '@/lib/form-state';
-import { LIBRARY_WORK_PREFIX } from '../form-ids';
+import { LIBRARY_WORK_PREFIX, LIBRARY_WORK_REMOVE_FORM } from '../form-ids';
 import { postedUuid, runForm } from '../run-form';
 
 const NEW = '/admin/archive/works/new';
@@ -59,6 +59,16 @@ export async function tieLibraryWorkAction(_previous: FormState, form: FormData)
   await runForm({ form: id, page: query ? `${workPage(entryId)}?q=${encodeURIComponent(query)}` : workPage(entryId), values: { role } }, async (c) => {
     await c.bibliography.tie({ personId, entryId, role: role || 'author' });
     return { page: workPage(entryId), done: 'linked' };
+  });
+}
+
+/** "Remove the work" (bibliography.remove): off every public page, with the reason. */
+export async function removeLibraryWorkAction(_previous: FormState, form: FormData): Promise<void> {
+  const entryId = postedUuid(form, 'entryId');
+  const reason = textValue(form, 'reason', 4000);
+  await runForm({ form: LIBRARY_WORK_REMOVE_FORM, page: workPage(entryId), values: { reason } }, async (c) => {
+    await c.bibliography.remove({ entryId, reason });
+    return { page: workPage(entryId), done: 'removed' };
   });
 }
 

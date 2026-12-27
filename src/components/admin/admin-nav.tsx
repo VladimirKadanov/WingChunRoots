@@ -14,6 +14,8 @@ import { cx } from '@/lib/cx';
 export interface AdminNavLink {
   href: string;
   label: string;
+  /** Other addresses that belong to this section, when its pages are not below `href`. */
+  also?: readonly string[];
   /** A count shown beside the label (open cases, problems), or null. */
   count: number | null;
   /** What the count means, for the accessible name ("37 open"). */
@@ -32,9 +34,15 @@ const under = (pathname: string, href: string) => pathname === href || pathname.
 /** The link of the page at `pathname`: the longest address it is at or below (/admin itself only exactly). */
 export function currentHref(groups: readonly AdminNavGroup[], pathname: string): string | null {
   let best: string | null = null;
-  for (const { href } of groups.flatMap((g) => g.links)) {
-    const matches = href === '/admin' ? pathname === '/admin' : under(pathname, href);
-    if (matches && (best === null || href.length > best.length)) best = href;
+  let length = 0;
+  for (const { href, also = [] } of groups.flatMap((g) => g.links)) {
+    for (const address of [href, ...also]) {
+      const matches = address === '/admin' ? pathname === '/admin' : under(pathname, address);
+      if (matches && address.length > length) {
+        best = href;
+        length = address.length;
+      }
+    }
   }
   return best;
 }
