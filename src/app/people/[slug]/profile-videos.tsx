@@ -1,9 +1,10 @@
 // "Videos" of a profile (owner decisions 2026-11-18, docs/adr/0050-video-embeds.md): the YouTube or
 // Vimeo videos of a public person, as many as their plan includes, in the owner's order. Nothing of
-// the provider loads until a visitor asks: each video is a title and a "Play" link (?play=<id>), and
+// the provider loads until a visitor asks: each video is a title, a thumbnail and a "Play" link (?play=<id>), and
 // only then does the server render that one player, from youtube-nocookie.com or player.vimeo.com
-// (with dnt=1), sandboxed and without pop-ups. No third-party thumbnail. "Open on YouTube" or
-// "Open on Vimeo" opens the video's page in the same tab. Staff with a verified second factor get
+// (with dnt=1), sandboxed and without pop-ups. The thumbnail is a copy on this site
+// (ADR 0102), so it tells the provider nothing; a video without one yet shows its title and Play.
+// "Open on YouTube" or "Open on Vimeo" opens the video's page in a new tab (owner, 2026-12-27). Staff with a verified second factor get
 // "Remove a video" with a reason, which is kept in the audit log and sent to the owner. A Server
 // Component: no JavaScript for anyone.
 
@@ -19,6 +20,8 @@ export interface PublicProfileVideo {
   title: string;
   provider: 'youtube' | 'vimeo';
   videoId: string;
+  /** The address of its picture on this site; null while there is none. */
+  thumbnail: string | null;
 }
 
 const PROVIDER = { youtube: 'YouTube', vimeo: 'Vimeo' } as const;
@@ -86,6 +89,23 @@ export function ProfileVideos({
                         data-testid="profile-video-player"
                       />
                     </div>
+                  ) : v.thumbnail ? (
+                    // A larger target for the Play link below, which is the one keyboards and screen readers use.
+                    <a
+                      href={`${here}?play=${v.id}#video-${v.id}`}
+                      aria-hidden="true"
+                      tabIndex={-1}
+                      className="relative block aspect-video w-full max-w-lg overflow-hidden rounded-sm border border-border-subtle bg-surface-2"
+                      data-testid="profile-video-thumbnail"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- one stored WebP of the right size, as the photos */}
+                      <img src={v.thumbnail} alt="" width={640} height={360} loading="lazy" decoding="async" className="size-full object-cover" />
+                      <span className="absolute inset-0 m-auto flex size-14 items-center justify-center rounded-full border border-border-strong bg-surface-1 text-fg">
+                        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+                          <path d="M8 5v14l11-7z" />
+                        </svg>
+                      </span>
+                    </a>
                   ) : null}
                   <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-ui">
                     {open ? (
@@ -97,9 +117,9 @@ export function ProfileVideos({
                         Play<span className="sr-only">: {v.title}</span>
                       </a>
                     )}
-                    <a href={pageUrl(v)} rel="nofollow ugc noopener noreferrer" className="link inline-flex min-h-11 items-center" data-testid="profile-video-page">
+                    <a href={pageUrl(v)} target="_blank" rel="nofollow ugc noopener noreferrer" className="link inline-flex min-h-11 items-center" data-testid="profile-video-page">
                       Open on {PROVIDER[v.provider]}
-                      <span className="sr-only">: {v.title}</span>
+                      <span className="sr-only">: {v.title} (opens in a new tab)</span>
                     </a>
                   </p>
                 </li>

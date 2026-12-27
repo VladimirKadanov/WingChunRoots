@@ -186,6 +186,31 @@ export async function renderSchoolLogo(bytes: Uint8Array): Promise<RenderedPhoto
   return { side, renditions };
 }
 
+/** ADR 0102: the size of a stored video thumbnail (16:9). */
+export const VIDEO_THUMBNAIL_WIDTH = 640;
+export const VIDEO_THUMBNAIL_HEIGHT = 360;
+
+/**
+ * ADR 0102: a video's thumbnail as it is stored: the provider's picture, sniffed and decoded under
+ * the pixel limit, cut to 16:9 from its centre (YouTube's 4:3 pictures lose their black bands) and
+ * encoded again as one WebP of 640 × 360, without any metadata. Throws PhotoRefused.
+ */
+export async function renderVideoThumbnail(bytes: Uint8Array): Promise<Uint8Array> {
+  const { width } = await uprightSize(bytes);
+  if (width < 320) throw new PhotoRefused('too_small');
+  try {
+    const out = await openImage(bytes)
+      .rotate()
+      .resize(VIDEO_THUMBNAIL_WIDTH, VIDEO_THUMBNAIL_HEIGHT, { fit: 'cover', position: 'centre' })
+      .toColourspace('srgb')
+      .webp({ quality: 82, effort: 4 })
+      .toBuffer();
+    return new Uint8Array(out);
+  } catch (error) {
+    throw refusal(error);
+  }
+}
+
 function refusal(error: unknown): PhotoRefused {
   if (error instanceof PhotoRefused) return error;
   if (error instanceof ImageRefused) return new PhotoRefused(error.reason);

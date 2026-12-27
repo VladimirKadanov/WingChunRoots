@@ -6477,13 +6477,20 @@
                           },
                           "videoId": {
                             "type": "string"
+                          },
+                          "thumbnail": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
                           "id",
                           "title",
                           "provider",
-                          "videoId"
+                          "videoId",
+                          "thumbnail"
                         ],
                         "additionalProperties": false
                       }

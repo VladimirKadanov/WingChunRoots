@@ -289,7 +289,7 @@ export function toPublicProfileLinks(value: ProfileLinksDto): ProfileLinksDto {
 
 /** ADR 0050: the videos of a public person, as many as their plan includes; the provider and id only. */
 export const profileVideosSchema = z.object({
-  videos: z.array(z.object({ id: z.uuid(), title: z.string(), provider: z.enum(['youtube', 'vimeo']), videoId: z.string() })),
+  videos: z.array(z.object({ id: z.uuid(), title: z.string(), provider: z.enum(['youtube', 'vimeo']), videoId: z.string(), thumbnail: z.string().nullable() })),
 });
 export type ProfileVideosDto = z.infer<typeof profileVideosSchema>;
 
