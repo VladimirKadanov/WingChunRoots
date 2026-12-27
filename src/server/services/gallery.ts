@@ -159,6 +159,8 @@ export interface GalleryRow {
   fullWidth: number | null;
   fullHeight: number | null;
   caption: string | null;
+  takenYear: number | null;
+  takenPlace: string | null;
   status: string;
   position: number;
   cropX: number | null;
@@ -176,6 +178,8 @@ export async function galleryRows(db: Executor, personId: string): Promise<Galle
       fullWidth: personPhoto.fullWidth,
       fullHeight: personPhoto.fullHeight,
       caption: personPhoto.caption,
+      takenYear: personPhoto.takenYear,
+      takenPlace: personPhoto.takenPlace,
       status: personPhoto.status,
       position: personPhoto.position,
       cropX: personPhoto.cropX,
@@ -187,8 +191,39 @@ export async function galleryRows(db: Executor, personId: string): Promise<Galle
     .orderBy(asc(personPhoto.position), asc(personPhoto.createdAt), asc(personPhoto.id));
 }
 
+type PhotoPeople = PersonGalleryPhotoDto['people'];
+
+/** ADR 0104: the public people named in each photo, in the order they were named (v_public_person: shown, not taken down). */
+async function peopleInPhotos(db: Executor, photoIds: readonly string[]): Promise<Map<string, PhotoPeople>> {
+  const out = new Map<string, PhotoPeople>();
+  if (photoIds.length === 0) return out;
+  const rows = await db.execute<{ photo_id: string; slug: string; display_name: string }>(sql`
+    SELECT t.photo_id, v.slug, v.display_name
+      FROM person_photo_person t JOIN v_public_person v ON v.id = t.person_id
+     WHERE t.photo_id IN (${sql.join(
+       photoIds.map((id) => sql`${id}::uuid`),
+       sql`, `,
+     )})
+     ORDER BY t.created_at, t.id`);
+  for (const row of rows.rows) {
+    const list = out.get(row.photo_id) ?? [];
+    list.push({ slug: row.slug, displayName: row.display_name });
+    out.set(row.photo_id, list);
+  }
+  return out;
+}
+
+/** The DTOs of photos already stored, with the people named in them. */
+export async function galleryPhotoDtos(db: Executor, rows: readonly GalleryRow[]): Promise<PersonGalleryPhotoDto[]> {
+  const people = await peopleInPhotos(
+    db,
+    rows.map((r) => r.id),
+  );
+  return rows.map((row) => galleryPhotoDto(row, people.get(row.id) ?? []));
+}
+
 /** The DTO of a gallery photo (its addresses, never its key); the profile photo is the active one. */
-export function galleryPhotoDto(row: GalleryRow): PersonGalleryPhotoDto {
+export function galleryPhotoDto(row: GalleryRow, people: PhotoPeople = []): PersonGalleryPhotoDto {
   const hasFull = row.fullWidth !== null && row.fullHeight !== null;
   return {
     id: row.id,
@@ -198,6 +233,9 @@ export function galleryPhotoDto(row: GalleryRow): PersonGalleryPhotoDto {
     width: hasFull ? row.fullWidth! : row.width,
     height: hasFull ? row.fullHeight! : row.width,
     caption: row.caption,
+    takenYear: row.takenYear,
+    takenPlace: row.takenPlace,
+    people,
     isProfile: row.status === 'active',
     crop: row.cropX !== null && row.cropY !== null && row.cropSize !== null ? { x: row.cropX, y: row.cropY, size: row.cropSize } : null,
   };
@@ -288,7 +326,7 @@ export async function getGallery(principal: Principal | null, raw: z.input<typeo
   // Public exactly when v_public_person shows the person (app_public_ro), as the person pages.
   const isPublic = await isPublicPerson(getPublicDb(), row.id);
   if (!isPublic && !isOwn && !staff) throw notFound();
-  const photos = (await galleryRows(db, row.id)).map(galleryPhotoDto);
+  const photos = await galleryPhotoDtos(db, await galleryRows(db, row.id));
   const displayName = await primaryName(db, row.id);
   const owner = isOwn ? await allowanceOf(db, principal!.user.id, photos.some((photo) => photo.isProfile)) : null;
   return {
@@ -397,6 +435,8 @@ async function addToGallery(
         ...cropColumns(parsed.data.crop),
         sizeBytes: large.byteLength,
         caption: text,
+        takenYear: null,
+        takenPlace: null,
         position,
         status: asProfile ? ('active' as const) : ('gallery' as const),
         uploadedByUserId: p.user.id,
@@ -538,6 +578,8 @@ export async function updateGalleryPhoto(
         fullWidth: personPhoto.fullWidth,
         fullHeight: personPhoto.fullHeight,
         caption: personPhoto.caption,
+        takenYear: personPhoto.takenYear,
+        takenPlace: personPhoto.takenPlace,
         status: personPhoto.status,
         position: personPhoto.position,
         cropX: personPhoto.cropX,
@@ -559,7 +601,7 @@ export async function updateGalleryPhoto(
     return updated;
   });
   changed(personId);
-  return { personId, photo: galleryPhotoDto(row) };
+  return { personId, photo: (await galleryPhotoDtos(getDb(), [row]))[0]! };
 }
 
 /**
@@ -601,7 +643,7 @@ export async function reorderGallery(
     return galleryRows(tx, own.id);
   });
   changed(own.id);
-  return { personId: own.id, photos: rows.map(galleryPhotoDto) };
+  return { personId: own.id, photos: await galleryPhotoDtos(getDb(), rows) };
 }
 
 /**
@@ -647,5 +689,5 @@ export async function setProfilePhoto(
   };
   const row = parsed.data.crop ? await withNewCut(parsed.data.photoId, parsed.data.crop, store, choose) : await getDb().transaction((tx) => choose(tx));
   changed(personId);
-  return { personId, photo: galleryPhotoDto(row) };
+  return { personId, photo: (await galleryPhotoDtos(getDb(), [row]))[0]! };
 }

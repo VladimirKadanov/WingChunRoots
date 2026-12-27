@@ -155,6 +155,10 @@ export const PHOTO_STATUSES = ['active', 'replaced', 'removed', 'gallery'] as co
 export const GALLERY_PHOTO_STATUSES = ['active', 'gallery'] as const;
 /** M16: the longest caption of a gallery or school photo (the viewer's alt text and its caption). */
 export const PHOTO_CAPTION_MAX = 200;
+/** ADR 0104: when and where a photo was taken, and how many people it can name. */
+export const PHOTO_YEAR_MIN = 1840;
+export const PHOTO_PLACE_MAX = 120;
+export const PHOTO_PEOPLE_MAX = 60;
 /** ADR 0047: the links of a featured profile: how many, and the longest label and address. */
 export const PROFILE_LINKS_MAX = 5;
 export const PROFILE_LINK_LABEL_MAX = 60;

@@ -270,6 +270,109 @@ test('@M26 an archivist adds a book about a historical record from the catalogue
   await Promise.all([context.close(), visitor.close(), moderator.context.close()]);
 });
 
+test('@M26 an archivist adds a book in the Library, links its suggested author, and gives a photo its year, place and people; the profile shows both, with quick links', async ({ browser }) => {
+  // Owner decisions 2026-12-27 (docs/adr/0104-library-authors-photo-details.md).
+  const tag = capital(letters(8));
+  const { context, page } = await signedIn(browser, 'archivist');
+  const authorName = `Demo Author ${tag}`;
+  const author = await createRecord(page, authorName);
+  const friendName = `Demo Friend ${tag}`;
+  const friend = await createRecord(page, friendName);
+
+  // The book goes in from the Library, with the author's name turned round.
+  await page.goto('/library');
+  await visible(page.getByTestId('library-add')).click();
+  await page.waitForURL(/\/admin\/archive\/works\/new$/);
+  const add = visible(page.getByTestId('library-work-add-form'));
+  const title = `Demo Library Book ${tag}`;
+  await add.getByLabel(/^Title/).first().fill(title);
+  await add.getByLabel(/^Authors/).fill(`${tag} Demo Author`);
+  await add.getByTestId('library-work-add').click();
+  await page.waitForURL(/\/admin\/archive\/works\/[0-9a-f-]{36}\?.*done=added/);
+  await expect(visible(page.getByTestId('library-work-outcome'))).toContainText('The work is in the Library');
+  const match = visible(page.getByTestId('works-author-match'));
+  await expect(match).toHaveCount(1);
+  await expect(match).toHaveAttribute('data-record', author);
+  await expectNoAxeViolations(page, 'a work of the Library with a suggested author');
+
+  // Nothing is linked before the archivist says so.
+  const visitor = await browser.newContext({ baseURL: BASE_URL });
+  const anonymous = await visitor.newPage();
+  await anonymous.goto(`/library?q=${encodeURIComponent(title)}`);
+  await expect(anonymous.getByTestId('library-work')).toContainText(title);
+  await expect(anonymous.getByTestId('library-work').getByRole('link', { name: authorName })).toHaveCount(0);
+  await expect(anonymous.getByTestId('library-add')).toHaveCount(0);
+  await match.getByTestId('works-link-author').click();
+  await page.waitForURL(/[?&]done=linked/);
+  await expect(visible(page.getByTestId('library-work-people'))).toContainText(authorName);
+  await expect(visible(page.getByTestId('works-author-matches'))).toHaveCount(0);
+
+  // Another person is found by name and linked as the subject.
+  const search = visible(page.getByTestId('record-search-form'));
+  await search.getByRole('searchbox').fill(friendName);
+  await search.getByRole('button', { name: 'Search' }).click();
+  await page.waitForURL(/[?&]q=/);
+  const hits = visible(page.getByTestId('record-search-hits'));
+  await hits.getByLabel('How the work concerns this person').selectOption({ label: 'About this person' });
+  await hits.getByTestId('library-work-tie').click();
+  await page.waitForURL(/[?&]done=linked/);
+  await expect(visible(page.getByTestId('library-work-people')).getByRole('listitem')).toHaveCount(2);
+
+  // A photo of the author, with its year, place and the other person.
+  await page.goto(`/admin/review/records/${author}`);
+  const photoForm = visible(page.getByTestId('record-photo-form'));
+  // The page's script takes the form over once it is there; the first photo's part is chosen (ADR 0103).
+  await expect(photoForm).toHaveAttribute('data-uploader', 'ready');
+  await photoForm.locator('input[type="file"]').first().setInputFiles({ name: 'demo-photo.png', mimeType: 'image/png', buffer: Buffer.from(await plainImage('png', 480, 360)) });
+  await photoForm.getByTestId('record-photo-add').click();
+  await page.getByTestId('crop-save').click();
+  await expect(visible(page.getByText('The photo is added.')).first()).toBeVisible();
+  await visible(page.getByTestId('record-photo-details')).click();
+  await page.waitForURL(/\/admin\/archive\/photos\/[0-9a-f-]{36}$/);
+  const details = visible(page.getByTestId('photo-details-form'));
+  await details.getByLabel(/^Caption/).fill('A fictional training hall');
+  await details.getByLabel(/^Year/).fill('1700');
+  await details.getByLabel(/^Place/).fill('Demo City');
+  await details.getByTestId('photo-details-save').click();
+  // A wrong year is refused at its own field; the form keeps what was typed.
+  await expect(visible(page.getByTestId('photo-details-form')).getByLabel(/^Year/)).toHaveAttribute('aria-invalid', 'true');
+  await expect(visible(page.getByTestId('photo-details-form')).getByLabel(/^Place/)).toHaveValue('Demo City');
+  await visible(page.getByTestId('photo-details-form')).getByLabel(/^Year/).fill('1965');
+  await visible(page.getByTestId('photo-details-save')).click();
+  await page.waitForURL(/[?&]done=saved/);
+  const people = visible(page.getByTestId('record-search-form'));
+  await people.getByRole('searchbox').fill(friendName);
+  await people.getByRole('button', { name: 'Search' }).click();
+  await page.waitForURL(/[?&]q=/);
+  await visible(page.getByTestId('photo-person-add')).click();
+  await page.waitForURL(/[?&]done=named/);
+  await expect(visible(page.getByTestId('photo-people'))).toContainText(friendName);
+  await expectNoAxeViolations(page, 'the details of a photo');
+
+  // The public profile: the photos come before the books, and the quick links lead to both.
+  await anonymous.goto(`/people/${author}`);
+  const quick = anonymous.getByTestId('profile-quick-links');
+  await expect(quick.getByRole('link', { name: 'Photos' })).toBeVisible();
+  await quick.getByRole('link', { name: /^Books/ }).click();
+  await expect(anonymous).toHaveURL(/#works-heading$/);
+  await expect(anonymous.getByTestId('profile-works')).toBeInViewport();
+  await expect(anonymous.getByTestId('profile-work')).toContainText(title);
+  const order = await anonymous.evaluate(() => {
+    const photos = document.querySelector('[data-testid="profile-gallery"]')!;
+    const works = document.querySelector('[data-testid="profile-works"]')!;
+    return photos.compareDocumentPosition(works) & Node.DOCUMENT_POSITION_FOLLOWING;
+  });
+  expect(order).toBeTruthy();
+  await anonymous.getByTestId('profile-gallery').locator('a[data-gallery-photo]').first().click();
+  const shown = anonymous.getByTestId('gallery-viewer-details');
+  await expect(shown).toContainText('1965');
+  await expect(shown).toContainText('Demo City');
+  await expect(shown.getByRole('link', { name: friendName })).toHaveAttribute('href', `/people/${friend}`);
+  await expectNoAxeViolations(anonymous, 'the photo viewer with its details');
+
+  await Promise.all([context.close(), visitor.close()]);
+});
+
 test('@M26 the first photo of a record, the next profile photo and the current one each get their visible part (ADR 0103) @admin', async ({ browser }) => {
   const { context, page } = await signedIn(browser, 'admin');
   const slug = await createRecord(page, `Demo Archive Pictured ${capital(letters(8))}`);

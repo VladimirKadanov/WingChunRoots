@@ -21,12 +21,24 @@ export const galleryPhotoSchema = z.object({
 export type GalleryPhotoDto = z.infer<typeof galleryPhotoSchema>;
 
 /**
+ * ADR 0104: when and where a photo was taken and the public people in it (address and Latin name
+ * only; someone who is not public is never among them).
+ */
+export const photoDetailsSchema = z.object({
+  takenYear: z.number().int().nullable(),
+  takenPlace: z.string().nullable(),
+  people: z.array(z.object({ slug: z.string(), displayName: z.string() })),
+});
+export type PhotoDetailsDto = z.infer<typeof photoDetailsSchema>;
+
+/**
  * A photo of a person's gallery: also whether it is the profile photo, and (ADR 0103) the part of
- * the whole photo its squares show, as shares of it; null for the centred square.
+ * the whole photo its squares show, as shares of it; null for the centred square; and its details (ADR 0104).
  */
 export const personGalleryPhotoSchema = galleryPhotoSchema.extend({
   isProfile: z.boolean(),
   crop: z.object({ x: z.number(), y: z.number(), size: z.number() }).nullable(),
+  ...photoDetailsSchema.shape,
 });
 export type PersonGalleryPhotoDto = z.infer<typeof personGalleryPhotoSchema>;
 

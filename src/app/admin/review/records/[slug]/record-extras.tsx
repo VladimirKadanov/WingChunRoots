@@ -6,6 +6,8 @@
 // uploader's script to archiveEditor.addPhoto (a photo can be larger than a Server Action's body);
 // without JavaScript the form posts to the Server Action.
 
+import Link from 'next/link';
+
 import type { AdminT } from '@/components/admin/i18n/translate';
 import { FormMessage, fieldClassName, TextField } from '@/components/account/fields';
 import { TextAreaField } from '@/components/account/textarea-field';
@@ -98,6 +100,14 @@ export function PhotosSection({ t, media, results }: { t: AdminT; media: Archive
                 {/* eslint-disable-next-line @next/next/no-img-element -- the photo routes serve WebP renditions; next/image is off (next.config.ts). */}
                 <img src={photo.large} alt={photo.caption ?? ''} width={256} height={256} className="h-auto w-full max-w-64 rounded-sm bg-surface-2" loading="lazy" />
                 {photo.caption ? <p className="text-sm">{photo.caption}</p> : null}
+                {photo.takenYear !== null || photo.takenPlace ? <p className="text-sm text-fg-muted">{[photo.takenYear, photo.takenPlace].filter((part) => part !== null).join(' · ')}</p> : null}
+                {/* ADR 0104: when and where it was taken and who is in it, on the photo's own page. */}
+                <p>
+                  <Link href={`/admin/archive/photos/${photo.id}`} prefetch={false} className="link inline-flex min-h-11 items-center" data-testid="record-photo-details">
+                    {t('Caption, year, place and people')}
+                    <span className="sr-only">{photo.caption ? `: ${photo.caption}` : null}</span>
+                  </Link>
+                </p>
                 {photo.isProfile ? (
                   <>
                     <p className="text-sm font-semibold" data-testid="record-profile-photo">

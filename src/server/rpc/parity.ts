@@ -199,6 +199,15 @@ export const SERVER_ACTION_TARGETS: Readonly<Record<string, ActionTarget>> = {
   'src/app/admin/archive/record-actions.ts#saveRecordWorkAction': { rpc: ['bibliography.update', 'bibliography.removeCover', 'bibliography.setCover', 'bibliography.tie'] },
   'src/app/admin/archive/record-actions.ts#tieRecordWorkAction': { rpc: ['bibliography.tie'] },
   'src/app/admin/archive/record-actions.ts#untieRecordWorkAction': { rpc: ['bibliography.untie'] },
+  // ADR 0104: the archive's own works of the Library, a matched author, and the details of a photo.
+  'src/app/admin/archive/record-actions.ts#linkRecordWorkAuthorAction': { rpc: ['bibliography.tie'] },
+  'src/app/admin/archive/works/actions.ts#addLibraryWorkAction': { rpc: ['bibliography.add', 'bibliography.setCover'] },
+  'src/app/admin/archive/works/actions.ts#saveLibraryWorkAction': { rpc: ['bibliography.update', 'bibliography.removeCover', 'bibliography.setCover'] },
+  'src/app/admin/archive/works/actions.ts#tieLibraryWorkAction': { rpc: ['bibliography.tie'] },
+  'src/app/admin/archive/works/actions.ts#untieLibraryWorkAction': { rpc: ['bibliography.untie'] },
+  'src/app/admin/archive/photos/actions.ts#savePhotoDetailsAction': { rpc: ['archiveEditor.updatePhoto'] },
+  'src/app/admin/archive/photos/actions.ts#namePhotoPersonAction': { rpc: ['archiveEditor.namePhotoPerson'] },
+  'src/app/admin/archive/photos/actions.ts#unnamePhotoPersonAction': { rpc: ['archiveEditor.unnamePhotoPerson'] },
   'src/app/people/[slug]/bibliography-actions.ts#removeProfileWorkAction': { rpc: ['bibliography.remove', 'bibliography.removeCover'] },
   // ADR 0048: private follows from the kung fu family page.
   'src/app/dashboard/family/actions.ts#followAction': { rpc: ['follows.add'] },

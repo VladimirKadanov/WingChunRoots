@@ -26,9 +26,10 @@ import {
   type CatalogueHit,
 } from '@/server/services/bibliography';
 import { Citation, kindLabel, type Translate } from './citation';
+import { AuthorMatches } from './author-matches';
 import { addFormId, editFormId, SEARCH_PARAM, tieFormId, untieFormId } from './form-ids';
 
-type Action = (previous: FormState, form: FormData) => Promise<void>;
+export type Action = (previous: FormState, form: FormData) => Promise<void>;
 
 export interface BibliographyForms {
   /** The id stem of this page's forms ("record-works", "profile-works"); each form adds its own part. */
@@ -39,9 +40,11 @@ export interface BibliographyForms {
   save: Action;
   tie: Action;
   untie: Action;
+  /** ADR 0104, the archive's staff only: link a profile an author's name matches, as the author. */
+  linkAuthor?: Action;
 }
 
-const fieldClass = cx(
+export const fieldClass = cx(
   'block min-h-12 w-full min-w-0 rounded-sm border border-border-strong bg-surface-1 px-4 text-field text-fg',
   'hover:border-fg-muted focus-visible:border-fg aria-invalid:border-danger',
 );
@@ -51,7 +54,7 @@ export function roleLabel(t: Translate, role: BibliographyRole): string {
   return role === 'author' ? t('Written by this person') : role === 'about' ? t('About this person') : t('Mentions this person');
 }
 
-function Message({ t, form, state }: { t: Translate; form: string; state: FormState }) {
+export function Message({ t, form, state }: { t: Translate; form: string; state: FormState }) {
   if (state.status === 'idle' || !state.message) return null;
   const error = state.status === 'error';
   return (
@@ -62,7 +65,7 @@ function Message({ t, form, state }: { t: Translate; form: string; state: FormSt
   );
 }
 
-function Field({
+export function Field({
   t,
   form,
   name,
@@ -105,7 +108,7 @@ function Field({
   );
 }
 
-function RoleField({ t, form, state, value }: { t: Translate; form: string; state: FormState; value: string }) {
+export function RoleField({ t, form, state, value }: { t: Translate; form: string; state: FormState; value: string }) {
   return (
     <Field t={t} form={form} name="role" label={t('How the work concerns this person')} state={state}>
       {(props) => (
@@ -122,7 +125,7 @@ function RoleField({ t, form, state, value }: { t: Translate; form: string; stat
 }
 
 /** The details of a work: kind, title, language, English title, authors, where it appeared, year, ISBN, link, note. */
-function DetailFields({ t, locale, form, state, work }: { t: Translate; locale: string; form: string; state: FormState; work: BibliographyDetails | null }) {
+export function DetailFields({ t, locale, form, state, work }: { t: Translate; locale: string; form: string; state: FormState; work: BibliographyDetails | null }) {
   const v = (name: keyof BibliographyDetails) => state.values?.[`work.${name}`] ?? (work?.[name] === null || work?.[name] === undefined ? '' : String(work[name]));
   const langs = [...BIBLIOGRAPHY_LANGS].map((tag) => ({ tag, name: languageName(tag, locale) })).sort((a, b) => a.name.localeCompare(b.name, locale));
   return (
@@ -185,7 +188,7 @@ function DetailFields({ t, locale, form, state, work }: { t: Translate; locale: 
 }
 
 /** ADR 0101: an optional cover picture; on a work that has one, "Remove the cover picture" too. */
-function CoverField({ t, form, state, hasCover }: { t: Translate; form: string; state: FormState; hasCover: boolean }) {
+export function CoverField({ t, form, state, hasCover }: { t: Translate; form: string; state: FormState; hasCover: boolean }) {
   return (
     <div className="grid gap-2">
       <Field t={t} form={form} name="cover" label={hasCover ? t('New cover picture') : t('Cover picture')} hint={t('A JPEG, PNG or WebP of at most 5 MB: the front of the book or the first page of the article.')} state={state} optional>
@@ -216,6 +219,7 @@ function Entry({ t, locale, view, entry, forms, states }: { t: Translate; locale
         </p>
       ) : null}
       {entry.otherProfiles > 0 ? <p className="text-sm text-fg-muted">{t('Also on {n} other profiles.', { n: entry.otherProfiles })}</p> : null}
+      {view.editable && forms.linkAuthor ? <AuthorMatches t={t} prefix={forms.prefix} entryId={entry.id} matches={entry.authorMatches} states={states} link={forms.linkAuthor} back={view.slug} /> : null}
       {view.editable ? (
         <div className="flex flex-wrap items-start gap-x-6">
           {entry.removed ? null : (
