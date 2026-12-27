@@ -21,7 +21,7 @@
 // short hint in an empty Teachers section, and the report and correction links grouped at the
 // bottom under "Something wrong?".
 //
-// ADR 0104: the sections in the tester's order (biography and lineage, photos, videos, books and
+// ADR 0104: the sections in the tester's order (lineage and biography, photos, videos, books and
 // articles), with quick links to them above.
 //
 // ADR 0040: "Is this you? Ask to claim this profile" under the header of a public, unclaimed record
@@ -522,13 +522,14 @@ function About({ bio }: { bio: string }) {
 
 /**
  * ADR 0104 (owner decision 2026-12-27: quick links, not tabs): one link to each main section of the page, in
- * a row that wraps; nothing is hidden. Left out when the page has only the teachers and the students.
+ * a row that wraps; on a phone one row that scrolls sideways, so the first teacher
+ * stays on the first screen. Left out when the page has only the teachers and the students.
  */
 function QuickLinks({ contents }: { contents: readonly { id: string; label: string }[] }) {
   if (contents.length <= RELATION_HEADINGS.length) return null;
   return (
-    <nav aria-label="On this page" data-testid="profile-quick-links">
-      <ul className="flex flex-wrap gap-2">
+    <nav aria-label="On this page" data-testid="profile-quick-links" className="-m-1 overflow-x-auto p-1 md:m-0 md:overflow-visible md:p-0">
+      <ul className="flex gap-2 md:flex-wrap">
         {contents.map((c) => (
           <li key={c.id}>
             <a href={`#${c.id}`} className="inline-flex min-h-11 items-center rounded-xs border border-border-subtle px-3 text-ui whitespace-nowrap hover:border-border-strong">
@@ -626,8 +627,8 @@ export default async function PersonPage({ params, searchParams }: Props) {
   const passportShown = passport !== null && (!ranksOnly || passport.ranks.length > 0);
   // ADR 0104: the quick links name the sections of this page, in their order.
   const contents = [
-    profile.bio ? { id: 'about-heading', label: 'About' } : null,
     ...RELATION_HEADINGS.map(({ id, title }) => ({ id, label: title })),
+    profile.bio ? { id: 'about-heading', label: 'About' } : null,
     passportShown && ranksOnly ? { id: 'passport-heading', label: 'Ranks' } : null,
     photos ? { id: 'photos-heading', label: 'Photos' } : null,
     videos.length > 0 ? { id: 'videos-heading', label: 'Videos' } : null,
@@ -700,9 +701,9 @@ export default async function PersonPage({ params, searchParams }: Props) {
     >
       <p id="relations-status" role="status" className="sr-only" />
       <QuickLinks contents={contents} />
-      {/* ADR 0104 (tester feedback 2026-12-27): the biography and the lineage, the photos, the videos, the
-          books and articles, then the rest; the quick links above them. */}
-      {profile.bio ? <About bio={profile.bio} /> : null}
+      {/* ADR 0104 (tester feedback 2026-12-27): the lineage and the biography, the photos, the videos, the
+          books and articles, then the rest; the quick links above them. The teachers come first of all,
+          so that they are on the first screen of a phone (M04). */}
       <LineageBoundary what="teachers and students" headings={RELATION_HEADINGS}>
         {relations.ok ? (
           <Relations profile={profile} teachers={relations.teachers} students={relations.students} trainedWith={trainedWith} />
@@ -718,6 +719,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
           </Suspense>
         )}
       </LineageBoundary>
+      {profile.bio ? <About bio={profile.bio} /> : null}
       {parts ? <ProfileParts parts={parts} name={profile.displayName} /> : null}
       {ranksOnly ? passportSection : null}
       {photos ? <Photos gallery={photos} /> : null}
