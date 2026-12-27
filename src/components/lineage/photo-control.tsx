@@ -21,7 +21,8 @@
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState } from 'react';
 
-import { callRpc, MAX_BYTES, MAX_MB, refusalOf, type Status, StatusLine, uploadRpc } from '@/components/gallery/rpc';
+import { AlertIcon } from '@/components/icons';
+import { callRpc, MAX_BYTES, MAX_MB, refusalOf, type Status, uploadRpc } from '@/components/gallery/rpc';
 import { cropSourceOf, type CropRequest, PhotoCropper } from '@/components/photo-crop/photo-cropper';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { cx } from '@/lib/cx';
@@ -151,7 +152,16 @@ export function PhotoControl({ hasPhoto, photo }: { hasPhoto: boolean; photo: Pe
       <p id={hintId} className="text-sm text-fg-muted">
         JPEG, PNG or WebP, up to {MAX_MB} MB. You choose the part that shows; opening the picture shows all of it. Its location and camera details are removed. Everyone who can see your profile sees it.
       </p>
-      <StatusLine status={status} testId="photo-status" />
+      <p role="status" className={cx('text-sm', status.kind === 'refused' ? 'flex items-start gap-1.5 text-danger' : 'text-fg-muted')} data-testid="photo-status" data-state={status.kind}>
+        {status.kind === 'refused' ? <AlertIcon size={16} className="mt-0.5 shrink-0" /> : null}
+        {status.kind === 'refused' ? (
+          <span>
+            <span className="font-semibold">Not changed:</span> {status.text}
+          </span>
+        ) : (
+          status.text
+        )}
+      </p>
       <PhotoCropper request={request} onClose={() => setRequest(null)} />
     </div>
   );
