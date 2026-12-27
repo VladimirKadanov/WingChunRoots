@@ -15,13 +15,16 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { PHOTO_ACCEPT } from '@/components/lineage/photo-control';
+import { PHOTO_ACCEPT } from '@/lib/photo-accept';
+import { cropSourceOf, type CropRequest, PhotoCropper } from '@/components/photo-crop/photo-cropper';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { cx } from '@/lib/cx';
 import type { PersonGalleryPhotoDto } from '@/server/dto/gallery';
 import type { GalleryView } from '@/server/services/gallery';
 import { photoAlt } from './gallery-grid';
-import { callRpc, CAPTION_MAX, MAX_BYTES, MAX_MB, messageOf, type Status, StatusLine, uploadRpc } from './rpc';
+import { callRpc, CAPTION_MAX, MAX_BYTES, MAX_MB, refusalOf, type Status, StatusLine, uploadRpc } from './rpc';
+
+const FAILED = 'That did not work. Try again.';
 
 export function GalleryManager({ view }: { view: GalleryView }) {
   const id = useId();
@@ -35,6 +38,8 @@ export function GalleryManager({ view }: { view: GalleryView }) {
   const photos = shown.from === view.photos ? shown.photos : view.photos;
   const setPhotos = (next: PersonGalleryPhotoDto[]) => setShown({ from: view.photos, photos: next });
   const focusAfter = useRef<string | null>(null);
+  // ADR 0103: "Choose the visible part", for the photo that is or becomes the profile photo.
+  const [request, setRequest] = useState<CropRequest | null>(null);
   const busy = status.kind === 'busy';
   const canAdd = view.allowance?.canAdd ?? false;
 
@@ -47,10 +52,7 @@ export function GalleryManager({ view }: { view: GalleryView }) {
   async function run(busyText: string, doneText: string, call: () => Promise<Response>, after?: () => void, undo?: () => void) {
     if (busy) return;
     setStatus({ kind: 'busy', text: busyText });
-    const outcome = await call().then(
-      async (response) => (response.ok ? null : await messageOf(response, 'That did not work. Try again.')),
-      () => 'The connection failed. Try again.',
-    );
+    const outcome = await refusalOf(call(), FAILED);
     if (outcome !== null) {
       // A refused change shows what the server holds again (code review: a refused reorder kept
       // the order it had only drawn).
@@ -64,14 +66,38 @@ export function GalleryManager({ view }: { view: GalleryView }) {
     router.refresh();
   }
 
-  function upload(file: File) {
+  function saved(text: string) {
+    setStatus({ kind: 'done', text });
+    router.refresh();
+  }
+
+  /** The profile photo, with the part of it to show: this photo from now on, or the same one adjusted. */
+  function chooseProfile(photo: PersonGalleryPhotoDto) {
+    if (busy) return;
+    setStatus({ kind: 'idle', text: '' });
+    setRequest({
+      src: photo.full,
+      width: photo.width,
+      height: photo.height,
+      crop: photo.crop,
+      save: (crop) => refusalOf(callRpc('/api/rpc/gallery/setProfile', { photoId: photo.id, crop }), FAILED),
+      saved: () => saved(photo.isProfile ? 'Photo adjusted.' : 'Profile photo changed.'),
+    });
+  }
+
+  async function upload(file: File) {
     if (file.size > MAX_BYTES) {
       setStatus({ kind: 'refused', text: `This file is larger than ${MAX_MB} MB. Choose a smaller copy.` });
       return;
     }
-    void run('Uploading the photo…', 'Photo added.', () => uploadRpc('/api/rpc/gallery/add', {}, file)).finally(() => {
-      if (picker.current) picker.current.value = '';
-    });
+    // The first photo becomes the profile photo, so its visible part is chosen now.
+    const source = photos.some((p) => p.isProfile) ? null : await cropSourceOf(file).catch(() => null);
+    if (source) {
+      setStatus({ kind: 'idle', text: '' });
+      setRequest({ ...source, crop: null, save: (crop) => refusalOf(uploadRpc('/api/rpc/gallery/add', { crop }, file), FAILED), saved: () => saved('Photo added.') });
+      return;
+    }
+    void run('Uploading the photo…', 'Photo added.', () => uploadRpc('/api/rpc/gallery/add', {}, file));
   }
 
   function move(index: number, step: -1 | 1) {
@@ -119,7 +145,9 @@ export function GalleryManager({ view }: { view: GalleryView }) {
             }}
             onChange={(event) => {
               const file = event.currentTarget.files?.[0];
-              if (file) upload(file);
+              // The same file can be chosen again after Cancel.
+              event.currentTarget.value = '';
+              if (file) void upload(file);
             }}
             data-testid="gallery-input"
             className="peer sr-only"
@@ -144,6 +172,8 @@ export function GalleryManager({ view }: { view: GalleryView }) {
         </p>
         <StatusLine status={status} testId="gallery-status" />
       </section>
+
+      <PhotoCropper request={request} onClose={() => setRequest(null)} />
 
       <section aria-labelledby={`${id}-list`} className="grid gap-3">
         <h2 id={`${id}-list`} className="font-display text-2xl">
@@ -188,17 +218,15 @@ export function GalleryManager({ view }: { view: GalleryView }) {
                         Move down
                       </button>
                     ) : null}
-                    {!photo.isProfile ? (
-                      <button
-                        type="button"
-                        aria-disabled={busy || undefined}
-                        className={buttonVariants({ variant: 'ghost' })}
-                        data-testid="gallery-make-profile"
-                        onClick={() => void run('Changing the profile photo…', 'Profile photo changed.', () => callRpc('/api/rpc/gallery/profile', { photoId: photo.id }))}
-                      >
-                        Use as profile photo
-                      </button>
-                    ) : null}
+                    <button
+                      type="button"
+                      aria-disabled={busy || undefined}
+                      className={buttonVariants({ variant: 'ghost' })}
+                      data-testid={photo.isProfile ? 'gallery-adjust' : 'gallery-make-profile'}
+                      onClick={() => chooseProfile(photo)}
+                    >
+                      {photo.isProfile ? 'Adjust photo' : 'Use as profile photo'}
+                    </button>
                     <button
                       type="button"
                       aria-disabled={busy || undefined}
