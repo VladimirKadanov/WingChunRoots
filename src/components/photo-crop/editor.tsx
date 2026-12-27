@@ -135,7 +135,7 @@ export default function CropEditor({ request, words, onClose }: { request: CropR
     >
       <div className="grid gap-4" data-testid="crop-editor">
         <div
-          className="relative mx-auto aspect-square w-full max-w-[min(20rem,calc(50dvh-5rem))] cursor-grab touch-none overflow-hidden rounded-sm border border-border-strong bg-surface-1 select-none active:cursor-grabbing"
+          className="relative mx-auto aspect-square w-full max-w-[clamp(8rem,calc(100dvh-26.5rem),20rem)] cursor-grab touch-none overflow-hidden rounded-sm border border-border-strong bg-surface-1 select-none active:cursor-grabbing"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
