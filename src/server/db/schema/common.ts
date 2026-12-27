@@ -163,6 +163,8 @@ export const PROFILE_LINK_URL_MAX = 500;
 export const VIDEO_PROVIDERS = ['youtube', 'vimeo'] as const;
 export const PROFILE_VIDEOS_MAX = 20;
 export const PROFILE_VIDEO_TITLE_MAX = 100;
+/** ADR 0102: the state of a video's thumbnail (video_thumbnail.status). */
+export const VIDEO_THUMBNAIL_STATUSES = ['ready', 'missing', 'failed'] as const;
 /**
  * ADR 0100: the books and articles catalogue. What a work is, how it is tied to a person (the person
  * wrote it, it is about them, it mentions them), and the longest of each field. One work is entered

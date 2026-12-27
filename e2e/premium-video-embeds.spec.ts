@@ -13,6 +13,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 
 import { getDb } from '../src/server/db';
+import { refreshVideoThumbnails } from '../src/server/services/video-thumbnails';
+import { demoRoom } from '../src/server/storage/photo';
 import { closeHelpers, giveOwnAddress, loadTestEnv } from './helpers/auth';
 import { apiPost, freshAccount } from './helpers/plans';
 import { signedIn } from './helpers/schools';
@@ -67,7 +69,19 @@ test('@premium a student adds video links; the player loads only on Play; staff 
     await expect(page.getByTestId('profile-videos-notice')).toBeVisible();
     await axeBothThemes(page, '/dashboard/profile with videos');
 
-    // The public profile: titles and Play links, and no player until Play.
+    // The worker's pass, with a stand-in for YouTube (a generated picture); Vimeo has none.
+    const picture = await demoRoom(7, 1280, 720);
+    const pass = await refreshVideoThumbnails(getDb(), {
+      fetcher: async (url) => (url.startsWith('https://i.ytimg.com/vi/abcDEF12345/') ? new Response(new Uint8Array(picture)) : new Response(null, { status: 404 })),
+    });
+    expect(pass.stored).toBe(1);
+
+    // The public profile: titles, thumbnails from this site and Play links, and nothing from a
+    // provider until Play.
+    const thirdParty: string[] = [];
+    page.on('request', (request) => {
+      if (/youtube|ytimg|vimeo/.test(new URL(request.url()).hostname)) thirdParty.push(request.url());
+    });
     await page.goto(`/people/${slug}`);
     const videos = page.getByTestId('profile-videos').getByTestId('profile-video');
     await expect(videos).toHaveCount(2);
@@ -75,6 +89,14 @@ test('@premium a student adds video links; the player loads only on Play; staff 
     await expect(page.locator('iframe')).toHaveCount(0);
     await expect(videos.first().getByTestId('profile-video-page')).toHaveAttribute('rel', 'nofollow ugc noopener noreferrer');
     await expect(videos.first().getByTestId('profile-video-page')).toHaveAttribute('href', 'https://www.youtube.com/watch?v=abcDEF12345');
+    await expect(videos.first().getByTestId('profile-video-page')).toHaveAttribute('target', '_blank');
+    const thumbnail = videos.first().getByTestId('profile-video-thumbnail');
+    await thumbnail.scrollIntoViewIfNeeded();
+    await expect(thumbnail.locator('img')).toHaveAttribute('src', /^\/api\/video-thumbnails\//);
+    await expect.poll(() => thumbnail.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(640);
+    await expect(videos.nth(1).getByTestId('profile-video-thumbnail')).toHaveCount(0);
+    await axeBothThemes(page, `/people/${slug} with a video thumbnail`);
+    expect(thirdParty).toEqual([]);
     await expect(page.getByTestId('profile-videos-moderation')).toHaveCount(0);
     const play = videos.first().getByTestId('profile-video-play');
     expect((await play.boundingBox())!.height).toBeGreaterThanOrEqual(44);

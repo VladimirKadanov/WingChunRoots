@@ -6,13 +6,13 @@
 
 import { lazy, Suspense, useSyncExternalStore } from 'react';
 
-import type { UploaderWords } from './record-photo-uploader';
+import type { UploaderProps } from './record-photo-uploader';
 
 const Uploader = lazy(() => import('./record-photo-uploader'));
 
 const subscribe = () => () => {};
 
-export function RecordPhotoUploadSlot(props: { formId: string; personId: string; slug: string; maxBytes: number; words: UploaderWords }) {
+export function RecordPhotoUploadSlot(props: UploaderProps) {
   const hydrated = useSyncExternalStore(
     subscribe,
     () => true,

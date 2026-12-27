@@ -10,7 +10,8 @@ import type { AdminT } from '@/components/admin/i18n/translate';
 import { FormMessage, fieldClassName, TextField } from '@/components/account/fields';
 import { TextAreaField } from '@/components/account/textarea-field';
 import { buttonVariants } from '@/components/ui/button-variants';
-import { PHOTO_WRONG_TYPE_MESSAGE, photoTooLargeMessage } from '@/lib/photo-messages';
+import { cx } from '@/lib/cx';
+import { PHOTO_CHANGED_MESSAGE, PHOTO_WRONG_TYPE_MESSAGE, photoTooLargeMessage } from '@/lib/photo-messages';
 import { type FormState, fieldId, IDLE, messageId } from '@/lib/form-state';
 import type { ArchiveMediaView } from '@/server/services/archive-media';
 import type { ArchiveRanksView } from '@/server/services/archive-ranks';
@@ -73,6 +74,9 @@ export function PublishSection({
   );
 }
 
+/** The list whose photos the script opens in "Choose the visible part" (ADR 0103). */
+const RECORD_PHOTO_LIST = 'record-photo-list';
+
 /** The record's photos: the profile photo first in the order kept, "Use as the profile photo", "Remove photo", and the uploader. */
 export function PhotosSection({ t, media, results }: { t: AdminT; media: ArchiveMediaView; results: { add: FormState | null; profile: FormState | null; remove: FormState | null; removeId: string | null } }) {
   return (
@@ -85,7 +89,7 @@ export function PhotosSection({ t, media, results }: { t: AdminT; media: Archive
       </p>
       {results.profile?.status === 'error' ? <FormMessage form={RECORD_PHOTO_PROFILE_FORM} state={results.profile} single /> : null}
       {media.photos.length > 0 ? (
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul id={RECORD_PHOTO_LIST} className="grid gap-4 sm:grid-cols-2">
           {media.photos.map((photo) => {
             const removeForm = `${RECORD_PHOTO_REMOVE_FORM}-${photo.id}`;
             const removeState = results.removeId === photo.id ? results.remove : null;
@@ -95,11 +99,17 @@ export function PhotosSection({ t, media, results }: { t: AdminT; media: Archive
                 <img src={photo.large} alt={photo.caption ?? ''} width={256} height={256} className="h-auto w-full max-w-64 rounded-sm bg-surface-2" loading="lazy" />
                 {photo.caption ? <p className="text-sm">{photo.caption}</p> : null}
                 {photo.isProfile ? (
-                  <p className="text-sm font-semibold" data-testid="record-profile-photo">
-                    {t('Profile photo')}
-                  </p>
+                  <>
+                    <p className="text-sm font-semibold" data-testid="record-profile-photo">
+                      {t('Profile photo')}
+                    </p>
+                    {/* ADR 0103: needs the script, which shows it (record-photo-uploader.tsx). */}
+                    <button type="button" hidden data-photo-adjust={photo.id} className={cx(buttonVariants({ variant: 'secondary', size: 'sm' }), 'justify-self-start [&[hidden]]:hidden')} data-testid="record-photo-adjust">
+                      {t('Adjust the visible part')}
+                    </button>
+                  </>
                 ) : (
-                  <form action={setRecordProfilePhotoAction.bind(null, IDLE)}>
+                  <form action={setRecordProfilePhotoAction.bind(null, IDLE)} data-photo-profile={photo.id}>
                     <input type="hidden" name="personId" value={media.personId} />
                     <input type="hidden" name="slug" value={media.slug} />
                     <input type="hidden" name="photoId" value={photo.id} />
@@ -127,25 +137,36 @@ export function PhotosSection({ t, media, results }: { t: AdminT; media: Archive
           })}
         </ul>
       ) : null}
-      {media.photos.length < media.photoMax ? (
-        <>
-          <PlainPhotoForm t={t} personId={media.personId} slug={media.slug} state={results.add ?? IDLE} />
-          <RecordPhotoUploadSlot
-            formId={RECORD_PHOTO_ADD_FORM}
-            personId={media.personId}
-            slug={media.slug}
-            maxBytes={RECORD_PHOTO_MAX_MB * 1024 * 1024}
-            words={{
-              choose: t('Choose a photo.'),
-              tooLarge: t('This file is larger than {mb} MB. Choose a smaller copy.', { mb: RECORD_PHOTO_MAX_MB }),
-              busy: t('Uploading…'),
-              failed: t('That did not work. Try again.'),
-              offline: t('The connection failed. Try again.'),
-              messages: { [PHOTO_WRONG_TYPE_MESSAGE]: t(PHOTO_WRONG_TYPE_MESSAGE), [photoTooLargeMessage(RECORD_PHOTO_MAX_MB)]: t(photoTooLargeMessage(RECORD_PHOTO_MAX_MB)) },
-            }}
-          />
-        </>
-      ) : null}
+      {media.photos.length < media.photoMax ? <PlainPhotoForm t={t} personId={media.personId} slug={media.slug} state={results.add ?? IDLE} /> : null}
+      <RecordPhotoUploadSlot
+        formId={RECORD_PHOTO_ADD_FORM}
+        listId={RECORD_PHOTO_LIST}
+        photos={media.photos}
+        personId={media.personId}
+        slug={media.slug}
+        maxBytes={RECORD_PHOTO_MAX_MB * 1024 * 1024}
+        words={{
+          choose: t('Choose a photo.'),
+          tooLarge: t('This file is larger than {mb} MB. Choose a smaller copy.', { mb: RECORD_PHOTO_MAX_MB }),
+          busy: t('Uploading…'),
+          failed: t('That did not work. Try again.'),
+          offline: t('The connection failed. Try again.'),
+          messages: { [PHOTO_CHANGED_MESSAGE]: t(PHOTO_CHANGED_MESSAGE), [PHOTO_WRONG_TYPE_MESSAGE]: t(PHOTO_WRONG_TYPE_MESSAGE), [photoTooLargeMessage(RECORD_PHOTO_MAX_MB)]: t(photoTooLargeMessage(RECORD_PHOTO_MAX_MB)) },
+          crop: {
+            title: t('Choose the visible part'),
+            hint: t('Drag the photo and zoom. The circle is the profile picture; the lineage cards show the whole square. Opening the picture still shows all of it.'),
+            zoom: t('Zoom'),
+            sliders: t('Move without dragging'),
+            across: t('Left to right'),
+            down: t('Top to bottom'),
+            cancel: t('Cancel'),
+            save: t('Save'),
+            saving: t('Saving…'),
+            close: t('Close'),
+            offline: t('The connection failed. Try again.'),
+          },
+        }}
+      />
     </section>
   );
 }

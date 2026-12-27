@@ -8,8 +8,8 @@ import { crc32 } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
 import { MAX_IMAGE_PIXELS } from './sanitize';
-import { demoPortrait, PhotoRefused, renderProfilePhoto } from './photo';
-import { containsAscii, imageFacts, jpegWithGps, orientedJpeg, pixelAt, plainImage, pngWithGps, TEST_EXIF_CAMERA } from './test-images';
+import { demoPortrait, PhotoRefused, renderProfilePhoto, renderVideoThumbnail } from './photo';
+import { bandedJpeg, containsAscii, imageFacts, jpegWithGps, orientedJpeg, pixelAt, plainImage, pngWithGps, TEST_EXIF_CAMERA } from './test-images';
 
 async function refusal(bytes: Uint8Array): Promise<string> {
   try {
@@ -106,5 +106,19 @@ describe('demoPortrait (D20)', () => {
     expect(Buffer.from(a).equals(Buffer.from(await demoPortrait(42)))).toBe(true);
     expect(Buffer.from(a).equals(Buffer.from(await demoPortrait(43)))).toBe(false);
     expect((await renderProfilePhoto(a)).side).toBe(512);
+  });
+});
+
+describe('renderVideoThumbnail (ADR 0102)', () => {
+  it('cuts a picture to 640 × 360, without black bands or metadata', async () => {
+    const out = await renderVideoThumbnail(await bandedJpeg());
+    expect(await imageFacts(out)).toMatchObject({ format: 'webp', width: 640, height: 360 });
+    for (const y of [3, 356]) expect((await pixelAt(out, 320, y))[0]).toBeGreaterThan(150);
+    expect(containsAscii(await renderVideoThumbnail(await jpegWithGps(1280, 720)), TEST_EXIF_CAMERA)).toBe(false);
+  });
+
+  it('refuses a placeholder and anything that is not a picture', async () => {
+    await expect(renderVideoThumbnail(await plainImage('jpeg', 120, 90))).rejects.toMatchObject({ reason: 'too_small' });
+    await expect(renderVideoThumbnail(new TextEncoder().encode('<html>'))).rejects.toMatchObject({ reason: 'not_image' });
   });
 });

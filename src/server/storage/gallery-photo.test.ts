@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { PHOTO_FULL_MAX_SIDE, PHOTO_RENDITION_MAX_BYTES } from '../db/schema/common';
 import { PhotoRefused, renderGalleryPhoto, renderSchoolLogo } from './photo';
-import { alphaAt, containsAscii, imageFacts, jpegWithGps, orientedJpeg, pixelAt, plainImage, pngWithGps, TEST_EXIF_CAMERA } from './test-images';
+import { alphaAt, containsAscii, imageFacts, jpegWithGps, orientedJpeg, pixelAt, plainImage, pngWithGps, TEST_EXIF_CAMERA, twoHalves } from './test-images';
 
 async function refusalOf(render: () => Promise<unknown>): Promise<string> {
   try {
@@ -72,6 +72,19 @@ describe('renderGalleryPhoto', () => {
     const [top, bottom] = [await pixelAt(rendered.full.bytes, 50, 20), await pixelAt(rendered.full.bytes, 50, 180)];
     expect(top[0]).toBeGreaterThan(200);
     expect(bottom[2]).toBeGreaterThan(200);
+  });
+
+  it('cuts the squares from the part its owner chose, upright, and keeps the whole photo (ADR 0103)', async () => {
+    const right = await renderGalleryPhoto(await twoHalves(), { x: 0.5, y: 0, size: 1 });
+    expect(right.side).toBe(200);
+    for (const x of [2, 197]) expect((await pixelAt(right.renditions[512], x, 100))[2]).toBeGreaterThan(200);
+    expect(right.full).toMatchObject({ width: 400, height: 200 });
+    expect((await pixelAt(right.full.bytes, 10, 100))[0]).toBeGreaterThan(200);
+    // Turned upright first: 100 x 200, red on top and blue below.
+    const below = await renderGalleryPhoto(await orientedJpeg(), { x: 0, y: 1, size: 1 });
+    for (const y of [4, 95]) expect((await pixelAt(below.renditions[512], 50, y))[2]).toBeGreaterThan(200);
+    // Never a square under the smallest rendition.
+    expect((await renderGalleryPhoto(await twoHalves(), { x: 0, y: 0, size: 0.01 })).side).toBe(96);
   });
 
   it('refuses what is not an image and a photo too small for its squares', async () => {

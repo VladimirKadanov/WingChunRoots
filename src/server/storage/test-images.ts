@@ -14,6 +14,12 @@ export async function plainImage(format: 'jpeg' | 'png' | 'webp', width = 64, he
   return new Uint8Array(buffer);
 }
 
+/** ADR 0102: a 480 × 360 JPEG as YouTube's, a 16:9 red picture between black bands. */
+export async function bandedJpeg(): Promise<Uint8Array<ArrayBuffer>> {
+  const canvas = sharp({ create: { width: 480, height: 360, channels: 3, background: '#000000' } });
+  return new Uint8Array(await canvas.composite([{ input: Buffer.from(await plainImage('png', 480, 270)) }]).jpeg().toBuffer());
+}
+
 /** The fictional camera name and GPS reference written into the test EXIF block. */
 export const TEST_EXIF_CAMERA = 'DemoCam';
 
@@ -132,6 +138,13 @@ export async function orientedJpeg(): Promise<Uint8Array> {
   const length = 2 + header.length + tiff.length;
   const app1 = new Uint8Array([0xff, 0xe1, length >> 8, length & 0xff, ...header, ...tiff]);
   return new Uint8Array([...jpeg.subarray(0, 2), ...app1, ...jpeg.subarray(2)]);
+}
+
+/** ADR 0103: a photo of 400 x 200: the left half red, the right half blue. */
+export async function twoHalves(): Promise<Uint8Array> {
+  const blue = await sharp({ create: { width: 200, height: 200, channels: 3, background: { r: 0, g: 0, b: 255 } } }).png().toBuffer();
+  const image = sharp({ create: { width: 400, height: 200, channels: 3, background: { r: 255, g: 0, b: 0 } } }).composite([{ input: blue, left: 200, top: 0 }]);
+  return new Uint8Array(await image.png().toBuffer());
 }
 
 /** M14: the colour of one pixel of an image, as [r, g, b]. */

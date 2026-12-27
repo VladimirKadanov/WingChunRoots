@@ -7,12 +7,13 @@
 //     `failOn: 'error'`; an animated image keeps its first frame;
 //   - `.rotate()` turns the pixels upright by the EXIF orientation first, so the photo stays
 //     upright once that tag is gone;
-//   - a centred square is cut from it and encoded again as WebP at every size of PHOTO_SIZES (no
+//   - a square, the part its owner chose (ADR 0103) or the centre, is cut from it and encoded again as WebP at every size of PHOTO_SIZES (no
 //     larger than the square itself: a small photo is never blown up); sharp copies no metadata
 //     (no EXIF with its GPS position, no XMP, IPTC, ICC or comment) unless asked, and it is not.
 
 import sharp from 'sharp';
 
+import { centredCrop, cropRect, type PhotoCrop } from '../../lib/photo-crop';
 import { PHOTO_FULL_MAX_SIDE, PHOTO_MIN_SIDE, PHOTO_RENDITION_MAX_BYTES, PHOTO_SIZES } from '../db/schema/common';
 import { ImageRefused, MAX_IMAGE_PIXELS, sniffMime } from './sanitize';
 
@@ -44,10 +45,10 @@ export interface RenderedPhoto {
 const SWAPS = new Set([5, 6, 7, 8]);
 
 /**
- * The upload as it is stored: sniffed, decoded under the pixel limit, turned upright, cropped to a
- * centred square and encoded as WebP at each size, without any metadata. Throws PhotoRefused.
+ * The upload as it is stored: sniffed, decoded under the pixel limit, turned upright, cropped to
+ * the chosen square (`crop`, shares of the upright photo; the centred square without one) and encoded as WebP at each size, without any metadata. Throws PhotoRefused.
  */
-export async function renderProfilePhoto(bytes: Uint8Array): Promise<RenderedPhoto> {
+export async function renderProfilePhoto(bytes: Uint8Array, crop: PhotoCrop | null = null): Promise<RenderedPhoto> {
   const mime = sniffMime(bytes);
   if (mime === null || mime === 'application/pdf') throw new PhotoRefused('not_image');
   const open = () => sharp(bytes, { failOn: 'error', limitInputPixels: MAX_IMAGE_PIXELS, animated: false });
@@ -63,17 +64,19 @@ export async function renderProfilePhoto(bytes: Uint8Array): Promise<RenderedPho
   } catch (error) {
     throw refusal(error);
   }
-  const square = Math.min(width, height);
-  if (square < PHOTO_MIN_SIDE) throw new PhotoRefused('too_small');
+  if (Math.min(width, height) < PHOTO_MIN_SIDE) throw new PhotoRefused('too_small');
+  const square = cropRect(crop ?? centredCrop(width, height), width, height);
   const largest = PHOTO_SIZES[PHOTO_SIZES.length - 1]!;
-  const side = Math.min(square, largest);
+  const side = Math.min(square.side, largest);
   const renditions = {} as Record<PhotoSize, Uint8Array>;
   try {
     for (const size of PHOTO_SIZES) {
       const target = Math.min(size, side);
       const out = await open()
+        // Upright first, then the square: the order of the calls is the order of the work.
         .rotate()
-        .resize(target, target, { fit: 'cover', position: 'centre' })
+        .extract({ left: square.left, top: square.top, width: square.side, height: square.side })
+        .resize(target, target, { fit: 'fill' })
         .toColourspace('srgb')
         .webp({ quality: 82, effort: 4 })
         .toBuffer();
@@ -125,13 +128,13 @@ const FULL_ENCODINGS: readonly (readonly [number, number])[] = [
 
 /**
  * M16 (docs/adr/0019-galleries.md): a photo of a person's gallery or of a school's training room:
- * the centred squares of renderProfilePhoto (so any gallery photo can become the profile photo and
+ * the squares of renderProfilePhoto (of `crop`, or centred) (so any gallery photo can become the profile photo and
  * the grid shows squares), and the whole photo, upright, at most PHOTO_FULL_MAX_SIDE on its longer
  * side and never enlarged, for the viewer. Every rendition is encoded again as WebP; sharp copies
  * no metadata, so no EXIF (and no GPS position), XMP, IPTC or ICC survives in any of them.
  */
-export async function renderGalleryPhoto(bytes: Uint8Array): Promise<RenderedGalleryPhoto> {
-  const squares = await renderProfilePhoto(bytes);
+export async function renderGalleryPhoto(bytes: Uint8Array, crop: PhotoCrop | null = null): Promise<RenderedGalleryPhoto> {
+  const squares = await renderProfilePhoto(bytes, crop);
   const { width, height } = await uprightSize(bytes);
   const scale = Math.min(1, PHOTO_FULL_MAX_SIDE / Math.max(width, height));
   try {
@@ -184,6 +187,31 @@ export async function renderSchoolLogo(bytes: Uint8Array): Promise<RenderedPhoto
     throw refusal(error);
   }
   return { side, renditions };
+}
+
+/** ADR 0102: the size of a stored video thumbnail (16:9). */
+export const VIDEO_THUMBNAIL_WIDTH = 640;
+export const VIDEO_THUMBNAIL_HEIGHT = 360;
+
+/**
+ * ADR 0102: a video's thumbnail as it is stored: the provider's picture, sniffed and decoded under
+ * the pixel limit, cut to 16:9 from its centre (YouTube's 4:3 pictures lose their black bands) and
+ * encoded again as one WebP of 640 × 360, without any metadata. Throws PhotoRefused.
+ */
+export async function renderVideoThumbnail(bytes: Uint8Array): Promise<Uint8Array> {
+  const { width } = await uprightSize(bytes);
+  if (width < 320) throw new PhotoRefused('too_small');
+  try {
+    const out = await openImage(bytes)
+      .rotate()
+      .resize(VIDEO_THUMBNAIL_WIDTH, VIDEO_THUMBNAIL_HEIGHT, { fit: 'cover', position: 'centre' })
+      .toColourspace('srgb')
+      .webp({ quality: 82, effort: 4 })
+      .toBuffer();
+    return new Uint8Array(out);
+  } catch (error) {
+    throw refusal(error);
+  }
 }
 
 function refusal(error: unknown): PhotoRefused {
