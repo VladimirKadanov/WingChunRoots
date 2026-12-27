@@ -1652,6 +1652,9 @@ test.describe('focus and selection (ADR 0054)', () => {
     const name = (await nodeOf(page, chosen).locator('[lang="und-Latn"]').first().textContent())!.trim();
     // Offered for anyone in the Lineage view; "Open profile" is the second action beside it.
     await expect(panel.getByRole('button', { name: 'Show their tree' })).toBeVisible();
+    // On a phone the panel opens in two steps (the graph's frame loses 107 px, then 30 px more), and
+    // the view moves the person up with each: where they are is read once it is at rest.
+    await settledView(page);
     const before = (await nodeOf(page, chosen).boundingBox())!;
 
     await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Person' }).click();
