@@ -32,8 +32,8 @@ export const photoDetailsSchema = z.object({
 export type PhotoDetailsDto = z.infer<typeof photoDetailsSchema>;
 
 /**
- * A photo of a person's gallery: also whether it is the profile photo, the part of the whole photo
- * its squares show, as shares of it, null for the centred square (ADR 0103), and its details (ADR 0104).
+ * A photo of a person's gallery: also whether it is the profile photo, and (ADR 0103) the part of
+ * the whole photo its squares show, as shares of it; null for the centred square; and its details (ADR 0104).
  */
 export const personGalleryPhotoSchema = galleryPhotoSchema.extend({
   isProfile: z.boolean(),

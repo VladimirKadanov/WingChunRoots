@@ -37,9 +37,9 @@ import { requireArchiveEditor } from './archive-editor';
 import type { RequestMeta } from './context';
 import { ServiceError } from './errors';
 import { galleryPhotoDto, galleryPhotoDtos, galleryRows } from './gallery';
+import { cropColumns, type CutAgain, deleteFiles, fileBytes, photoCropInput, putRenditions, refusalMessage, sha256, withNewCut } from './photos';
 import { enqueue } from '../jobs/outbox';
 import { QUEUE } from '../jobs/queues';
-import { cropColumns, type CutAgain, deleteFiles, fileBytes, photoCropInput, putRenditions, refusalMessage, sha256, withNewCut } from './photos';
 import { cleanVideos, type ProfileVideo, videoPageUrl, videosOf } from './videos';
 
 /** The most photos a record kept by the archive holds (the profile photo among them), as Professional Sifu's allowance. */

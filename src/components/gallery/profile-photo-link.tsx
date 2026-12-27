@@ -6,10 +6,9 @@
 
 import { type ReactNode, Suspense, useState } from 'react';
 
-import type { GalleryPhotoDto } from '@/server/dto/gallery';
-import { GalleryViewer, loadViewer } from './gallery-grid';
+import { GalleryViewer, loadViewer, type ViewerPhoto } from './gallery-grid';
 
-export function ProfilePhotoLink({ photos, index, name, children }: { photos: readonly GalleryPhotoDto[]; index: number; name: string; children: ReactNode }) {
+export function ProfilePhotoLink({ photos, index, name, children }: { photos: readonly ViewerPhoto[]; index: number; name: string; children: ReactNode }) {
   const [open, setOpen] = useState<number | null>(null);
   const [loaded, setLoaded] = useState(false);
   return (

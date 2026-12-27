@@ -7,7 +7,7 @@ import { THEME_COLOR } from '../src/design/theme';
 import { THEME_COOKIE } from '../src/design/tokens';
 import { closeHelpers, signInForRoute } from './helpers/auth';
 import { expectNoAxeViolations, openInTheme, resolvedTheme } from './helpers/ui';
-import { ROUTES, THEMES } from './routes';
+import { ROUTES_BY_ACCOUNT, THEMES } from './routes';
 
 test.afterAll(closeHelpers);
 
@@ -130,10 +130,7 @@ test.describe('@M00b phone layout', () => {
     const top = emulated ? insets.top : 0;
     const bottom = PHONE.height - (emulated ? insets.bottom : 0);
 
-    // Every route, grouped by account: each return to a staff account waits for a fresh TOTP code (up
-    // to 30 s), and with the order of routes.ts those waits outgrew the timeout on mobile-webkit.
-    const routes = [...ROUTES].sort((a, b) => (a.signInAs ?? '').localeCompare(b.signInAs ?? ''));
-    for (const route of routes) {
+    for (const route of ROUTES_BY_ACCOUNT) {
       await signInForRoute(page, route);
       const response = await page.goto(route.path);
       expect(response?.status(), route.path).toBe(route.status);
@@ -247,7 +244,7 @@ test('@M00b fonts are self-hosted (no requests to fonts.googleapis.com or fonts.
   page.on('request', (request) => requests.push(request.url()));
   const origin = new URL(baseURL!).origin;
 
-  for (const route of ROUTES) {
+  for (const route of ROUTES_BY_ACCOUNT) {
     await signInForRoute(page, route);
     await page.goto(route.path);
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
