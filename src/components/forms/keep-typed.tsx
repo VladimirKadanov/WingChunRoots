@@ -1,4 +1,5 @@
 'use client';
+'use no memo';
 
 // Keeps what was typed in the other forms of the element it is put in, and says so
 // (./keep-typed-fields.ts, loaded after hydration: the pages are at their JavaScript budget).

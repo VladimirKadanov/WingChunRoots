@@ -34,7 +34,8 @@ import { PartsSection } from './record-parts';
 import { BibliographyEditor } from '@/components/bibliography/bibliography-editor';
 import { addFormId, authorFormId, editFormId, SEARCH_PARAM, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
 import type { FormState } from '@/lib/form-state';
-import { ArchiveForm, TakeDownForm } from '../../forms';
+import { ArchiveForm } from '../../record-forms';
+import { TakeDownForm } from '../../take-down-form';
 import { translateState } from '../../text';
 import { loadErrorWords } from '@/components/admin/i18n/load-error-words';
 
