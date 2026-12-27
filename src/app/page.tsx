@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
 import { BrandSeal } from '@/components/brand/brand-mark';
 import { HomeAccountLine, VisitorAccountLine } from '@/components/home/home-account';
-import { ArrowRightIcon, LineageIcon, LockIcon, PinIcon } from '@/components/icons';
+import { ArrowRightIcon, BookIcon, LineageIcon, LockIcon, PinIcon } from '@/components/icons';
 import { ComingUpFallback, HomeComingUp } from '@/components/home/home-coming-up';
 import { HeroFallback, HomeHero } from '@/components/home/home-hero';
 import { HomeLineages } from '@/components/home/home-lineages';
@@ -159,6 +159,19 @@ export default function HomePage() {
               <span className="grid min-w-0 flex-1">
                 <span className="font-medium">Explore the lineages</span>
                 <span className="text-sm text-fg-muted">The graph and the list of every verified line</span>
+              </span>
+              <ArrowRightIcon size={18} className="shrink-0 text-fg-subtle" />
+            </Link>
+            {/* Owner request 2026-12-27: the Library is a rail item only, so phones reach it from here. */}
+            <Link
+              href="/library"
+              data-testid="home-library"
+              className="flex min-h-14 items-center gap-3 rounded-sm border border-border-subtle bg-surface-1 px-4 py-3 text-fg transition-colors duration-(--duration-fast) hover:border-fg-muted"
+            >
+              <BookIcon size={22} className="shrink-0 text-fg-muted" />
+              <span className="grid min-w-0 flex-1">
+                <span className="font-medium">Library</span>
+                <span className="text-sm text-fg-muted">Books and articles about the people in the lineages</span>
               </span>
               <ArrowRightIcon size={18} className="shrink-0 text-fg-subtle" />
             </Link>
