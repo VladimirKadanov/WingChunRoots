@@ -25,6 +25,8 @@ const serverEnv = {
   WCR_TEST_FAULTS: 'lineage-once,person-once',
   BACKUP_DIR: 'test-results/backups',
   ADMIN_DEFAULT_LANGUAGE: 'en',
+  // ADR 0102: no test reaches YouTube or Vimeo; the video spec stores its thumbnail itself.
+  VIDEO_THUMBNAILS: 'off',
 };
 // So the run stops at once with "run `pnpm build:e2e` first" when the build in .next is missing or
 // deployable (`pnpm build`), instead of at the web server with a bare exit code (e2e/build-check.ts).

@@ -38,6 +38,7 @@ import { openOrganizationPhoto } from './services/organization-photos';
 import { openBibliographyCover } from './services/bibliography-covers';
 import { openPhoto, photoEtag } from './services/photos';
 import { openSchoolPhoto } from './services/school-photos';
+import { openVideoThumbnail } from './services/video-thumbnails';
 import { type ObjectStore, StorageError } from './storage';
 
 export const PUBLIC_PHOTO_CACHE = 'public, no-cache';
@@ -73,9 +74,10 @@ export interface PhotoRequestOptions {
    * the same headers and read rules. M17: an event's poster (GET /api/event-posters/...). M19: a
    * passport's certificate (GET /api/certificates/...), from the private store. ADR 0052: an
    * organization's logo or banner (GET /api/organization-photos/...). ADR 0101: a book's or an
-   * article's cover (GET /api/bibliography-covers/...).
+   * article's cover (GET /api/bibliography-covers/...). ADR 0102: the thumbnail of a profile video
+   * (GET /api/video-thumbnails/...).
    */
-  kind?: 'person' | 'school' | 'event' | 'certificate' | 'organization' | 'bibliography';
+  kind?: 'person' | 'school' | 'event' | 'certificate' | 'organization' | 'bibliography' | 'video';
 }
 
 export async function handlePhotoRequest(
@@ -97,7 +99,9 @@ export async function handlePhotoRequest(
               ? openCertificate
               : options.kind === 'bibliography'
                 ? openBibliographyCover
-                : openPhoto;
+                : options.kind === 'video'
+                  ? openVideoThumbnail
+                  : openPhoto;
     const photo = await open(principal, address, options.store, {
       ifNoneMatch: request.headers.get('if-none-match'),
       timeoutMs: options.timeoutMs,
