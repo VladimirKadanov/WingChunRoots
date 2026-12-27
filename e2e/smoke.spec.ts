@@ -129,7 +129,10 @@ test.describe('@M00b phone layout', () => {
     const top = emulated ? insets.top : 0;
     const bottom = PHONE.height - (emulated ? insets.bottom : 0);
 
-    for (const route of ROUTES) {
+    // Every route, grouped by account: each return to a staff account waits for a fresh TOTP code (up
+    // to 30 s), and with the order of routes.ts those waits outgrew the timeout on mobile-webkit.
+    const routes = [...ROUTES].sort((a, b) => (a.signInAs ?? '').localeCompare(b.signInAs ?? ''));
+    for (const route of routes) {
       await signInForRoute(page, route);
       const response = await page.goto(route.path);
       expect(response?.status(), route.path).toBe(route.status);
