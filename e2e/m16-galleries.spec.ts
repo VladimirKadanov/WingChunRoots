@@ -16,6 +16,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { jpegWithGps, plainImage } from '../src/server/storage/test-images';
 import { closeHelpers, giveOwnAddress, loadTestEnv, signInAs } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { apiPost, freshAccount } from './helpers/plans';
 import { approveListing, freshContext, pendingListing, signedIn } from './helpers/schools';
 import { expectNoAxeViolations, switchColorScheme } from './helpers/ui';
@@ -98,7 +99,7 @@ test('@M16 an owner adds a photo with the keyboard, captions it, meets the Free 
   // Asked first: the photo is removed only by the second button.
   await page.getByTestId('gallery-remove').click();
   await expect(page.getByTestId('gallery-item')).toHaveCount(1);
-  await page.getByTestId('gallery-remove-confirm').click();
+  await confirmYes(page, 'Remove the photo?');
   await expect(page.getByTestId('gallery-status')).toHaveText('Photo removed. You have no profile photo now.');
   await expect(page.getByTestId('gallery-item')).toHaveCount(0);
   await expect(page.getByTestId('upgrade-prompt')).toHaveCount(0);

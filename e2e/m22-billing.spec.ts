@@ -20,6 +20,7 @@ import { sql } from 'drizzle-orm';
 
 import { getDb } from '../src/server/db';
 import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { apiPost, freshAccount } from './helpers/plans';
 import { sifuAccount, signedIn, visible } from './helpers/schools';
 import { expectNoAxeViolations, switchColorScheme } from './helpers/ui';
@@ -128,6 +129,7 @@ test('@M22 a Sifu pays Professional Sifu in test mode, cancels, and keeps its re
   // Cancel at the end of the period: the plan stays until then.
   await page.goto('/account/plan');
   await visible(page.getByTestId('billing-subscription')).getByRole('button', { name: 'Cancel at the end of the period' }).click();
+  await confirmYes(page);
   await expect(visible(page.getByTestId('subscription-status')).first()).toContainText('Cancels at the period end');
   await expect(visible(page.getByTestId('billing-plan'))).toContainText('Professional Sifu');
   await expect(visible(page.getByRole('button', { name: 'Resume the subscription' }))).toBeVisible();

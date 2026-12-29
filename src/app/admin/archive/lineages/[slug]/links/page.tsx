@@ -18,6 +18,7 @@ import { LoadError } from '@/components/account/load-error';
 import { PageRedirect } from '@/components/account/page-redirect';
 import { getAdminT } from '@/components/admin/i18n/server';
 import type { AdminT } from '@/components/admin/i18n/translate';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { OutcomeNote } from '@/components/relationships/parts';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { guardRoute } from '@/server/auth/web';
@@ -370,13 +371,20 @@ export default async function ArchiveLinksPage({ params, searchParams }: { param
             {selected.endable ? (
               <div className="grid gap-2 border-t border-border-subtle pt-4">
                 <p className="text-sm text-fg-muted">{t('Entered by mistake? End it with a reason.')}</p>
-                <EndLinkForm
-                  relationshipId={selected.id}
-                  slug={list.lineage.slug}
-                  idempotencyKey={randomUUID()}
-                  initial={endResult?.values?.relationshipId === selected.id ? endResult : null}
-                  fromLinks
-                />
+                <ConfirmFirst
+                  title={t('End this link?')}
+                  text={t('It leaves the lineage and both profiles, and cannot be opened again. Your reason is kept.')}
+                  yes={t('End the link')}
+                  no={t('Go back')}
+                >
+                  <EndLinkForm
+                    relationshipId={selected.id}
+                    slug={list.lineage.slug}
+                    idempotencyKey={randomUUID()}
+                    initial={endResult?.values?.relationshipId === selected.id ? endResult : null}
+                    fromLinks
+                  />
+                </ConfirmFirst>
               </div>
             ) : selected.status === 'revoked' ? (
               // Walkthrough 2026-12-11 (ADR 0093): what the ending recorded, and the way to bring the link back.

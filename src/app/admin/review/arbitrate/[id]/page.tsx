@@ -17,6 +17,7 @@ import { reviewLoadError } from '@/app/admin/review/load-error-text';
 import { PageRedirect } from '@/components/account/page-redirect';
 import { getAdminT } from '@/components/admin/i18n/server';
 import type { AdminT } from '@/components/admin/i18n/translate';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { PeriodLines, PersonName, RelationshipBadge } from '@/components/relationships/parts';
 import { guardRoute } from '@/server/auth/web';
 import { readFormResult } from '@/server/forms/flash';
@@ -144,7 +145,14 @@ export default async function ArbitratePage({ params, searchParams }: { params: 
             {refusal}
           </p>
         ) : (
-          <ArbitrateForm relationshipId={view.id} idempotencyKey={randomUUID()} initial={initial} />
+          <ConfirmFirst
+            title={t('Set this link in arbitration?')}
+            text={t('Both people are told and read your reason. The link stays disputed until the case is decided.')}
+            yes={t('Set in arbitration')}
+            no={t('Go back')}
+          >
+            <ArbitrateForm relationshipId={view.id} idempotencyKey={randomUUID()} initial={initial} />
+          </ConfirmFirst>
         )}
       </div>
     </Frame>

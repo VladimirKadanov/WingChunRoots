@@ -14,6 +14,7 @@ import { sql } from 'drizzle-orm';
 
 import { getDb } from '../src/server/db';
 import { closeHelpers, giveOwnAddress, loadTestEnv } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { apiPost, freshAccount } from './helpers/plans';
 import { signedIn } from './helpers/schools';
 import { expectNoAxeViolations, switchColorScheme } from './helpers/ui';
@@ -91,6 +92,7 @@ test('@premium a student writes a longer biography and adds links; staff remove 
     await moderation.getByLabel('Link', { exact: true }).selectOption({ label: 'Demo training diary (diary.example.test)' });
     await moderation.getByLabel('Reason').fill('Demo: the address no longer belongs to the member.');
     await moderation.getByTestId('profile-link-remove-submit').click();
+    await confirmYes(moderation.page());
     await expect(admin.page.getByTestId('profile-link-removed')).toHaveText('The link was removed. Its owner was told why.');
     await expect(admin.page.getByTestId('profile-links').getByTestId('profile-link')).toHaveCount(1);
 

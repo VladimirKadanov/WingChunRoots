@@ -51,6 +51,16 @@ const WORKS_DONE: Readonly<Record<string, string>> = {
   untied: 'The work is off your profile. It stays in the catalogue.',
 };
 
+/** The editor's long texts: rendered from here, so the route's JavaScript does not carry them. */
+const EDITOR_HINTS = {
+  namesHint:
+    'Add your name in every script people may search for. One name in Latin letters is your display name; the others, such as Chinese characters, Jyutping, pinyin or Cyrillic, are optional and help people find you.',
+  visibilityHint:
+    'A private profile is seen only by the people involved in your links and by the reviewers. A public profile appears in search and on its own page. A confirmed link is shown publicly only when both people in it have chosen this; until then you still see it on your dashboard. You can change this at any time; unticking it also withdraws your consent to publication.',
+  schoolHint:
+    'Your school’s page can list its members. You appear there only if you tick this and your profile is public, at the schools where a confirmed teacher of yours teaches or that your training names.',
+};
+
 export default async function ProfilePage({ searchParams }: { searchParams: Search }) {
   const guard = await guardRoute('/dashboard/profile');
   if (guard.redirectTo) return <PageRedirect to={guard.redirectTo} />;
@@ -140,6 +150,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
             initialValues={initialValues}
             options={options}
             publicSlug={profile.visibility === 'public' ? profile.slug : null}
+            hints={EDITOR_HINTS}
             initial={await readFormResult('profile', query.outcome)}
           />
         </div>

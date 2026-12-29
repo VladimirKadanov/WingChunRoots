@@ -14,6 +14,7 @@ import type { ReactNode } from 'react';
 import { LoadError } from '@/components/account/load-error';
 import { BILLING_LOAD_ERROR } from '@/components/account/load-errors/billing';
 import { SubscriptionStatusTag } from '@/components/billing/status';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { CheckIcon } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { formatDay } from '@/lib/dates';
@@ -138,7 +139,13 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
                 </dl>
                 {sub.canReplaceCard ? <ReplaceCardForm subscriptionId={sub.id} unpaid={sub.status === 'past_due'} initial={replaceCardState} /> : null}
                 {sub.canCancel ? (
-                  <CancelForm subscriptionId={sub.id} planName={sub.planName} until={formatDay(sub.accessUntil ?? sub.currentPeriodEnd)} initial={cancelState} />
+                  <ConfirmFirst
+                    title={`Cancel ${sub.planName}?`}
+                    text={`You keep ${sub.planName} until ${formatDay(sub.accessUntil ?? sub.currentPeriodEnd)}. After that your account has its free plan. Until that day you can resume the plan on this page.`}
+                    yes="Cancel the plan"
+                  >
+                    <CancelForm subscriptionId={sub.id} planName={sub.planName} until={formatDay(sub.accessUntil ?? sub.currentPeriodEnd)} initial={cancelState} />
+                  </ConfirmFirst>
                 ) : null}
                 {sub.canResume ? <ResumeForm subscriptionId={sub.id} initial={resumeState} /> : null}
                 <SubscriptionChanges sub={sub} results={changeResults} cancelChangeResult={cancelChangeState} />

@@ -28,6 +28,7 @@
 // of a living person (claimProfileHref), to /people/<slug>/claim. Plain words: the eyebrow says
 // "Profile"; an unclaimed record and a teacher row marked "Cross-lineage" get a one-line hint.
 
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { BioText } from '@/components/people/bio-text';
 import { bioPlainText } from '@/lib/bio-format';
 import type { Metadata } from 'next';
@@ -619,7 +620,13 @@ export default async function PersonPage({ params, searchParams }: Props) {
                   <h3 id="passport-moderation" className="font-display text-lg">
                     Moderation
                   </h3>
-                  <PassportRemoveForm slug={profile.slug} entries={removable} initial={removeOutcome} />
+                  <ConfirmFirst
+                    title="Remove this entry?"
+                    text="It is shown to nobody afterwards and cannot be put back here. The passport’s owner reads your reason."
+                    yes="Remove the entry"
+                  >
+                    <PassportRemoveForm slug={profile.slug} entries={removable} initial={removeOutcome} />
+                  </ConfirmFirst>
                 </section>
               ) : null}
             </>

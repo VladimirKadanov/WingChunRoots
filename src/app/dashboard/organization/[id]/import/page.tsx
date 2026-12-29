@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { LoadError } from '@/components/account/load-error';
 import { ORGANIZATION_LOAD_ERRORS } from '@/components/account/organization-load-error-text';
 import { PageRedirect } from '@/components/account/page-redirect';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { OutcomeNote, PersonName } from '@/components/relationships/parts';
 import { DownloadIcon } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button-variants';
@@ -163,16 +164,22 @@ export default async function ImportPage({ params, searchParams }: Props) {
                   </span>
                 </span>
                 {c.status === 'claimed_by_organization' ? (
-                  <ToolButton
-                    kind="claim"
-                    formId={claimForm(c.id)}
-                    hidden={{ organizationId: org.id, claimId: c.id }}
-                    label="Withdraw"
-                    pendingLabel="Withdrawing…"
-                    initial={c.initial}
-                    testId="organization-claim-withdraw"
-                    context={c.student?.name.value ?? 'claim'}
-                  />
+                  <ConfirmFirst
+                    title="Withdraw this claim?"
+                    text="The organization no longer states this teacher for the member. This cannot be undone here."
+                    yes="Withdraw the claim"
+                  >
+                    <ToolButton
+                      kind="claim"
+                      formId={claimForm(c.id)}
+                      hidden={{ organizationId: org.id, claimId: c.id }}
+                      label="Withdraw"
+                      pendingLabel="Withdrawing…"
+                      initial={c.initial}
+                      testId="organization-claim-withdraw"
+                      context={c.student?.name.value ?? 'claim'}
+                    />
+                  </ConfirmFirst>
                 ) : null}
               </li>
             ))}

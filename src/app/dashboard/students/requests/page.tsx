@@ -24,6 +24,7 @@ import { STUDENT_REQUESTS_LOAD_ERROR } from '@/components/account/load-errors/st
 import { FormMessage } from '@/components/account/fields';
 import { HowThisWorks } from '@/components/account/how-this-works';
 import { PageRedirect } from '@/components/account/page-redirect';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { StartAsSifu } from '@/components/dashboard/start-as-sifu';
 import { NameText } from '@/components/account/person-names';
 import { UPGRADE_CLOSED_PARAM, UPGRADE_OPEN_PARAM, UPGRADE_SUMMARY_ID } from '@/components/plans/form-ids';
@@ -279,15 +280,21 @@ export default async function StudentRequestsPage({ searchParams }: { searchPara
                               />
                             ) : null}
                             {view.can.reject ? (
-                              <DeclineForm
-                                action={rejectRequestAction}
-                                relationshipId={view.id}
-                                idempotencyKey={randomUUID()}
-                                who={who}
-                                reasons={REASONS}
-                                fixedId={rejectForm(view.id)}
-                                initial={rejectResult?.values?.relationshipId === view.id ? rejectResult : null}
-                              />
+                              <ConfirmFirst
+                                title="Decline this request?"
+                                text={`${who} reads your reason and may correct the request and send it again.`}
+                                yes="Decline the request"
+                              >
+                                <DeclineForm
+                                  action={rejectRequestAction}
+                                  relationshipId={view.id}
+                                  idempotencyKey={randomUUID()}
+                                  who={who}
+                                  reasons={REASONS}
+                                  fixedId={rejectForm(view.id)}
+                                  initial={rejectResult?.values?.relationshipId === view.id ? rejectResult : null}
+                                />
+                              </ConfirmFirst>
                             ) : null}
                           </div>
                         </td>
@@ -321,15 +328,21 @@ export default async function StudentRequestsPage({ searchParams }: { searchPara
                     <div className="grid content-start justify-items-start gap-2 sm:justify-items-end">
                       <RelationshipBadge view={view} />
                       {view.can.end ? (
-                        <EndTrainingForm
-                          action={endTrainingAction}
-                          relationshipId={view.id}
-                          idempotencyKey={randomUUID()}
-                          who={view.student.name.value}
-                          page="students"
-                          fixedId={endForm(view.id)}
-                          initial={endResult?.values?.relationshipId === view.id ? endResult : null}
-                        />
+                        <ConfirmFirst
+                          title={`End the training with ${view.student.name.value}?`}
+                          text="The link stays in the history as a former one. You cannot open it again yourself."
+                          yes="End the training"
+                        >
+                          <EndTrainingForm
+                            action={endTrainingAction}
+                            relationshipId={view.id}
+                            idempotencyKey={randomUUID()}
+                            who={view.student.name.value}
+                            page="students"
+                            fixedId={endForm(view.id)}
+                            initial={endResult?.values?.relationshipId === view.id ? endResult : null}
+                          />
+                        </ConfirmFirst>
                       ) : null}
                     </div>
                     <NotPublicNote view={view} publish={<PublishProfileForm action={showProfilePubliclyAction} page="students" />} />

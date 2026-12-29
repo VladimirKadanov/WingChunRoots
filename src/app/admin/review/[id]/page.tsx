@@ -23,6 +23,7 @@ import type { AdminT } from '@/components/admin/i18n/translate';
 import { LoadError } from '@/components/account/load-error';
 import { reviewLoadError } from '@/app/admin/review/load-error-text';
 import { PageRedirect } from '@/components/account/page-redirect';
+import { ConfirmFirst, confirmFirst } from '@/components/confirm/confirm-first';
 import { PersonAvatar } from '@/components/lineage/person-avatar';
 import { OutcomeNote, PeriodLines, PersonName, RelationshipBadge } from '@/components/relationships/parts';
 import { formatSize } from '@/lib/file-size';
@@ -328,7 +329,14 @@ export default async function ReviewCasePage({ params, searchParams }: { params:
           <Section id="photo" title={t('Profile photo')}>
             <PersonAvatar name={view.subject!.person!.name.value} photo={photo.photo} size="lg" />
             <div className="max-w-[40rem]">
-              <RemovePhotoForm caseId={view.id} slug={subjectSlug} initial={photoResult} />
+              <ConfirmFirst
+                title={t('Remove this photo?')}
+                text={t('Its files are deleted for good.')}
+                yes={t('Remove photo')}
+                no={t('Go back')}
+              >
+                <RemovePhotoForm caseId={view.id} slug={subjectSlug} initial={photoResult} />
+              </ConfirmFirst>
             </div>
           </Section>
         ) : null}
@@ -341,7 +349,14 @@ export default async function ReviewCasePage({ params, searchParams }: { params:
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={p.large} alt={p.caption ?? t('Gallery photo {n}', { n: i + 1 })} width={128} height={128} className="size-32 rounded-sm border border-border-strong object-cover" />
                   <div className="max-w-[40rem]">
-                    <RemoveGalleryPhotoForm caseId={view.id} photoId={p.id} kind="person" initial={initialFor(galleryResult, p.id)} />
+                    <ConfirmFirst
+                      title={t('Remove this photo?')}
+                      text={t('Its files are deleted for good.')}
+                      yes={t('Remove photo')}
+                      no={t('Go back')}
+                    >
+                      <RemoveGalleryPhotoForm caseId={view.id} photoId={p.id} kind="person" initial={initialFor(galleryResult, p.id)} />
+                    </ConfirmFirst>
                   </div>
                 </li>
               ))}
@@ -357,7 +372,14 @@ export default async function ReviewCasePage({ params, searchParams }: { params:
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={p.src} alt={p.label} width={128} height={128} className="size-32 rounded-sm border border-border-strong bg-surface-1 object-contain" />
                   <div className="max-w-[40rem]">
-                    <RemoveGalleryPhotoForm caseId={view.id} photoId={p.id} kind="school" initial={initialFor(schoolPhotoResult, p.id)} />
+                    <ConfirmFirst
+                      title={t('Remove this photo?')}
+                      text={t('Its files are deleted for good.')}
+                      yes={t('Remove photo')}
+                      no={t('Go back')}
+                    >
+                      <RemoveGalleryPhotoForm caseId={view.id} photoId={p.id} kind="school" initial={initialFor(schoolPhotoResult, p.id)} />
+                    </ConfirmFirst>
                   </div>
                 </li>
               ))}
@@ -505,8 +527,22 @@ export default async function ReviewCasePage({ params, searchParams }: { params:
             </div>
           ) : null}
           <div className="grid max-w-[40rem] gap-3">
-            {view.can.verify ? <DecideForm caseId={view.id} decision="verify" idempotencyKey={randomUUID()} initial={verifyResult} text={decisions.verify} schoolVersion={view.school?.version ?? null} organizationVersion={view.organization?.version ?? null} takeDownOption={view.kind === 'profile_report' && view.subject?.takeDown?.allowed === true && !view.subject.takeDown.held} lifeStatusChoice={view.kind === 'historical_claim' && view.teacherRecord?.lifeStatus === 'unknown' ? lifeStatusChoice(t) : undefined} identityOption={view.identity && !view.identity.reportedSuspended ? { name: 'suspend', label: t('Also suspend the account that held the profile'), hint: t('Suggested. Untick it when the account looks like a mistake rather than an impostor. You can lift a suspension from the account page.') } : undefined} /> : null}
-            {view.can.reject ? <DecideForm caseId={view.id} decision="reject" idempotencyKey={randomUUID()} initial={rejectResult} text={decisions.reject} schoolVersion={view.school?.version ?? null} organizationVersion={view.organization?.version ?? null} identityOption={view.identity ? { name: 'unsettled', label: t('The proof could not settle it either way'), hint: t('Both sides read “could not be settled” rather than “not upheld”. The reporter may report the profile again later with new proof.') } : undefined} /> : null}
+            {view.can.verify ? <ConfirmFirst
+              title={t('{decision}?', { decision: decisions.verify.label })}
+              text={t('The case closes with this decision and the people it concerns are told. You cannot change the decision here afterwards.')}
+              yes={decisions.verify.label}
+              no={t('Go back')}
+            >
+              <DecideForm caseId={view.id} decision="verify" idempotencyKey={randomUUID()} initial={verifyResult} text={decisions.verify} schoolVersion={view.school?.version ?? null} organizationVersion={view.organization?.version ?? null} takeDownOption={view.kind === 'profile_report' && view.subject?.takeDown?.allowed === true && !view.subject.takeDown.held} lifeStatusChoice={view.kind === 'historical_claim' && view.teacherRecord?.lifeStatus === 'unknown' ? lifeStatusChoice(t) : undefined} identityOption={view.identity && !view.identity.reportedSuspended ? { name: 'suspend', label: t('Also suspend the account that held the profile'), hint: t('Suggested. Untick it when the account looks like a mistake rather than an impostor. You can lift a suspension from the account page.') } : undefined} />
+            </ConfirmFirst> : null}
+            {view.can.reject ? <ConfirmFirst
+              title={t('{decision}?', { decision: decisions.reject.label })}
+              text={t('The case closes with this decision and the people it concerns are told. You cannot change the decision here afterwards.')}
+              yes={decisions.reject.label}
+              no={t('Go back')}
+            >
+              <DecideForm caseId={view.id} decision="reject" idempotencyKey={randomUUID()} initial={rejectResult} text={decisions.reject} schoolVersion={view.school?.version ?? null} organizationVersion={view.organization?.version ?? null} identityOption={view.identity ? { name: 'unsettled', label: t('The proof could not settle it either way'), hint: t('Both sides read “could not be settled” rather than “not upheld”. The reporter may report the profile again later with new proof.') } : undefined} />
+            </ConfirmFirst> : null}
             {view.can.needsInfo ? <DecideForm caseId={view.id} decision="needs_info" idempotencyKey={randomUUID()} initial={askResult} text={decisions.needs_info} schoolVersion={view.school?.version ?? null} organizationVersion={view.organization?.version ?? null} /> : null}
           </div>
           {!view.can.verify && !view.can.reject && !view.can.needsInfo && !view.can.assignSelf && !view.decideNote ? (
@@ -527,7 +563,7 @@ export default async function ReviewCasePage({ params, searchParams }: { params:
                 <>{t('Upholding the report hides nothing by itself. You can take the profile down here, or tick the box when you uphold the report.')}</>
               )}
             </p>
-            <div className="max-w-[40rem]">
+            <div className="max-w-[40rem]" {...(view.subject.takeDown.held ? {} : confirmFirst({ title: t('Take this profile off the public pages?'), text: t('It leaves every public page at once. The owner reads your reason. Staff can put it back.'), yes: t('Take it down'), no: t('Go back') }))}>
               <TakeDownForm
                 personId={view.subject.person.id}
                 slug={subjectSlug}

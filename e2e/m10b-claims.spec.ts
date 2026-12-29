@@ -17,6 +17,7 @@ import { sql } from 'drizzle-orm';
 
 import { getDb } from '../src/server/db';
 import { BASE_URL, closeHelpers, emailDataFromOutbox, emailLinkFromOutbox, giveOwnAddress, loadTestEnv, NEW_ACCOUNT_PASSWORD, signInAs, uniqueEmail, userIdOf, type SignInTarget } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { CLAIM_LINEAGE, fictionalPdf, letters, lineageIdOf } from './helpers/evidence';
 import { nodeOf, openExplorer } from './helpers/explorer';
 import { apiPost } from './helpers/plans';
@@ -277,6 +278,7 @@ test('@M10b a missing teacher gets an invitation, claims the profile after revie
   await archivist.page.waitForURL(/[?&]done=assigned/);
   await visible(archivist.page.getByText('Approve the claim…')).click();
   await visible(archivist.page.getByRole('button', { name: 'Approve the claim', exact: true })).click();
+  await confirmYes(archivist.page);
   await archivist.page.waitForURL(/[?&]done=verified/);
   await expect(visible(archivist.page.getByTestId('case-status'))).toHaveAttribute('data-status', 'resolved');
 
@@ -419,6 +421,7 @@ test('@M10b a self-declared Sifu is shown as unverified until an archivist appro
   await expect(visible(archivist.page.getByTestId('case-file')).getByRole('link', { name: 'demo-instructor-certificate.pdf' })).toBeVisible();
   await visible(archivist.page.getByText('Verify the instructor…')).click();
   await visible(archivist.page.getByRole('button', { name: 'Verify the instructor', exact: true })).click();
+  await confirmYes(archivist.page);
   await archivist.page.waitForURL(/[?&]done=verified/);
   expect(await auditCount('instructor.verify', sifu.personId)).toBe(1);
 
@@ -456,6 +459,7 @@ test('@M10b a moderator sets a relationship to in arbitration with a reason; pub
   }
   await form.getByLabel(/^Reason/).fill(reason);
   await visible(moderator.page.getByRole('button', { name: 'Set in arbitration' })).click();
+  await confirmYes(moderator.page);
   await moderator.page.waitForURL(/\/admin\/review\/[0-9a-f-]{36}\?done=arbitrated/);
   const caseId = new URL(moderator.page.url()).pathname.split('/').pop()!;
   await expect(visible(moderator.page.getByTestId('case-outcome'))).toContainText('Disputed');

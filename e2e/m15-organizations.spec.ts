@@ -20,6 +20,7 @@ import { sql } from 'drizzle-orm';
 
 import { getDb } from '../src/server/db';
 import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv, signInAs, userIdOf } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { letters } from './helpers/evidence';
 import { apiPost } from './helpers/plans';
 import { signedIn, visible } from './helpers/schools';
@@ -275,6 +276,7 @@ test('@M15 an administrator gives Federation, the owner lists a public member, a
     const revoke = again.page.getByTestId('organization-revoke-form');
     await revoke.getByLabel('Reason to revoke').fill('End of the fictional test');
     await revoke.getByRole('button', { name: 'Revoke' }).click();
+    await confirmYes(revoke.page());
     await expect(visible(again.page.getByTestId('admin-organization-done'))).toBeVisible();
   } finally {
     await again.context.close();

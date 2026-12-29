@@ -16,6 +16,7 @@ import type { ReactNode } from 'react';
 import { LoadError } from '@/components/account/load-error';
 import { REVIEW_LOAD_ERRORS } from '@/components/account/review-load-error-text';
 import { PageRedirect } from '@/components/account/page-redirect';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { OutcomeNote, PersonName } from '@/components/relationships/parts';
 import { formatDay } from '@/lib/dates';
 import { guardRoute } from '@/server/auth/web';
@@ -130,7 +131,13 @@ export default async function SuccessionPage({ searchParams }: { searchParams: S
                 {n.successor ? <PersonName person={n.successor} link /> : null}
                 <Status label={n.statusLabel} value={n.status} testId="succession-nomination-status" />
                 <p className="text-sm text-fg-muted">Nominated on {formatDay(n.createdAt)}.</p>
-                <RevokeForm nominationId={n.id} who={n.successor?.name.value ?? 'your successor'} initial={revokeInitial} />
+                <ConfirmFirst
+                  title="Revoke the nomination?"
+                  text="A request they already sent is closed too. To name them again you send a new nomination."
+                  yes="Revoke the nomination"
+                >
+                  <RevokeForm nominationId={n.id} who={n.successor?.name.value ?? 'your successor'} initial={revokeInitial} />
+                </ConfirmFirst>
               </div>
             ) : view.candidates.length === 0 ? (
               <Note testId="succession-no-candidates">You have no verified students with an account yet. A successor is chosen among them.</Note>

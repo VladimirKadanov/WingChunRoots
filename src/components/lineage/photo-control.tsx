@@ -137,15 +137,16 @@ export function PhotoControl({ hasPhoto, photo }: { hasPhoto: boolean; photo: Pe
           </button>
         ) : null}
         {hasPhoto ? (
-          <button
-            type="button"
-            onClick={() => void remove()}
-            aria-disabled={busy || undefined}
-            className={cx(buttonVariants({ variant: 'ghost' }))}
-            data-testid="photo-remove"
-          >
-            Remove photo
-          </button>
+          <form data-confirm="Remove the photo?" action={() => void remove()}>
+            <button
+              type="submit"
+              aria-disabled={busy || undefined}
+              className={cx(buttonVariants({ variant: 'ghost' }))}
+              data-testid="photo-remove"
+            >
+              Remove photo
+            </button>
+          </form>
         ) : null}
       </div>
       <p id={hintId} className="text-sm text-fg-muted">

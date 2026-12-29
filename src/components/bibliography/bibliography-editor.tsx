@@ -7,6 +7,7 @@
 // answer comes back through the page. No JavaScript, so neither page's budget grows. Every target
 // is at least 44 px.
 
+import { confirmFirst } from '@/components/confirm/confirm-first';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { BIBLIOGRAPHY_LANGS, languageName } from '@/lib/bibliography-langs';
 import { cx } from '@/lib/cx';
@@ -249,7 +250,7 @@ function Entry({ t, locale, view, entry, forms, states }: { t: Translate; locale
               </form>
             </details>
           )}
-          <form id={untieForm} action={forms.untie.bind(null, IDLE)} noValidate className="grid gap-2">
+          <form id={untieForm} action={forms.untie.bind(null, IDLE)} noValidate {...confirmFirst({ title: t('Remove this work from the profile?'), text: t('The profile no longer lists it. Other profiles that list it keep it.'), yes: t('Remove from this profile'), no: t('Go back') })} className="grid gap-2">
             <Message t={t} form={untieForm} state={untieState} />
             <input type="hidden" name="personId" value={view.personId} />
             <input type="hidden" name="slug" value={view.slug} />

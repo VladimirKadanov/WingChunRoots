@@ -104,4 +104,9 @@ export const BG_ACCOUNTS: AdminDict = {
   'Another administrator erases your own account.': 'Собствения ви акаунт може да заличи само друг администратор.',
   'This account was erased already.': 'Този акаунт вече е заличен.',
   'This account has a staff role. Take the role away first, then erase the account.': 'Този акаунт има служебна роля. Първо отнемете ролята, после заличете акаунта.',
+  'Go back': 'Назад',
+  'Suspend this account?': 'Спиране на този акаунт?',
+  'The person is signed out everywhere at once and cannot sign in until the suspension ends or you lift it.': 'Човекът излиза от профила си навсякъде веднага и не може да влезе, докато спирането не изтече или вие не го вдигнете.',
+  'Erase this account?': 'Заличаване на този акаунт?',
+  'The sign-in account, photos, schools, events, the passport and pending requests are removed for good. This cannot be undone.': 'Акаунтът за вход, снимките, школите, събитията, паспортът и чакащите заявки се премахват завинаги. Това не може да се върне.',
 };

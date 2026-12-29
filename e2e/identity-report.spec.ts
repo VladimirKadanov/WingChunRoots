@@ -19,6 +19,7 @@ import { sql } from 'drizzle-orm';
 import { getDb } from '../src/server/db';
 import { uuidv7 } from '../src/server/db/ids';
 import { BASE_URL, closeHelpers, createConfirmedAccount, giveOwnAddress, loadTestEnv, signInAs, signInWithPassword, userIdOf } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { letters } from './helpers/evidence';
 import { expectNoAxeViolations, switchColorScheme } from './helpers/ui';
 import { THEMES } from './routes';
@@ -162,6 +163,7 @@ test('@identity a member reports a profile pretending to be them: the moderator 
   await expect(verify.getByRole('checkbox')).toBeChecked();
   await verify.getByRole('textbox').fill('Fictional: the profile’s verified teacher confirmed who the reporter is.');
   await verify.getByRole('button').last().click();
+  await confirmYes(admin.page);
   await admin.page.waitForURL(/[?&]done=verified/);
   await expect(visible(admin.page.getByTestId('case-outcome'))).toBeVisible();
 

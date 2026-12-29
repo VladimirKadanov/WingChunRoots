@@ -19,6 +19,7 @@ import type { AdminT } from '@/components/admin/i18n/translate';
 import { LoadError } from '@/components/account/load-error';
 import { reviewLoadError } from '@/app/admin/review/load-error-text';
 import { PageRedirect } from '@/components/account/page-redirect';
+import { confirmFirst } from '@/components/confirm/confirm-first';
 import { KeepTyped } from '@/components/forms/keep-typed';
 import { OutcomeNote } from '@/components/relationships/parts';
 import { formatSize } from '@/lib/file-size';
@@ -319,7 +320,7 @@ export default async function ArchiveRecordPage({ params, searchParams }: { para
               )}
             </p>
             {record.takeDown.allowed ? (
-              <div className="max-w-[40rem]">
+              <div className="max-w-[40rem]" {...(record.takeDown.held ? {} : confirmFirst({ title: t('Take this profile off the public pages?'), text: t('It leaves every public page at once. The owner reads your reason. Staff can put it back.'), yes: t('Take it down'), no: t('Go back') }))}>
                 <TakeDownForm personId={record.id} slug={record.slug} held={record.takeDown.held} initial={record.takeDown.held ? restoreResult : takeDownResult} />
               </div>
             ) : null}

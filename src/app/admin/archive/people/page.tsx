@@ -15,6 +15,7 @@ import { LoadError } from '@/components/account/load-error';
 import { PageRedirect } from '@/components/account/page-redirect';
 import { getAdminT } from '@/components/admin/i18n/server';
 import type { AdminT } from '@/components/admin/i18n/translate';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { OutcomeNote } from '@/components/relationships/parts';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { guardRoute } from '@/server/auth/web';
@@ -304,7 +305,14 @@ export default async function ArchivePeoplePage({ searchParams }: { searchParams
                           <details className="mt-1" open={mergeFrom === record.slug || undefined} data-testid="record-merge">
                             <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold">{t('Merge into…')}</summary>
                             <div className="mt-2 max-w-[28rem]">
-                              <MergeRecordForm t={t} from={record.slug} choices={mergeChoices(record.slug)} moving={{ teachers, students }} initial={mergeFrom === record.slug ? mergeResult : null} />
+                              <ConfirmFirst
+                                title={t('Merge this record?')}
+                                text={t('Its links, names and evidence move to the record you chose, and its address opens that record. This cannot be undone here.')}
+                                yes={t('Merge the records')}
+                                no={t('Go back')}
+                              >
+                                <MergeRecordForm t={t} from={record.slug} choices={mergeChoices(record.slug)} moving={{ teachers, students }} initial={mergeFrom === record.slug ? mergeResult : null} />
+                              </ConfirmFirst>
                             </div>
                           </details>
                         ) : null}

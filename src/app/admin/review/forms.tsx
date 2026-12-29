@@ -245,6 +245,7 @@ function LifeStatusChoice({ form, state, text, onValue }: { form: string; state:
           <input
             type="radio"
             name="deceased"
+            required
             value={option.value}
             id={index === 0 ? fieldId(form, 'deceased') : undefined}
             defaultChecked={sent === option.value}

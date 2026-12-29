@@ -26,6 +26,7 @@ import { ERASE_FORM } from './form-ids';
 import { EraseForm, SuspendedItem, SuspendForm } from './forms';
 import { accountsLoadError } from './load-error-text';
 import { loadErrorWords } from '@/components/admin/i18n/load-error-words';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 
 export const instant = false;
 
@@ -117,7 +118,14 @@ export default async function AdminAccountsPage({ searchParams }: { searchParams
         </Section>
 
         <Section id="suspend" title={t('Suspend an account')}>
-          <SuspendForm key={prefillEmail ?? 'new'} today={isoDay(new Date())} initial={suspendedNow} email={prefillEmail} />
+          <ConfirmFirst
+            title={t('Suspend this account?')}
+            text={t('The person is signed out everywhere at once and cannot sign in until the suspension ends or you lift it.')}
+            yes={t('Suspend account')}
+            no={t('Go back')}
+          >
+            <SuspendForm key={prefillEmail ?? 'new'} today={isoDay(new Date())} initial={suspendedNow} email={prefillEmail} />
+          </ConfirmFirst>
         </Section>
 
         <Section id="suspended" title={t('Suspended accounts')}>
@@ -145,7 +153,14 @@ export default async function AdminAccountsPage({ searchParams }: { searchParams
               "Erasing removes what belongs to the person: the sign-in account, consents, notifications, photos, schools, events, the passport and pending requests. The profile stays as an unclaimed record, public only if it was public and a relationship others confirmed remains. The account's row stays as a nameless marker while records that others rely on refer to it. A moderator, archivist or administrator account is erased only after its role is taken away.",
             )}
           </p>
-          <EraseForm key={ERASE_FORM + (caseId ?? '')} request={caseId && request ? { caseId, email: request.accountEmail } : null} initial={erased} />
+          <ConfirmFirst
+            title={t('Erase this account?')}
+            text={t('The sign-in account, photos, schools, events, the passport and pending requests are removed for good. This cannot be undone.')}
+            yes={t('Erase account')}
+            no={t('Go back')}
+          >
+            <EraseForm key={ERASE_FORM + (caseId ?? '')} request={caseId && request ? { caseId, email: request.accountEmail } : null} initial={erased} />
+          </ConfirmFirst>
         </Section>
 
         <p className="border-t border-border-subtle pt-5 text-ui">

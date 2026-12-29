@@ -10,6 +10,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { NameText } from '@/components/account/person-names';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { DateSeal, KindShape } from '@/components/events/event-card';
 import { CancelledMark, EventRow, placeLine } from '@/components/events/event-list';
 import { InkArt } from '@/components/ink/ink-art';
@@ -413,7 +414,13 @@ export default async function EventPage({ params, searchParams }: Props) {
               <h2 id="event-moderation" className="font-display text-lg">
                 Moderation
               </h2>
-              <RemoveEventForm id={event.id} slug={event.slug} initial={removeOutcome} />
+              <ConfirmFirst
+                title="Remove this event?"
+                text="It is gone from every page and cannot be put back here."
+                yes="Remove the event"
+              >
+                <RemoveEventForm id={event.id} slug={event.slug} initial={removeOutcome} />
+              </ConfirmFirst>
             </section>
           ) : null}
         </div>

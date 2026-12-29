@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { LoadError } from '@/components/account/load-error';
 import { ORGANIZATION_LOAD_ERRORS } from '@/components/account/organization-load-error-text';
 import { PageRedirect } from '@/components/account/page-redirect';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { OutcomeNote, PersonName } from '@/components/relationships/parts';
 import { formatDay } from '@/lib/dates';
 import { guardRoute } from '@/server/auth/web';
@@ -111,16 +112,22 @@ export default async function ImportDetailPage({ params, searchParams }: Props) 
             />
           ) : null}
           {imp.can.discard ? (
-            <ToolButton
-              kind="discard"
-              formId={importForm('discard', imp.id)}
-              hidden={{ organizationId: id, importId: imp.id }}
-              label="Discard"
-              pendingLabel="Discarding…"
-              initial={discardResult}
-              testId="organization-import-discard"
-              context="this preview"
-            />
+            <ConfirmFirst
+              title="Discard this preview?"
+              text="It closes and nobody is imported. To start again you upload the file again."
+              yes="Discard the preview"
+            >
+              <ToolButton
+                kind="discard"
+                formId={importForm('discard', imp.id)}
+                hidden={{ organizationId: id, importId: imp.id }}
+                label="Discard"
+                pendingLabel="Discarding…"
+                initial={discardResult}
+                testId="organization-import-discard"
+                context="this preview"
+              />
+            </ConfirmFirst>
           ) : null}
         </div>
       ) : null}

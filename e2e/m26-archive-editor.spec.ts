@@ -11,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import { getDb } from '../src/server/db';
 import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv, signInAs, type SignInTarget } from './helpers/auth';
 import { plainImage } from '../src/server/storage/test-images';
+import { confirmYes } from './helpers/confirm';
 import { letters } from './helpers/evidence';
 import { expectNoAxeViolations } from './helpers/ui';
 
@@ -260,6 +261,7 @@ test('@M26 an archivist adds a book about a historical record from the catalogue
   const moderation = moderator.page.getByTestId('profile-work-remove-form');
   await moderation.getByLabel('Reason').fill('A fictional duplicate of another entry.');
   await moderation.getByTestId('profile-work-remove-submit').click();
+  await confirmYes(moderation.page());
   await moderator.page.waitForURL(/[?&]work-removed=1/);
   await expect(moderator.page.getByTestId('profile-work-removed')).toBeVisible();
   await expect(moderator.page.getByTestId('profile-work')).toHaveCount(0);
@@ -455,6 +457,7 @@ test('@M26 saving one part of a record keeps what is typed in the others; a work
   await expect(visible(page.getByTestId('library-work-remove-form')).locator('[aria-invalid="true"]')).toBeVisible();
   await visible(page.getByTestId('library-work-remove-form')).locator('textarea').fill('Entered twice (a fictional work).');
   await visible(page.getByTestId('library-work-remove')).click();
+  await confirmYes(page);
   await page.waitForURL(/[?&]done=removed/);
   await page.goto(`/library?q=${encodeURIComponent(title)}`);
   await expect(page.getByTestId('library-empty')).toBeVisible();

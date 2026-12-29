@@ -20,6 +20,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import type { AdminT } from '@/components/admin/i18n/translate';
+import { confirmFirst } from '@/components/confirm/confirm-first';
 import { CheckIcon, DashIcon, PlannedIcon } from '@/components/icons';
 import { cx } from '@/lib/cx';
 import type { FormState } from '@/lib/form-state';
@@ -311,7 +312,18 @@ export function GrantsTable({ list, revoked, t }: { list: GrantList; revoked?: F
                     ))}
                   </tr>
                   <tr role="row" className="has-[>td:empty]:hidden @max-[52rem]:grid">
-                    <td role="cell" colSpan={span} className="pb-3 empty:hidden @max-[52rem]:block @max-[52rem]:p-0">
+                    {/* The words are on the cell itself: a wrapper would keep an empty cell from hiding. */}
+                    <td
+                      role="cell"
+                      colSpan={span}
+                      className="pb-3 empty:hidden @max-[52rem]:block @max-[52rem]:p-0"
+                      {...confirmFirst({
+                        title: t('Revoke {plan} for {email}?', { plan: grant.planName, email: grant.email }),
+                        text: t('The plan ends at once. To give it back you make a new grant.'),
+                        yes: t('Revoke the plan'),
+                        no: t('Go back'),
+                      })}
+                    >
                       <RevokeGrantForm
                         grantId={grant.id}
                         planName={grant.planName}

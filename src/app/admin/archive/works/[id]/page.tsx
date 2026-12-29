@@ -15,6 +15,7 @@ import { AuthorMatches } from '@/components/bibliography/author-matches';
 import { CoverField, DetailFields, Field, Message, RoleField, roleLabel } from '@/components/bibliography/bibliography-editor';
 import { Citation } from '@/components/bibliography/citation';
 import { authorFormId, editFormId, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
+import { confirmFirst } from '@/components/confirm/confirm-first';
 import { KeepTyped } from '@/components/forms/keep-typed';
 import { OutcomeNote } from '@/components/relationships/parts';
 import { buttonVariants } from '@/components/ui/button-variants';
@@ -219,7 +220,7 @@ export default async function LibraryWorkPage({ params, searchParams }: Props) {
               <summary className="link inline-flex min-h-11 cursor-pointer items-center text-ui" data-testid="library-work-remove-open">
                 {t('Remove the work')}
               </summary>
-              <form id={LIBRARY_WORK_REMOVE_FORM} action={removeLibraryWorkAction.bind(null, IDLE)} noValidate className="mt-2 grid gap-4" data-testid="library-work-remove-form">
+              <form id={LIBRARY_WORK_REMOVE_FORM} action={removeLibraryWorkAction.bind(null, IDLE)} noValidate {...confirmFirst({ title: t('Remove this work?'), text: t('It leaves the Library and every profile, and cannot be put back here. The account that entered it reads your reason.'), yes: t('Remove the work'), no: t('Go back') })} className="mt-2 grid gap-4" data-testid="library-work-remove-form">
                 <Message t={t} form={LIBRARY_WORK_REMOVE_FORM} state={removeState} />
                 <input type="hidden" name="entryId" value={work.id} />
                 <Field t={t} form={LIBRARY_WORK_REMOVE_FORM} name="reason" label={t('Reason for removing the work')} hint={t('Required. The work leaves the Library and every profile. The reason is kept in the audit log and sent to the account that entered it.')} state={removeState}>

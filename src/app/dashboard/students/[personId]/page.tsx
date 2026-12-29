@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { LoadError } from '@/components/account/load-error';
 import { PageRedirect } from '@/components/account/page-redirect';
 import { NameText } from '@/components/account/person-names';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { EntryLine } from '@/components/passport/passport-view';
 import { messageId } from '@/lib/form-state';
 import { guardRoute } from '@/server/auth/web';
@@ -183,13 +184,19 @@ export default async function StudentPassportPage({ params, searchParams }: Prop
                             Change<span className="sr-only"> “{entry.title}”</span>
                           </Link>
                         ) : null}
-                        <WithdrawButton
-                          personId={selected.student.personId}
-                          kind={entry.kind}
-                          id={entry.id}
-                          title={entry.title}
-                          initial={withdrawOutcome?.values?.id === entry.id ? withdrawOutcome : null}
-                        />
+                        <ConfirmFirst
+                          title={`Withdraw “${entry.title}”?`}
+                          text="It leaves the passport and is shown to nobody. To put it back you enter it again."
+                          yes="Withdraw the entry"
+                        >
+                          <WithdrawButton
+                            personId={selected.student.personId}
+                            kind={entry.kind}
+                            id={entry.id}
+                            title={entry.title}
+                            initial={withdrawOutcome?.values?.id === entry.id ? withdrawOutcome : null}
+                          />
+                        </ConfirmFirst>
                       </div>
                     ) : null}
                   </li>
