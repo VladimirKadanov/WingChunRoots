@@ -23,6 +23,7 @@ import { currentUse } from '../entitlements/access';
 import { handlePhotoRequest } from '../photo-http';
 import { type ObjectStore, StorageError } from '../storage';
 import { jpegWithGps, plainImage } from '../storage/test-images';
+import { accountMenu } from './account-menu';
 import { personProfile } from './lineage';
 import { getPhoto, openPhoto, PHOTO_TOO_LARGE_MESSAGE, PHOTO_WRONG_TYPE_MESSAGE, publicPhotoRefs, removePhoto, uploadPhoto } from './photos';
 import { carryOutDeletionFromCommandLine, requestAccountDeletion } from './privacy';
@@ -171,6 +172,24 @@ describe('upload', () => {
     expect(await codeOf(uploadPhoto(null, { file: await image() }, meta))).toBe('UNAUTHORIZED');
     const reviewer = await staff('photo-no-person');
     expect(await codeOf(uploadPhoto(reviewer.principal, { file: await image() }, meta))).toBe('NOT_FOUND');
+  });
+});
+
+describe('account menu', () => {
+  it("shows the account its own current photo, also while its profile is hidden, and none after the removal", async () => {
+    const owner = await member('photo-menu');
+    expect((await accountMenu(owner.principal)).photo).toBeNull();
+    const up = await uploadPhoto(owner.principal, { file: await image() }, meta);
+    expect((await accountMenu(owner.principal)).photo).toEqual(up.photo);
+    await getDb().update(person).set({ visibility: 'involved_only' }).where(eq(person.id, owner.personId));
+    const hidden = (await accountMenu(owner.principal)).photo;
+    expect(hidden).toEqual(up.photo);
+    expect(await openPhoto(owner.principal, addressOf(hidden!.small))).not.toBeNull();
+    // Never another account's.
+    const other = await member('photo-menu-other');
+    expect((await accountMenu(other.principal)).photo).toBeNull();
+    await removePhoto(owner.principal, {}, meta);
+    expect((await accountMenu(owner.principal)).photo).toBeNull();
   });
 });
 

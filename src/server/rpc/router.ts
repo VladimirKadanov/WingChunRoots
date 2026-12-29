@@ -511,9 +511,9 @@ const moderatorWithSecondFactor = base.use(({ context, next }) => {
 
 export const router = {
   account: {
-    // The shell's account menu (docs/adr/0035-control-panel.md): own name, address, role, unread count.
+    // The shell's account menu (docs/adr/0035-control-panel.md): own name, photo, address, role, unread count.
     menu: signedIn
-      .route({ method: 'GET', path: '/account/menu', summary: "The signed-in account's menu: its own name, address, role and unread notifications" })
+      .route({ method: 'GET', path: '/account/menu', summary: "The signed-in account's menu: its own name, profile photo, address, role and unread notifications" })
       .handler(({ context }) => accountMenu(context.principal)),
     me: base
       .route({ method: 'GET', path: '/account/me', summary: 'The signed-in account, its own person and missing consents' })
