@@ -8,6 +8,7 @@ import { getAdminT, mayChooseAdminLang } from '@/components/admin/i18n/server';
 import type { AdminT } from '@/components/admin/i18n/translate';
 import { checkRoute, hasStaff2FA } from '@/server/auth/guards';
 import type { Principal } from '@/server/auth/principal';
+import { ScrollStart } from '@/components/shell/scroll-start';
 import { getRequestPrincipal } from '@/server/auth/web';
 import { serverClient } from '@/server/rpc/server';
 
@@ -117,6 +118,11 @@ export async function AdminNavEntry({ pathname }: { pathname: string }) {
     .admin.navCounts()
     .catch(() => null);
   const t = await getAdminT();
-  return <AdminNav groups={adminNavGroups(principal, counts, t)} pathname={pathname} t={t} canSwitch={await mayChooseAdminLang()} />;
+  return (
+    <>
+      <ScrollStart />
+      <AdminNav groups={adminNavGroups(principal, counts, t)} pathname={pathname} t={t} canSwitch={await mayChooseAdminLang()} />
+    </>
+  );
 }
 

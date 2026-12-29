@@ -263,7 +263,7 @@ async function allowanceOf(db: Executor, userId: string, hasProfilePhoto: boolea
   const sentence =
     limit === 0
       ? used === 0
-        ? `${from.name} includes your profile photo only. It is free and never counts.`
+        ? `${from.name} includes your profile photo only. It is free.`
         : `You have ${used.toLocaleString('en')} ${used === 1 ? unit.one : unit.many} besides your profile photo; ${from.name} includes your profile photo only. They stay; remove them as you like.`
       : allowanceSentence(unit, used, limit, from.name, true);
   // The first photo of a person without a profile photo becomes it and takes no allowance.

@@ -783,7 +783,7 @@ export function ProfileEditor({
         </div>
       </fieldset>
 
-      <fieldset className="grid gap-2">
+      <fieldset id="visibility" className="grid scroll-mt-4 gap-2">
         <legend className="mb-1 font-display text-2xl">Who can see it</legend>
         <p id={`${publicId}-hint`} className="max-w-[62ch] text-sm text-fg-muted">
           {hints.visibilityHint}

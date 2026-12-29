@@ -101,6 +101,14 @@ function Shell({ children, lead }: { children: ReactNode; lead: ReactNode }) {
 /** The words of the form that never change: rendered here, so the route's JavaScript does not carry them. */
 const FIXED_WORDS = {
   // P2-2 (ADR 0080): the archivists are told, as "My city is missing" tells the admins.
+  // Journey review 2026-11-26 (P2-2, ADR 0080): not on the site at all.
+  notFound: (
+    <p className="text-sm">
+      <Link href="/dashboard/teachers/invite?from=search" className="link inline-flex min-h-11 items-center" data-testid="teacher-not-found">
+        Not found? Add them
+      </Link>
+    </p>
+  ),
   lineageMissing: (
     <p className="text-sm">
       <Link href="/dashboard/lineages/missing?next=%2Fdashboard%2Fteachers%2Fnew" className="link inline-flex min-h-11 items-center" data-testid="lineage-missing-link">

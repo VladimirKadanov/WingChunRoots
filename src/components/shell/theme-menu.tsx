@@ -1,4 +1,6 @@
 'use client';
+// No React Compiler memoisation: small and rarely rendered, and on every route's first script (bundle budget).
+'use no memo';
 
 // Theme switch of the app shell: one press flips between the dark and the light theme (owner
 // request 2026-11-02, replacing the System / Light / Dark select). Until the reader presses it,

@@ -31,7 +31,7 @@ import type { RequestMeta } from './context';
 import { ServiceError } from './errors';
 import { accountFeatured } from './featured-profile';
 import { queueRecomputeForPerson } from './lineage-membership';
-import { cleanName, displayNameRefusal, LANG_TAG, NAME_MAX_LENGTH, NAME_WRITINGS, nameFitsWriting, type NameWriting } from './names';
+import { cleanName, displayNameRefusal, LANG_TAG, latinNameRefusal, NAME_MAX_LENGTH, NAME_WRITINGS, nameFitsWriting, type NameWriting } from './names';
 
 export const MAX_NAMES = 10;
 /** Owner decision 2026-12-11 (ADR 0092): 5,000 characters (was 1,000). */
@@ -128,7 +128,7 @@ export function checkNames(names: readonly z.output<typeof nameInput>[]): CleanN
     else if (value.length > NAME_MAX_LENGTH) fields[`${at}.value`] = `Use at most ${NAME_MAX_LENGTH} characters.`;
     else if (!/^[A-Z][a-z]{3}$/.test(n.script) || !LANG_TAG.test(n.lang)) fields[`${at}.script`] = 'Choose how this name is written.';
     else if (n.romanization !== null && n.script !== 'Latn') fields[`${at}.script`] = 'Only a name in Latin letters can be a romanization.';
-    else if (!nameFitsWriting(value, n.script, n.lang, romanization)) fields[`${at}.value`] = fitMessage(n.script, n.lang, romanization);
+    else if (!nameFitsWriting(value, n.script, n.lang, romanization)) fields[`${at}.value`] = fitMessage(value, n.script, n.lang, romanization);
     return { kind, value, script: n.script, lang: n.lang, romanization, isPrimary: n.isPrimary };
   });
   const primaries = clean.filter((n) => n.isPrimary);
@@ -155,10 +155,10 @@ export function checkNames(names: readonly z.output<typeof nameInput>[]): CleanN
   return clean;
 }
 
-function fitMessage(script: string, lang: string, romanization: string | null): string {
+function fitMessage(value: string, script: string, lang: string, romanization: string | null): string {
   if (romanization === 'jyutping') return 'Write Jyutping in Latin letters with tone numbers, for example “sou1 zuk1 cing4”.';
   if (romanization === 'pinyin') return 'Write pinyin in Latin letters, for example “Sū Zhúqíng”.';
-  if (script === 'Latn') return 'Use Latin letters here (for example “So Chuk-ching”), or choose the script this name is written in.';
+  if (script === 'Latn') return latinNameRefusal(value, 'Use Latin letters here (for example “So Chuk-ching”), or choose the script this name is written in.');
   const writing = NAME_WRITINGS.find((w) => w.lang === lang && w.script === script);
   return writing ? `This name is not written in ${writing.label}. Type it in that script, or choose how it is written under “Written in”.` : 'Choose how this name is written.';
 }

@@ -8,6 +8,7 @@
 import Link from 'next/link';
 
 import { NameText } from '@/components/account/person-names';
+import { ChevronDownIcon } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { placeLine } from '@/lib/regions';
 
@@ -22,8 +23,11 @@ export interface FindYourselfHit {
 
 export function FindYourself({ action, next, find, hits }: { action: string; next: string | null; find: string; hits: FindYourselfHit[] | null }) {
   return (
-    <details open={find !== '' || undefined} className="mb-8 rounded-sm border border-border-subtle p-4" data-testid="onboarding-find-yourself">
-      <summary className="flex min-h-11 cursor-pointer items-center text-ui font-semibold">Is there a profile of you already?</summary>
+    <details open={find !== '' || undefined} className="group/find mb-8 rounded-sm border border-border-subtle p-4" data-testid="onboarding-find-yourself">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-ui font-semibold [&::-webkit-details-marker]:hidden">
+        Is there a profile of you already?
+        <ChevronDownIcon size={18} className="shrink-0 transition-transform group-open/find:rotate-180 motion-reduce:transition-none" />
+      </summary>
       <div className="mt-3 grid gap-3">
         <p className="max-w-[60ch] text-sm text-fg-muted">
           If your students named you before you joined, or the archive records you, claim that profile instead of setting up a new one. Reviewers check the claim.

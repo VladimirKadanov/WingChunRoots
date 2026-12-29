@@ -22,6 +22,7 @@ import {
   cleanName,
   isJyutping,
   isLatinName,
+  latinNameRefusal,
   isPinyin,
   matchesScript,
   NAME_MAX_LENGTH,
@@ -104,7 +105,7 @@ export const onboardInput = z
     if (!input.primaryName) issue('primaryName', 'Enter your name in Latin letters.');
     else if (input.primaryName.length > NAME_MAX_LENGTH) issue('primaryName', `Use at most ${NAME_MAX_LENGTH} characters.`);
     else if (!isLatinName(input.primaryName)) {
-      issue('primaryName', 'Use Latin letters here (for example “So Chuk-ching”). Add the name in its own script below.');
+      issue('primaryName', latinNameRefusal(input.primaryName, 'Use Latin letters here (for example “So Chuk-ching”). Add the name in its own script below.'));
     }
     if (input.originalName) {
       const script = input.originalLang ? originalScript(input.originalLang) : undefined;

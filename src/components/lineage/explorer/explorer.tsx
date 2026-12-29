@@ -137,7 +137,7 @@ const VIEW_LABELS: Record<ViewKind, string> = { person: 'Person', generations: '
  * rather than from key.tsx, whose routes of descent would come into this island's first load
  * (about 10 kB). This legend shows no descriptions.
  */
-const LEGEND_WORDING: Partial<Record<LinkKind, LegendWording>> = { unconfirmed: { label: relationStatus('pending_teacher').label, description: '' } };
+const LEGEND_WORDING: Partial<Record<LinkKind, LegendWording>> = { verified: { label: 'Verified or documented', description: '' }, unconfirmed: { label: relationStatus('pending_teacher').label, description: '' } };
 
 /**
  * React Flow's nodes and edges as drawn with nobody selected, built from the scene alone (plan
@@ -799,15 +799,15 @@ function ExplorerBody({ initial, starts, list }: ExplorerProps) {
                     // The first view keeps the people it shows clear of it (largeViewStart, wholeViewStart).
                     data-canvas-overlay
                     // Clear of the zoom buttons on the right; from md the frame reaches the screen's bottom edge, so above the home indicator.
-                    className="pointer-events-auto absolute bottom-3 left-[max(0.75rem,env(safe-area-inset-left,0px))] max-w-[calc(100%-4.75rem-max(0.75rem,env(safe-area-inset-right,0px)))] rounded-sm border border-border-subtle bg-surface-1 px-2 py-1.5 [--seal-ground:var(--surface-1)] md:bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] md:left-3 md:px-3 md:py-2"
+                    className="pointer-events-auto absolute bottom-3 left-[max(0.75rem,env(safe-area-inset-left,0px))] max-w-[calc(100%-4.75rem-max(0.75rem,env(safe-area-inset-right,0px)))] rounded-sm border border-border-subtle bg-surface-1 px-2 py-1 [--seal-ground:var(--surface-1)] md:bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] md:left-3 md:px-3 md:py-2"
                   >
                     {/* Always shown (plan M05: the legend is permanently visible); compact under md
                         (ADR 0053): smaller words and gaps, so it takes less of a phone's graph. */}
-                    <Legend kinds={drawnKinds(laidOut.graph, flow.edges)} labels={LEGEND_WORDING} layout="wrap" strokes="canvas" className="max-md:gap-x-3 max-md:gap-y-1 max-md:[&_.text-sm]:text-xs" />
+                    <Legend kinds={drawnKinds(laidOut.graph, flow.edges)} labels={LEGEND_WORDING} layout="wrap" strokes="canvas" className="max-md:gap-x-2.5 max-md:gap-y-0 max-md:[&_.text-sm]:text-xs" />
                     {/* The marks on the cards (not on the dots: globals.css, Ink restyle). */}
                     <MarkKey
                       marks={markKinds(flow.nodes.filter((n) => !n.hidden).map((n) => n.data.mark))}
-                      className="mt-2 max-md:mt-1 max-md:gap-x-3 max-md:gap-y-1 max-md:[&_li]:text-xs"
+                      className="mt-2 max-md:mt-0 max-md:gap-x-2.5 max-md:gap-y-0 max-md:[&_li]:gap-1.5 max-md:[&_li]:text-xs"
                     />
                   </div>
                 </ExplorerCanvas>

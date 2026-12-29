@@ -10,7 +10,7 @@ import { TestModeBanner } from '@/components/billing/status';
 import { formatDay } from '@/lib/dates';
 import type { FormState } from '@/lib/form-state';
 import type { InvoiceView, SubscriptionView } from '@/server/services/billing';
-import { ReceiptForm } from './forms';
+import { ConfirmingRefresh, ReceiptForm } from './forms';
 
 /** Who takes the payments, as a sentence names them. */
 export const providerWords = (provider: SubscriptionView['provider']) => (provider === 'test' ? 'the test provider' : 'Stripe');
@@ -28,6 +28,18 @@ export function BillingModeBanner({ label, provider }: { label: string | null; p
 /** "$19.00 a month (proposed, test mode)"; the price alone once real payments are on. */
 export function PriceNote({ label }: { label: string | null }): ReactNode {
   return label ? <span className="text-fg-muted">(proposed, test mode)</span> : null;
+}
+
+/** Back from a paid checkout before its invoice has arrived: the page fetches it by itself. */
+export function PaymentRecording() {
+  return (
+    <>
+      <p role="status" className="text-ui text-fg-muted" data-testid="payment-recording">
+        Your payment is being recorded. It appears here by itself in a few seconds.
+      </p>
+      <ConfirmingRefresh />
+    </>
+  );
 }
 
 /** ?card=received or ?card=kept: back from the provider's page for another card. */

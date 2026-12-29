@@ -330,6 +330,7 @@ export const BG_ARCHIVE: AdminDict = {
   'A file sent with a claim stays with that claim. Upload the document again for this record.':
     'Файл, изпратен със заявка, остава към тази заявка. Качете документа отново за този запис.',
   'Enter the name in Latin letters.': 'Въведете името на латиница.',
+  'Leave out brackets, numbers and other signs: a name takes letters, spaces, apostrophes, hyphens and dots.': 'Махнете скобите, цифрите и другите знаци: името приема букви, интервали, апострофи, тирета и точки.',
   'Use Latin letters here. Add the name in its own script below.': "Тук използвайте латиница. Добавете името в оригиналната му писменост по-долу.",
   'Choose the script of this name.': 'Изберете писмеността на това име.',
   'Write Jyutping in lower case, with optional tone numbers: sou1 zuk1 cing4.': 'Пишете Jyutping с малки букви, по желание с цифри за тоновете: sou1 zuk1 cing4.',

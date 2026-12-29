@@ -58,7 +58,7 @@ export default async function InviteStudentsPage() {
         {mine.accountType !== 'sifu' ? (
           <Note testId="invite-needs-sifu">
             <p>Invite links are for teachers: a Sifu account confirms its students. Your account is a Student account.</p>
-            <Link href="/account/plan" className={buttonVariants({ variant: 'secondary' })}>
+            <Link href="/account/plan#account-type-heading" className={buttonVariants({ variant: 'secondary' })}>
               Plan and billing
               <ArrowRightIcon />
             </Link>

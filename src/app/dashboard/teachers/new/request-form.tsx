@@ -1,4 +1,6 @@
 'use client';
+// No React Compiler memoisation: a small form, and the page is at its script budget (plan §5.8 (c)).
+'use no memo';
 
 // The request form of /dashboard/teachers/new (milestone M09, In scope 1): the teacher, chosen with
 // the search palette in select mode (people only, any spelling, public profiles); the lineage
@@ -27,7 +29,6 @@
 import { lazy, type ReactNode, Suspense, useActionState, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import Link from 'next/link';
 import { CheckboxField, FormMessage, SelectField, SubmitButton, TextField, useFocusOnError, useFormId } from '@/components/account/fields';
 import { NameText } from '@/components/account/person-names';
 import { TextAreaField } from '@/components/account/textarea-field';
@@ -102,6 +103,7 @@ export function RequestForm({
   idempotencyKey,
   initial,
   lineageMissing,
+  notFound,
   periodsHint,
   inviteNote,
   inviteHint,
@@ -118,6 +120,8 @@ export function RequestForm({
   initial?: FormState | null;
   /** Fixed words of the page, given by the Server Component so that they add nothing to the route's JavaScript. */
   lineageMissing: ReactNode;
+  /** The way on for a teacher who is not on the site at all (rendered by the page). */
+  notFound: ReactNode;
   periodsHint: ReactNode;
   inviteNote: string;
   inviteHint: string;
@@ -258,20 +262,13 @@ export function RequestForm({
               <SearchIcon />
               {teacher ? 'Choose another teacher' : 'Find your teacher'}
             </button>
-            {teacher ? null : (
-              // Journey review 2026-11-26 (P2-2, ADR 0080): not on the site at all.
-              <p className="text-sm">
-                <Link href="/dashboard/teachers/invite?from=search" className="link inline-flex min-h-11 items-center" data-testid="teacher-not-found">
-                  Not found? Add them
-                </Link>
-              </p>
-            )}
+            {teacher ? null : notFound}
             <p role="status" className="sr-only">
               {announce}
             </p>
             {paletteLoaded ? (
               <Suspense fallback={null}>
-                <SearchPalette open={paletteOpen} onOpenChange={setPaletteOpen} onSelect={choose} selectLabel="Choose your teacher" />
+                <SearchPalette open={paletteOpen} onOpenChange={setPaletteOpen} onSelect={choose} selectLabel="Choose your teacher" addHref="/dashboard/teachers/invite?from=search" />
               </Suspense>
             ) : null}
           </div>

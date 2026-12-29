@@ -73,7 +73,7 @@ export default async function PhotosPage({ searchParams }: { searchParams: Searc
           <>
             <p className="mt-3 max-w-[60ch] text-ui text-fg-muted">
               Everyone who can see your profile sees these photos. Your profile photo is one of them, and the cards in the lineage show it. Evidence you send
-              for review stays private and never counts here.
+              for review stays private and is not one of them.
             </p>
             <p className="mt-3 flex flex-wrap gap-x-4 text-ui">
               <Link href={`/people/${view.slug}`} className="link inline-flex min-h-11 items-center" data-testid="gallery-profile-link">

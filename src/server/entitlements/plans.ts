@@ -20,7 +20,7 @@ export type AccountType = 'student' | 'sifu';
  * Bump on every change of a plan, a price, a value or an availability, and say what changed in
  * docs/entitlements.md. Returned by the API (plans.catalog.version); /plans does not show it.
  */
-export const PLAN_MATRIX_VERSION = '2026-12-29.1';
+export const PLAN_MATRIX_VERSION = '2026-12-29.2';
 export const PLAN_MATRIX_SOURCE = 'Project specification §3.1, consolidated source matrix';
 
 export interface PlanPrice {
@@ -277,7 +277,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
     enforced: true,
     unit: { one: 'gallery photo', many: 'gallery photos', verb: 'added' },
     upgradeHeading: 'A photo gallery with {plan}',
-    note: 'Your profile photo is free on every plan and never counts. Evidence you send for review is private and never counts.',
+    note: 'Your profile photo is free on every plan and does not use up this number. Neither does evidence you send for review, which stays private.',
     // DEFAULT D07: these allowances. Owner decision 2026-11-18 (docs/adr/0044-premium-student.md):
     // the profile photo never counts, on any plan; the allowance is the photos of the gallery
     // besides it (src/server/services/gallery.ts), never an evidence file (DEFAULT D13) and never a

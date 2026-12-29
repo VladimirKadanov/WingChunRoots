@@ -1,4 +1,6 @@
 'use client';
+// No React Compiler memoisation: small, and on pages at their script budget (plan §5.8 (c)).
+'use no memo';
 
 // The city type-ahead, loaded after hydration (role replay 2026-11-25, P2-12): a form's first
 // JavaScript keeps only its select of the large cities, which stays on the page (the `fallback`)

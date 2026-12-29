@@ -68,7 +68,7 @@ function Shell({ children }: { children: ReactNode }) {
           </p>
           <ChecklistLink />
         </div>
-        <h1 className="mt-2 font-display text-feature">Invite your teacher to claim this profile</h1>
+        <h1 className="mt-2 font-display text-feature">Invite your teacher to WingChunRoots</h1>
         <div className="mt-3 max-w-[60ch] text-ui text-fg-muted">
           For a living teacher who is not on WingChunRoots yet. You start their profile and your request; your teacher claims the profile from the
           invitation, a reviewer checks the claim, and then your teacher approves or declines your request themselves. A teacher who is already here
@@ -149,21 +149,21 @@ export default async function InviteTeacherPage({ searchParams }: { searchParams
   }
   const initial = await readFormResult(INVITE_FORM, query.outcome);
   // Journey review 2026-11-26 (P2-2, ADR 0080): "Not found: add them" from the search asks first
-  // whether the teacher has died, since reviewers confirm that training from evidence instead.
+  // whether the teacher is still living, since reviewers confirm that training from evidence instead.
   if (one(query.from) === 'search' && !initial) {
     return (
       <Shell>
         <section aria-labelledby="teacher-died-heading" className="grid gap-4" data-testid="teacher-died-question">
           <h2 id="teacher-died-heading" className="font-display text-2xl">
-            Has this teacher died?
+            Is your teacher still living?
           </h2>
           <div className="flex flex-wrap gap-3">
             <Link href={PAGE} className={buttonVariants({ variant: 'primary', size: 'lg' })}>
-              No, add and invite them
+              Yes, add and invite them
               <ArrowRightIcon />
             </Link>
             <Link href="/dashboard/teachers/historical" className={buttonVariants({ variant: 'secondary', size: 'lg' })}>
-              Yes, name a historical teacher
+              No, they have died
             </Link>
           </div>
           <p className="max-w-[60ch] text-sm text-fg-muted">For a teacher who has died, reviewers confirm the training from the evidence you send.</p>
@@ -177,6 +177,13 @@ export default async function InviteTeacherPage({ searchParams }: { searchParams
         options={{ lineages: options.lineages.map((l) => ({ id: l.id, name: l.name })), scripts: onboarding.scripts }}
         // A new key for every page: a refused submit keeps it (nothing was recorded), a sent one replays (plan §5.6).
         idempotencyKey={randomUUID()}
+        lineageMissing={
+          <p className="-mt-2 text-sm">
+            <Link href="/dashboard/lineages/missing?next=%2Fdashboard%2Fteachers%2Finvite" className="link inline-flex min-h-11 items-center" data-testid="lineage-missing-link">
+              My lineage is not listed
+            </Link>
+          </p>
+        }
         initial={initial}
       />
     </Shell>

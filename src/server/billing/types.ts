@@ -4,8 +4,8 @@
 // test provider (test-provider.ts, the default and the only one CI uses) and the Stripe adapter
 // (stripe.ts; test keys only, unless BILLING_LIVE is on: docs/adr/0106-billing-live-readiness.md).
 //
-// Nothing here carries card data, a name, an e-mail address or a postal address: a snapshot holds
-// ids, states, times and amounts only.
+// Nothing here carries card data, a name or a postal address, and nothing but a checkout's request
+// (customerEmail, ADR 0109) an e-mail address: a snapshot holds ids, states, times and amounts only.
 
 import type { BILLING_INTERVALS, BILLING_PROVIDERS, BILLING_SUBSCRIPTION_STATUSES, BILLING_TEST_CARDS, PLAN_CODES } from '../db/schema/common';
 
@@ -100,6 +100,8 @@ export interface CheckoutRequest {
   currency: string;
   /** The provider's customer id of the subject, when it has one already. */
   customerId: string | null;
+  /** The payer's confirmed account e-mail address, filled in on the provider's page (never logged or kept with the checkout). */
+  customerEmail?: string | null;
   successUrl: string;
   cancelUrl: string;
   /** When the app's checkout expires (CHECKOUT_TTL_MINUTES): the provider's session expires then too. */

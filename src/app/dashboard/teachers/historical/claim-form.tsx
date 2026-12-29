@@ -7,13 +7,14 @@
 // reviewers. A plain form posted to a thin Server Action over relationships.requestHistorical,
 // with an idempotency key the page made for it, so a double press sends one claim.
 
-import { useActionState, useState } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 
 import { FormMessage, SelectField, SubmitButton, TextField, useFocusOnError, useFormId } from '@/components/account/fields';
 import { TextAreaField } from '@/components/account/textarea-field';
 import { NameText } from '@/components/account/person-names';
 import { EvidenceUploader, type UploadedEvidenceItem } from '@/components/evidence/uploader';
 import { fieldId, type FormState, IDLE } from '@/lib/form-state';
+import { fillTypedName } from '@/lib/typed-name';
 import { discardEvidenceAction, requestHistoricalAction } from './actions';
 import { HISTORICAL_FORM } from './form-ids';
 
@@ -61,6 +62,8 @@ export function ClaimForm({ options, teacher, idempotencyKey, initial }: { optio
   const generatedId = useFormId(HISTORICAL_FORM);
   const formId = initial ? HISTORICAL_FORM : generatedId;
   useFocusOnError(formId, state);
+  // The name typed in the search that found no one (search-palette.tsx) is in its field already.
+  useEffect(() => fillTypedName(fieldId(formId, 'teacherName'), fieldId(formId, 'originalName')), [formId]);
   // Controlled selects: React resets the form after its action (finding H2 of M02).
   const start = initial?.values ?? {};
   const [selects, setSelects] = useState<Record<string, string>>({

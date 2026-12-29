@@ -176,7 +176,7 @@ export function lifeText(lifeStatus: string, kind?: string): string {
 
 /** Who keeps the record (plan §6.4: an unclaimed record is never presented as the person's own account). */
 export function claimText(claimState: string): string {
-  if (claimState === 'claimed') return 'Claimed by the person';
+  if (claimState === 'claimed') return 'Kept by the person themselves';
   if (claimState === 'platform') return 'Kept by the archive';
   return 'Unclaimed record';
 }

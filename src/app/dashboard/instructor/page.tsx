@@ -136,7 +136,7 @@ export default async function InstructorPage({ searchParams }: { searchParams: S
             <p className="max-w-[60ch] rounded-sm bg-surface-2 px-4 py-4 text-ui" data-testid="instructor-refusal">
               {view.refusal}{' '}
               {view.accountType !== 'sifu' ? (
-                <Link href="/account/plan" className="link">
+                <Link href="/account/plan#account-type-heading" className="link">
                   Plan and billing
                 </Link>
               ) : !view.hasProfile ? (

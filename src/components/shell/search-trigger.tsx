@@ -1,4 +1,7 @@
 'use client';
+// No React Compiler memoisation: two small, cheap components, and their cache code would weigh on
+// every route's first script (the bundle budget, plan §5.8 (c)).
+'use no memo';
 
 // The way into the search palette (milestone M07, In scope 4; plan §5.6): a visible field in the
 // app shell (the phone's top bar, the desktop rail) and Ctrl/⌘+K anywhere. A single key such as
@@ -36,10 +39,26 @@ export function SearchHost() {
   const [loaded, setLoaded] = useState(false);
   const [initialQuery, setInitialQuery] = useState('');
   useEffect(() => {
+    // Staging test 2026-12-29: what is typed between the opening and the field's focus (the palette's
+    // code may still be on its way) was lost; it waits here and becomes the field's text.
+    let typed = '';
+    let until = 0;
+    const early = (event: KeyboardEvent) => {
+      const { key } = event;
+      if (Date.now() > until || key === 'Escape' || document.activeElement?.closest('[role=dialog]')) {
+        window.removeEventListener('keydown', early, true);
+      } else if (key.length === 1 && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        setInitialQuery((typed += key));
+      }
+    };
     const show = (event?: Event) => {
-      setInitialQuery(event instanceof CustomEvent && typeof event.detail === 'string' ? event.detail : '');
+      typed = event instanceof CustomEvent && typeof event.detail === 'string' ? event.detail : '';
+      setInitialQuery(typed);
       setLoaded(true);
       setOpen(true);
+      until = Date.now() + 5000;
+      window.addEventListener('keydown', early, true);
     };
     const reset = () => {
       setOpen(false);
@@ -58,6 +77,7 @@ export function SearchHost() {
     window.addEventListener(SEARCH_RESET_EVENT, reset);
     return () => {
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', early, true);
       window.removeEventListener(OPEN_EVENT, show);
       window.removeEventListener(SEARCH_RESET_EVENT, reset);
     };

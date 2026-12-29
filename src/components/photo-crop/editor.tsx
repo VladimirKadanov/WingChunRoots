@@ -12,7 +12,7 @@ import { AlertIcon } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Dialog } from '@/components/ui/dialog';
 import { releaseLayerEntry } from '@/components/ui/use-back-to-close';
-import { centredCrop, clampCrop, CROP_MIN_SIDE, maxZoom, moveCrop, zoomCrop } from '@/lib/photo-crop';
+import { defaultCrop, clampCrop, CROP_MIN_SIDE, maxZoom, moveCrop, zoomCrop } from '@/lib/photo-crop';
 import type { CropRequest, CropSource } from './photo-cropper';
 import type { CropWords } from './words';
 
@@ -39,7 +39,7 @@ const percent = (value: number) => `${value * 100}%`;
 export default function CropEditor({ request, words, onClose }: { request: CropRequest; words: CropWords; onClose: () => void }) {
   const id = useId();
   const { src, width, height } = request;
-  const [crop, setCrop] = useState(() => clampCrop(request.crop ?? centredCrop(width, height), width, height));
+  const [crop, setCrop] = useState(() => clampCrop(request.crop ?? defaultCrop(width, height), width, height));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const pointers = useRef(new Map<number, { x: number; y: number }>());

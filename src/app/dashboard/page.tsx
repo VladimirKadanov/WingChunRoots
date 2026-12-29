@@ -149,6 +149,8 @@ function Row({ person, meta, status }: { person: PersonRef; meta: ReactNode; sta
 
 function StudentLists({ overview }: { overview: DashboardOverview }) {
   const { teachers, requests, waitingStudentRequests, schools } = overview.student!;
+  // Staging test 2026-12-29: with a request out, the empty list speaks of it, not of being found by name.
+  const asked = overview.hasProfile && requests.length > 0;
   // Without a profile the page has one call to action, "Set up your profile", above the lists.
   return (
     <>
@@ -186,10 +188,12 @@ function StudentLists({ overview }: { overview: DashboardOverview }) {
       ) : null}
       <Section id="teachers" title="My teachers">
         {teachers.length === 0 ? (
-          <Empty testId="empty-teachers" action={overview.hasProfile ? NAME_CHECK : undefined}>
-            {overview.hasProfile
-              ? 'No confirmed teachers yet. Teachers find you by your name; when one confirms that they taught you, they appear here with their seal.'
-              : 'Your teachers appear here once your profile is set up, so they can find you by your name and confirm you.'}
+          <Empty testId="empty-teachers" action={overview.hasProfile && !asked ? NAME_CHECK : undefined}>
+            {asked
+              ? 'No confirmed teachers yet. Your request is under My requests; when the teacher confirms that they taught you, they appear here with their seal.'
+              : overview.hasProfile
+                ? 'No confirmed teachers yet. Teachers find you by your name; when one confirms that they taught you, they appear here with their seal.'
+                : 'Your teachers appear here once your profile is set up, so they can find you by your name and confirm you.'}
           </Empty>
         ) : (
           <ul data-testid="teachers" className="grid">
@@ -365,6 +369,18 @@ const VERIFY_FOR_DASHBOARD = '/account/security?next=%2Fdashboard';
  * in order, with the first open one as the button. Done steps show a tick and the word "Done", so
  * the state is never colour alone. The card disappears once every step is done.
  */
+/** Staging test 2026-12-29: the card used to vanish with its last step; for a month it says that all is done. */
+function StepsDone({ sifu }: { sifu: boolean }) {
+  return (
+    <section id="next-steps" aria-label={checklistTitle(sifu)} data-testid="next-steps-all-done" className="scroll-mt-6 rounded-sm border border-border-subtle bg-surface-2 px-4 py-3 sm:px-5">
+      <p className="text-ui">
+        <span aria-hidden="true">✓ </span>
+        <span className="font-semibold">All done.</span> Every step of “{checklistTitle(sifu)}” is finished.
+      </p>
+    </section>
+  );
+}
+
 const OPTIONAL_STEPS: ReadonlySet<NextStep['key']> = new Set(['public', 'photo']);
 
 function NextSteps({ steps, sifu }: { steps: NextStep[]; sifu: boolean }) {
@@ -457,7 +473,7 @@ function TeachPrompt() {
   return (
     <p data-testid="teach-prompt" className="max-w-[56ch] text-sm text-fg-muted">
       Do you teach Wing Chun?{' '}
-      <Link href="/account/plan" className="link">
+      <Link href="/account/plan#account-type-heading" className="link">
         Switch to a Sifu account
       </Link>{' '}
       to accept students, list schools and publish events.
@@ -538,7 +554,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const staffOnly = overview.staff !== null && !overview.hasProfile;
   // Role replay 2026-11-25 (P2-2, ADR 0060): when only the optional steps are left (a public
   // profile, a photo), the card comes after the lists, so waiting requests stay on the first screen.
-  const stepsLater = overview.nextSteps.every((step) => step.done || OPTIONAL_STEPS.has(step.key));
+  // Staging test 2026-12-29: only while requests wait; otherwise the card keeps its place at the top.
+  const waiting = (overview.student?.waitingStudentRequests ?? 0) + (overview.sifu?.requests.length ?? 0);
+  const stepsLater = waiting > 0 && overview.nextSteps.every((step) => step.done || OPTIONAL_STEPS.has(step.key));
 
   return (
     <NotificationsProvider list={overview.notifications}>
@@ -558,6 +576,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
             <OrganizationsGlance overview={organizations} />
             {overview.student ? <TrialStatus trials={overview.student.trials} /> : null}
             {overview.nextSteps.length > 0 && !stepsLater ? <NextSteps steps={overview.nextSteps} sifu={sifu} /> : null}
+            {overview.stepsDone && waiting === 0 ? <StepsDone sifu={sifu} /> : null}
             {!sifu && !staffOnly && overview.hasProfile && !overview.student?.waitingStudentRequests ? <TeachPrompt /> : null}
 
             {staffOnly ? (

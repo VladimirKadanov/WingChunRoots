@@ -542,6 +542,7 @@ export const BG_REVIEW: AdminDict = {
   'Enter the name in Latin letters.': 'Въведете името на латиница.',
   'Choose a life status.': 'Изберете жизнен статус.',
   'Write the reason for this edit.': 'Напишете причината за тази редакция.',
+  'Leave out brackets, numbers and other signs: a name takes letters, spaces, apostrophes, hyphens and dots.': 'Махнете скобите, цифрите и другите знаци: името приема букви, интервали, апострофи, тирета и точки.',
   'Use Latin letters here. Add the name in its own script below.': "Тук използвайте латиница. Добавете името в оригиналната му писменост по-долу.",
   'Choose the script of this name.': 'Изберете писмеността на това име.',
   'A record whose status is unknown becomes “Deceased” only with the evidence that shows it: attach at least one file, and cite it in the reason.': 'Запис с неизвестен статус става „Починал“ само с доказателства, които го показват: приложете поне един файл и го посочете в причината.',

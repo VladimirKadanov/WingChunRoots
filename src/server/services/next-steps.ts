@@ -94,7 +94,7 @@ export function nextSteps(input: {
         key: 'public',
         label: 'Make your profile public',
         hint: 'Your confirmed links appear in the public lineage once both people are public.',
-        href: '/dashboard/profile',
+        href: '/dashboard/profile#visibility',
         done: input.profilePublic === true,
       },
       {
@@ -134,7 +134,7 @@ export function nextSteps(input: {
       key: 'public',
       label: 'Make your profile public',
       hint: 'Your confirmed links appear in the public lineage once both people are public.',
-      href: '/dashboard/profile',
+      href: '/dashboard/profile#visibility',
       done: input.profilePublic === true,
     },
     {

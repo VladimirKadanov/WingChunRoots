@@ -132,7 +132,7 @@ function FilterForm({ filters, countries }: { filters: Filters; countries: strin
         label="Where"
         value={filters.format ?? ''}
         options={[
-          ['', 'Online and in person'],
+          ['', 'Anywhere'],
           ['in_person', 'In person'],
           ['online', 'Online'],
         ]}
@@ -271,14 +271,6 @@ async function AgendaView({ filters }: { filters: Filters }) {
                 className="link inline-flex min-h-11 items-center"
               >
                 Show every event
-              </Link>
-            </p>
-          ) : null}
-          {!filtered && filters.when === 'upcoming' ? (
-            <p className="text-sm text-fg-muted" data-testid="no-events-next">
-              Teaching a seminar?{' '}
-              <Link href="/dashboard/events/new" prefetch={false} className="link inline-flex min-h-11 items-center">
-                Publish an event
               </Link>
             </p>
           ) : null}

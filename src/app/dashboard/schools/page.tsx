@@ -86,7 +86,7 @@ export default async function SchoolsDashboardPage({ searchParams }: { searchPar
           {mine.accountType !== 'sifu' ? (
             <div data-testid="schools-needs-sifu" className="grid justify-items-start gap-3 rounded-sm border-l-4 border-fg bg-surface-2 px-4 py-4">
               <p className="text-ui">To list a school of your own, use a Sifu account. Your account is a Student account; it is free to switch, and your teachers stay as they are.</p>
-              <Link href="/account/plan" className={buttonVariants({ variant: 'secondary' })}>
+              <Link href="/account/plan#account-type-heading" className={buttonVariants({ variant: 'secondary' })}>
                 Plan and billing
                 <ArrowRightIcon />
               </Link>

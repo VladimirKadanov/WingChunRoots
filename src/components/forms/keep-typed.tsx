@@ -1,4 +1,6 @@
 'use client';
+// No React Compiler memoisation: small, and on pages at their script budget (plan §5.8 (c)).
+'use no memo';
 'use no memo';
 
 // Keeps what was typed in the other forms of the element it is put in, and says so

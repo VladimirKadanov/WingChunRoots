@@ -258,7 +258,7 @@ export default async function SchoolsPage({ searchParams }: Props) {
             {result.schools.length > 0 ? (
               <SchoolList schools={result.schools} className="mt-2" />
             ) : (
-              <SchoolEmpty />
+              <SchoolEmpty searched={params.lineage !== null || center !== null} />
             )}
           </section>
         ) : (

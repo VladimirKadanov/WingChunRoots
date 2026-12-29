@@ -1,4 +1,6 @@
 'use client';
+// No React Compiler memoisation: small and rarely rendered, and on every route's first script (bundle budget).
+'use no memo';
 
 // Publishes the real height of the phone tab bar on <html> as --tab-bar (without the home
 // indicator's inset). The bar's labels are sized in rem, so it grows with the reader's text

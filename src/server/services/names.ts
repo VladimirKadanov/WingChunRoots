@@ -50,6 +50,15 @@ export function isLatinName(value: string): boolean {
   return name.length > 0 && LATIN_NAME.test(name) && LATIN_LETTER.test(name);
 }
 
+/** What a Latin-script name with brackets, digits or other signs is told (staging test 2026-12-29): the letters are right, the signs are not. */
+export const NAME_SIGNS = 'Leave out brackets, numbers and other signs: a name takes letters, spaces, apostrophes, hyphens and dots.';
+
+/** Why isLatinName refuses `value`: `otherScript` when it has letters of another script (or none), else its signs. */
+export function latinNameRefusal(value: string, otherScript: string): string {
+  const letters = cleanName(value).match(/\p{L}/gu) ?? [];
+  return letters.length > 0 && letters.every((letter) => LATIN_LETTER.test(letter)) ? NAME_SIGNS : otherScript;
+}
+
 export function originalScript(lang: string): OriginalScript | undefined {
   return ORIGINAL_SCRIPTS.find((s) => s.lang === lang);
 }

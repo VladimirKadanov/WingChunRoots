@@ -43,7 +43,7 @@ test('@M16 an owner adds a photo with the keyboard, captions it, meets the Free 
   await freshAccount(page, { name: 'Demo Gallery Owner' });
   await page.goto('/dashboard/photos');
   await expect(page.getByRole('heading', { level: 1, name: 'Your photos' })).toBeVisible();
-  await expect(page.getByTestId('gallery-manager-allowance')).toHaveText('Free Student includes your profile photo only. It is free and never counts.');
+  await expect(page.getByTestId('gallery-manager-allowance')).toHaveText('Free Student includes your profile photo only. It is free.');
   await expect(page.getByTestId('upgrade-prompt')).toHaveCount(0);
   for (const theme of THEMES) {
     await switchColorScheme(page, theme);
@@ -69,7 +69,7 @@ test('@M16 an owner adds a photo with the keyboard, captions it, meets the Free 
 
   // At the real limit (Free Student has no gallery besides the profile photo, which never counts):
   // the line says so in words, the upgrade prompt appears, and the same button changes that photo.
-  await expect(page.getByTestId('gallery-manager-allowance')).toHaveText('Free Student includes your profile photo only. It is free and never counts.');
+  await expect(page.getByTestId('gallery-manager-allowance')).toHaveText('Free Student includes your profile photo only. It is free.');
   await expect(page.getByTestId('upgrade-prompt')).toBeVisible();
   await expect(page.getByTestId('gallery-manager').locator('label', { hasText: 'Replace profile photo' })).toBeVisible();
   const before = (await page.getByTestId('gallery-item').locator('img').getAttribute('src'))!;

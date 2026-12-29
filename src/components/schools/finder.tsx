@@ -221,7 +221,7 @@ export function Finder({ schools, summary, styles, initial, search, listHref }: 
     router.push(finderHref({ center, lat: view.lat, lng: view.lng, z: view.zoom, radius, lineage: search.lineage, view: 'map' }));
   };
 
-  const empty = <SchoolEmpty />;
+  const empty = <SchoolEmpty searched={search.center !== null || search.lineage !== null} />;
 
   return (
     <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(20rem,26rem)_1fr]" data-testid="school-finder" data-map={mapShown ? 'shown' : 'fallback'}>

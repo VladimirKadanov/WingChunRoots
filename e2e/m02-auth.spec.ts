@@ -32,7 +32,7 @@ import {
   userIdOf,
 } from './helpers/auth';
 import { openMailbox } from './helpers/mailbox';
-import { chooseCity, expectNoAxeViolations, switchColorScheme } from './helpers/ui';
+import { chooseCity, expectNoAxeViolations, openSettingsNav, switchColorScheme } from './helpers/ui';
 
 test.beforeAll(loadTestEnv);
 test.afterAll(closeHelpers);
@@ -905,7 +905,7 @@ test('@M02 two-factor setup survives a reload and asks to save the backup codes 
   // Since the usability review of 2026-11: "Sign-in and security", a section of Settings whose
   // section row marks it as the current page.
   await expect(page.getByRole('heading', { level: 1, name: 'Sign-in and security' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Sign-in & security' })).toHaveAttribute('aria-current', 'page');
+  await expect((await openSettingsNav(page)).getByRole('link', { name: 'Sign-in & security' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('main').getByText(account.email, { exact: true })).toBeVisible();
   await expectSecurityPageClean(page, 'off');
   await field(page, 'Your password').fill(account.password);

@@ -27,7 +27,7 @@ import { proposedPriceLabel } from '@/server/services/plans';
 import { switchTypeForPlanAction } from '../actions';
 import { CancelForm, CheckoutForm, ConfirmingRefresh, ReplaceCardForm, ResumeForm } from './forms';
 import { SubscriptionChanges } from './changes';
-import { BillingModeBanner, cardOutcome, PaymentRow, PriceNote, providerWords, ReceiptOutcome } from './payments';
+import { BillingModeBanner, cardOutcome, PaymentRecording, PaymentRow, PriceNote, providerWords, ReceiptOutcome } from './payments';
 import { CANCEL_CHANGE_FORM, CANCEL_FORM, changePlanFormId, CHECKOUT_FORM, checkoutFormId, RECEIPT_FORM, REPLACE_CARD_FORM, RESUME_FORM } from './form-ids';
 
 const PAGE = '/account/plan';
@@ -72,6 +72,8 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
   // billing page, listed further down this page.
   const organizationPlan = wantedPlan?.audience === 'organization';
   const confirming = mine.checkout !== null && mine.checkout.status === 'open' && query.cancelled !== '1' && !live;
+  // Staging test 2026-12-29: the plan is on a moment before the provider's paid invoice arrives.
+  const recording = mine.checkout !== null && live && sub !== null && sub.invoices.length === 0;
 
   return (
     <>
@@ -218,9 +220,13 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
             </h2>
             <ReceiptOutcome id={RECEIPT_FORM} state={receiptState} />
             {[sub, ...mine.earlier].every((s) => !s || s.invoices.length === 0) ? (
-              <p className="text-ui text-fg-muted" data-testid="no-payments">
-                No payments yet.
-              </p>
+              recording ? (
+                <PaymentRecording />
+              ) : (
+                <p className="text-ui text-fg-muted" data-testid="no-payments">
+                  No payments yet.
+                </p>
+              )
             ) : (
               <ul className="grid" data-testid="payment-history">
                 {[sub, ...mine.earlier].flatMap((s) =>
