@@ -13,15 +13,16 @@ import { useActionState, useEffect, useState } from 'react';
 
 import { FormMessage, SubmitButton, useFocusOnError } from '@/components/account/fields';
 import { IDLE, type FormState } from '@/lib/form-state';
-import { cancelChangeAction, cancelSubscriptionAction, changePlanAction, resumeSubscriptionAction, startCheckoutAction } from './actions';
-import { CANCEL_CHANGE_FORM, CANCEL_FORM, changePlanFormId, checkoutFormId, RESUME_FORM } from './form-ids';
+import { cancelChangeAction, cancelSubscriptionAction, changePlanAction, openReceiptAction, replaceCardAction, resumeSubscriptionAction, startCheckoutAction } from './actions';
+import { CANCEL_CHANGE_FORM, CANCEL_FORM, changePlanFormId, checkoutFormId, REPLACE_CARD_FORM, RESUME_FORM } from './form-ids';
 
 export interface OfferView {
   planCode: string;
   planName: string;
   interval: 'month' | 'year';
   price: string;
-  priceLabel: string;
+  /** "Proposed price (not final)"; null once real payments are on (ADR 0106). */
+  priceLabel: string | null;
   summary: string;
   saving?: string | null;
 }
@@ -36,7 +37,8 @@ export function CheckoutForm({
   note,
 }: {
   offer: OfferView;
-  testModeLabel: string;
+  /** Null once real payments are on. */
+  testModeLabel: string | null;
   chosen: boolean;
   initial?: FormState | null;
   organizationId?: string;
@@ -66,12 +68,12 @@ export function CheckoutForm({
       </h3>
       <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <span className="font-display text-xl tabular">{offer.price}</span>
-        <span className="text-sm text-fg-muted">{offer.priceLabel}</span>
+        {offer.priceLabel ? <span className="text-sm text-fg-muted">{offer.priceLabel}</span> : null}
       </p>
       <p className="max-w-[52ch] text-ui text-fg-muted">{offer.summary}</p>
       {offer.saving ? <p className="max-w-[52ch] text-ui">{offer.saving}</p> : null}
       {note ? <p className="max-w-[52ch] text-ui">{note}</p> : null}
-      <p className="text-sm font-semibold">{testModeLabel}. You can cancel at any time; the plan then runs to the end of the period.</p>
+      <p className="text-sm font-semibold">{testModeLabel ? `${testModeLabel}. ` : null}You can cancel at any time; the plan then runs to the end of the period.</p>
       <div>
         <SubmitButton pending={pending} pendingLabel="Opening the checkout…">
           {organizationId ? `Choose ${offer.interval === 'year' ? 'yearly' : 'monthly'} billing` : offer.interval === 'year' ? `Choose ${offer.planName} yearly` : `Choose ${offer.planName}`}
@@ -136,6 +138,47 @@ export function ResumeForm({ subscriptionId, initial, organizationId }: { subscr
           Resume the subscription
         </SubmitButton>
       </div>
+    </form>
+  );
+}
+
+/**
+ * ADR 0106: another card for the subscription, on the provider's own page. After a failed renewal
+ * it is the way to keep the plan, so the button is the main one then.
+ */
+export function ReplaceCardForm({ subscriptionId, unpaid, initial, organizationId }: { subscriptionId: string; unpaid: boolean; initial?: FormState | null; organizationId?: string }) {
+  const [state, action, pending] = useActionState(replaceCardAction, initial ?? IDLE);
+  useFocusOnError(REPLACE_CARD_FORM, state);
+  return (
+    <form id={REPLACE_CARD_FORM} action={action} noValidate aria-busy={pending || undefined} className="grid gap-3" data-testid="replace-card-form">
+      <FormMessage form={REPLACE_CARD_FORM} state={state} single />
+      <input type="hidden" name="subscriptionId" value={subscriptionId} />
+      {organizationId ? <input type="hidden" name="organizationId" value={organizationId} /> : null}
+      <p className="max-w-[60ch] text-ui text-fg-muted">
+        {unpaid ? 'You can pay with another card: the unpaid renewal is tried with it at once.' : 'You can change the card your renewals are paid with. Nothing is charged now.'}
+      </p>
+      <div>
+        <SubmitButton pending={pending} pendingLabel="Opening…" variant={unpaid ? 'primary' : 'secondary'}>
+          Use another card
+        </SubmitButton>
+      </div>
+    </form>
+  );
+}
+
+/** ADR 0106: opens the provider's page of one paid invoice. */
+export function ReceiptForm({ invoiceId, payment, organizationId }: { invoiceId: string; payment: string; organizationId?: string }) {
+  const [state, action, pending] = useActionState(openReceiptAction, IDLE);
+  return (
+    <form action={action} noValidate aria-busy={pending || undefined} className="flex flex-wrap items-center gap-x-3 sm:col-span-2">
+      <input type="hidden" name="invoiceId" value={invoiceId} />
+      {organizationId ? <input type="hidden" name="organizationId" value={organizationId} /> : null}
+      <button type="submit" aria-disabled={pending || undefined} className="link inline-flex min-h-11 items-center text-ui" data-testid="receipt">
+        Receipt<span className="sr-only">: {payment}</span>
+      </button>
+      <span role="alert" className="text-sm">
+        {state.status === 'error' ? state.message : null}
+      </span>
     </form>
   );
 }

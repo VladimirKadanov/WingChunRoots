@@ -55,10 +55,11 @@ x-app-env: &app-env
   S3_BUCKET_EVIDENCE: ${S3_BUCKET_EVIDENCE:-wcr-evidence}
   S3_BUCKET_MEDIA: ${S3_BUCKET_MEDIA:-wcr-media}
   LOG_LEVEL: ${LOG_LEVEL:-info}
-  # M22: billing in test mode only (docs/adr/0025-billing.md). Empty: the test provider, its key
-  # derived from MAIL_SEAL_KEY; a Stripe key is accepted only when it is a test key.
+  # M22: billing in test mode (docs/adr/0025-billing.md), unless BILLING_LIVE is true (ADR 0106). Empty: the test provider, its key
+  # derived from MAIL_SEAL_KEY; a Stripe key is accepted only when it is a test key (with BILLING_LIVE: only when it is a live one).
   BILLING_PROVIDER: ${BILLING_PROVIDER:-}
   BILLING_TEST_WEBHOOK_SECRET: ${BILLING_TEST_WEBHOOK_SECRET:-}
+  BILLING_LIVE: ${BILLING_LIVE:-}
   STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
   STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
   STRIPE_TEST_CLOCKS: ${STRIPE_TEST_CLOCKS:-}

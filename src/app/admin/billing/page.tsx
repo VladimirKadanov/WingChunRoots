@@ -25,7 +25,7 @@ import { cx } from '@/lib/cx';
 import { guardRoute } from '@/server/auth/web';
 import { pageRead } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
-import { BILLING_ADMIN_PAGE_SIZE, billingAdminListInput } from '@/server/services/billing';
+import { BILLING_ADMIN_PAGE_SIZE, billingAdminListInput, billingIsLive } from '@/server/services/billing';
 import { billingLoadError } from './load-error-text';
 import { providerLabel, subscriptionStatusLabel } from './labels';
 import { loadErrorWords } from '@/components/admin/i18n/load-error-words';
@@ -120,6 +120,8 @@ export default async function AdminBillingPage({ searchParams }: { searchParams:
     canceled: summary.byStatus.canceled,
   };
   const filtered = filter !== 'all' || plan !== null || q !== null;
+  // ADR 0106: once real payments are on, no word of test mode.
+  const live = billingIsLive();
   const first = view.total === 0 ? 0 : (view.page - 1) * BILLING_ADMIN_PAGE_SIZE + 1;
   const last = Math.min(view.total, view.page * BILLING_ADMIN_PAGE_SIZE);
 
@@ -134,7 +136,11 @@ export default async function AdminBillingPage({ searchParams }: { searchParams:
         <h1 className="font-display text-feature">{t('Subscriptions')}</h1>
       </header>
       <div className="mt-4 max-w-[60rem]">
-        <TestModeBanner label={t('Test mode, no real charge')}>{t('Read-only. Each subscription shows its provider events in the order they happened.')}</TestModeBanner>
+        {live ? (
+          <p className="text-ui text-fg-muted">{t('Read-only. Each subscription shows its provider events in the order they happened.')}</p>
+        ) : (
+          <TestModeBanner label={t('Test mode, no real charge')}>{t('Read-only. Each subscription shows its provider events in the order they happened.')}</TestModeBanner>
+        )}
       </div>
 
       <section aria-labelledby="billing-figures" className="mt-6 grid gap-4">
@@ -145,7 +151,7 @@ export default async function AdminBillingPage({ searchParams }: { searchParams:
           <Tile
             label={t('Monthly recurring value')}
             value={usd.format(summary.monthlyCents / 100)}
-            note={t('live subscriptions at the proposed prices, a yearly plan a twelfth')}
+            note={live ? t('live subscriptions, a yearly plan a twelfth') : t('live subscriptions at the proposed prices, a yearly plan a twelfth')}
           />
           <Tile label={t('Paid plans')} value={t.num(summary.live)} note={t('active or with a failed payment')} />
           <Tile
@@ -189,7 +195,7 @@ export default async function AdminBillingPage({ searchParams }: { searchParams:
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-sm text-fg-muted">{t('The prices are the proposed ones, not final. A plan given as a grant costs nothing and is not counted here.')}</p>
+            <p className="mt-2 text-sm text-fg-muted">{live ? t('A plan given as a grant costs nothing and is not counted here.') : t('The prices are the proposed ones, not final. A plan given as a grant costs nothing and is not counted here.')}</p>
           </div>
         ) : null}
       </section>
@@ -259,12 +265,12 @@ export default async function AdminBillingPage({ searchParams }: { searchParams:
           <EmptyState testId="admin-billing-empty">
             {filtered
               ? t('No subscription matches these filters. Change them, or clear them.')
-              : t('No subscription yet. Paid plans appear here once a member starts one in test mode.')}
+              : live ? t('No subscription yet. Paid plans appear here once a member starts one.') : t('No subscription yet. Paid plans appear here once a member starts one in test mode.')}
           </EmptyState>
         ) : (
           <div className="@container">
             <table role="table" data-testid="admin-billing" className={tbl.table}>
-              <caption className="sr-only">{t('Subscriptions in test mode, newest first')}</caption>
+              <caption className="sr-only">{live ? t('Subscriptions, newest first') : t('Subscriptions in test mode, newest first')}</caption>
               <thead role="rowgroup" className={tbl.thead}>
                 <tr role="row" className={tbl.headRow}>
                   <th role="columnheader" scope="col" className={tbl.th}>{t('Subscription')}</th>

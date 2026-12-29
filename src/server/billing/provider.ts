@@ -1,5 +1,6 @@
 // The billing provider of this process (milestone M22; docs/adr/0025-billing.md): the test provider
-// unless BILLING_PROVIDER=stripe, which needs a Stripe test key (config.ts refuses anything else).
+// unless BILLING_PROVIDER=stripe, which needs a Stripe test key, or a live one with BILLING_LIVE
+// (config.ts refuses anything else).
 // One instance per process; the integration tests put their own in place (setBillingProvider).
 
 import { billingProviderName, checkBillingSettings } from './config';
@@ -12,7 +13,7 @@ let current: BillingProvider | null = null;
 export function billingProvider(): BillingProvider {
   if (current) return current;
   checkBillingSettings();
-  current = billingProviderName() === 'stripe' ? createStripeProvider() : createTestProvider();
+  current = billingProviderName() === 'test' ? createTestProvider() : createStripeProvider();
   return current;
 }
 

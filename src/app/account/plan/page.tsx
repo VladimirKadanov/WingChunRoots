@@ -28,7 +28,7 @@ import { formatPrice, FREE_SIFU_STUDENT_LIMIT, PLANS } from '@/server/entitlemen
 import { readFormResult } from '@/server/forms/flash';
 import { pageRead } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
-import { PROPOSED_PRICE_LABEL } from '@/server/services/plans';
+import { proposedPriceLabel } from '@/server/services/plans';
 import { BillingSections } from './_billing/sections';
 import { AccountTypeForm } from './forms';
 
@@ -165,8 +165,8 @@ export default async function PlanSettingsPage({ searchParams }: { searchParams:
             <Section id="organizations-heading" title="Your organizations">
               <div className="grid gap-4" data-testid="organization-plans">
                 <p className="max-w-[60ch] text-ui text-fg-muted">
-                  An organization pays for its own plan, apart from yours. Federation costs {formatPrice(PLANS.federation.price)}{' '}
-                  <span className="text-sm">({PROPOSED_PRICE_LABEL.toLowerCase()})</span>; an owner of an approved federation chooses it on the
+                  An organization pays for its own plan, apart from yours. Federation costs {formatPrice(PLANS.federation.price)}
+                  {proposedPriceLabel() ? <span className="text-sm"> ({proposedPriceLabel()!.toLowerCase()})</span> : null}; an owner of an approved federation chooses it on the
                   organization&apos;s billing page.
                 </p>
                 {orgs.length === 0 ? (

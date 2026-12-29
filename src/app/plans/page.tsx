@@ -1,8 +1,9 @@
 // /plans (milestone M08, In scope 5; plan §5.6, §6.5): the five plans of specification §3.1 from
 // the plan matrix (src/server/entitlements/plans.ts, through the plans.catalog service), grouped by
 // who they are for. Features that are not part of the current release say "Planned — not available
-// yet"; every price is a proposal (DEFAULT D09), and the pilot takes no payments. A static page:
-// the same for every visitor, no session read.
+// yet"; every price is a proposal (DEFAULT D09) and payments run in test mode, and the page says both
+// until BILLING_LIVE is on (ADR 0106). The same for every visitor, no session read; rendered per
+// request, because the image is built without the server's settings and cannot know the switch.
 //
 // Drawn as a register ledger (review round 1, design-3, design-4, design-10): hairline rows, a
 // solid ink stroke for what the pilot has and a dotted pencil stroke for what is planned, the same
@@ -14,7 +15,7 @@
 //
 // M22 (docs/adr/0025-billing.md): a paid plan that exists now (Premium Student, Professional Sifu)
 // has "Choose this plan", a link to /account/plan, where a signed-in account of that type
-// starts a checkout in test mode (no real charge). The page stays static: the link is the same for
+// starts a checkout in test mode (no real charge). The link is the same for
 // every visitor, and the billing page decides who may buy what.
 //
 // M23 (docs/adr/0026-federation-billing.md): Federation stays planned here as a whole; a line
@@ -22,16 +23,19 @@
 
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { connection } from 'next/server';
 
 import { CheckIcon, ChevronDownIcon, DashIcon, PlannedIcon } from '@/components/icons';
 import { LinkStroke } from '@/components/ink/link-stroke';
 import { cx } from '@/lib/cx';
-import { billingPrice, FREE_SIFU_STUDENT_LIMIT, type PlanCode, TEST_MODE_LABEL } from '@/server/entitlements/plans';
+import { billingPrice, FREE_SIFU_STUDENT_LIMIT, type PlanCode } from '@/server/entitlements/plans';
 import { type PlanCatalog, planCatalog, type PlanSummary } from '@/server/services/plans';
+
+export const instant = false;
 
 export const metadata: Metadata = {
   title: 'Plans',
-  description: 'The plans of WingChunRoots: what each includes, which features are planned, and proposed prices that are not final.',
+  description: 'The plans of WingChunRoots: what each includes, which features are planned, and what each costs.',
 };
 
 type Feature = PlanCatalog['features'][number];
@@ -63,7 +67,7 @@ function PlannedTag({ label, className }: { label: string; className?: string })
 }
 
 /** A plan's entry in the register: its name, its price (or "Free") and what it is for. */
-function PlanEntry({ plan, plannedLabel }: { plan: PlanSummary; plannedLabel: string }) {
+function PlanEntry({ plan, plannedLabel, testModeLabel }: { plan: PlanSummary; plannedLabel: string; testModeLabel: string | null }) {
   return (
     <article aria-labelledby={`plan-${plan.code}`} className="grid content-start gap-2 border-t-2 border-fg pt-3">
       <h3 id={`plan-${plan.code}`} className="font-display text-2xl">
@@ -80,7 +84,7 @@ function PlanEntry({ plan, plannedLabel }: { plan: PlanSummary; plannedLabel: st
           <Link href={`/account/plan?plan=${plan.code}`} className="link inline-flex min-h-11 items-center font-semibold" data-testid={`choose-${plan.code}`}>
             Choose this plan
           </Link>
-          <span className="text-sm text-fg-muted">{TEST_MODE_LABEL}</span>
+          {testModeLabel ? <span className="text-sm text-fg-muted">{testModeLabel}</span> : null}
         </p>
       ) : null}
     </article>
@@ -307,7 +311,8 @@ function FederationFeatures({ catalog, plan }: { catalog: PlanCatalog; plan: Pla
   );
 }
 
-export default function PlansPage() {
+export default async function PlansPage() {
+  await connection();
   const catalog = planCatalog();
   const federation = catalog.plans.find((plan) => plan.code === 'federation')!;
   return (
@@ -316,12 +321,15 @@ export default function PlansPage() {
         <p className="eyebrow">Plans</p>
         <h1 className="mt-2 font-display text-feature">Plans and what they include</h1>
         <p className="mt-3 max-w-[60ch] text-fg-muted">
-          Every account starts on a free plan: Free Student, or Free Sifu for instructors. Payments run in test mode for now, and an
-          administrator can also give a test plan.
+          Every account starts on a free plan: Free Student, or Free Sifu for instructors. {catalog.testModeLabel
+            ? 'Payments run in test mode for now, and an administrator can also give a test plan.'
+            : 'A paid plan runs until you cancel it, and then to the end of the period you paid for.'}
         </p>
-        <p data-testid="plans-banner" className="mt-6 rounded-sm border-l-4 border-fg bg-surface-2 px-4 py-3 text-ui font-semibold">
-          {catalog.banner}
-        </p>
+        {catalog.banner ? (
+          <p data-testid="plans-banner" className="mt-6 rounded-sm border-l-4 border-fg bg-surface-2 px-4 py-3 text-ui font-semibold">
+            {catalog.banner}
+          </p>
+        ) : null}
 
         <div className="mt-10 grid gap-12">
           {GROUPS.map((group) => {
@@ -339,7 +347,7 @@ export default function PlansPage() {
                 </header>
                 <div className="grid gap-5 sm:grid-cols-2 sm:gap-x-8">
                   {plans.map((plan) => (
-                    <PlanEntry key={plan.code} plan={plan} plannedLabel={catalog.plannedLabel} />
+                    <PlanEntry key={plan.code} plan={plan} plannedLabel={catalog.plannedLabel} testModeLabel={catalog.testModeLabel} />
                   ))}
                 </div>
                 <CompareTable catalog={catalog} plans={plans} caption={`What ${names} include`} />
@@ -358,7 +366,7 @@ export default function PlansPage() {
                   approved federation subscribes, in test mode, from the organization's billing page,
                   for what the plan gives now. The link is the same for every visitor. */}
               <p className="max-w-[60ch] text-ui text-fg-muted">
-                The owner of an approved federation can subscribe in test mode, with no real charge, monthly or yearly, from{' '}
+                The owner of an approved federation can subscribe{catalog.testModeLabel ? ' in test mode, with no real charge' : ''}, monthly or yearly, from{' '}
                 <Link href="/dashboard/organization" className="link text-fg">
                   the organization&rsquo;s billing page
                 </Link>
@@ -370,11 +378,11 @@ export default function PlansPage() {
                 <Link href="/account/plan?plan=federation#organizations-heading" className="link inline-flex min-h-11 items-center font-semibold" data-testid="organization-billing-link">
                   Your organization’s plan
                 </Link>
-                <span className="text-sm text-fg-muted">{TEST_MODE_LABEL}</span>
+                {catalog.testModeLabel ? <span className="text-sm text-fg-muted">{catalog.testModeLabel}</span> : null}
               </p>
             </header>
             <div className="grid gap-5 sm:grid-cols-2 sm:gap-x-8">
-              <PlanEntry plan={federation} plannedLabel={catalog.plannedLabel} />
+              <PlanEntry plan={federation} plannedLabel={catalog.plannedLabel} testModeLabel={catalog.testModeLabel} />
               <div className="grid content-start gap-2 border-t border-dashed border-border-strong pt-3 text-ui">
                 <h3 className="text-sm font-semibold text-fg-muted">What it would add</h3>
                 <ul className="grid gap-1.5">

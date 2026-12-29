@@ -130,4 +130,6 @@ export const BG_ORGANIZATIONS: AdminDict = {
   'Give {plan}': 'Дай {plan}',
   'A test or complimentary plan only; nothing is charged. {plan}’s price is a proposed price (not final).':
     'Само тестов или подарен план; нищо не се таксува. Цената на {plan} е предложена (не е окончателна).',
+  // ADR 0106: once real payments are on.
+  'A test or complimentary plan only; nothing is charged.': 'Само тестов или подарен план; нищо не се таксува.',
 };

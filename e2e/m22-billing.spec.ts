@@ -210,3 +210,35 @@ test('@M22 a failed renewal keeps the plan for the grace period, then the plan e
     .toContain('Free Student');
   await expect(visible(page.getByTestId('earlier-subscription')).getByTestId('subscription-status')).toContainText('Ended');
 });
+
+test('@M22 after a failed renewal another card pays it and the plan goes on', async ({ page, browser }) => {
+  const student = await freshAccount(page, { name: 'Demo Card Student' });
+  await page.goto('/account/plan?plan=premium_student');
+  await visible(page.getByTestId('offer-premium_student')).getByRole('button', { name: 'Choose Premium Student' }).click();
+  await page.waitForURL(/\/billing\/test-checkout\//);
+  await pay(page, 'Test card that fails at renewal', '$4.00');
+  await expect(visible(page.getByTestId('checkout-done'))).toContainText('Your plan is now Premium Student', { timeout: 30_000 });
+
+  const subscriptionId = await subscriptionOf(student.userId);
+  const admin = await signedIn(browser, 'admin');
+  try {
+    await moveClock(admin.page, subscriptionId, 'Move to the end of the period');
+  } finally {
+    await admin.context.close();
+  }
+  const status = async () => {
+    await page.goto('/account/plan');
+    return (await visible(page.getByTestId('billing-subscription')).getAttribute('data-status').catch(() => null)) ?? '';
+  };
+  await expect.poll(status, { timeout: 30_000 }).toBe('past_due');
+
+  // ADR 0106: the test provider has no page for a card; it takes the card that succeeds and is back at once.
+  const card = visible(page.getByTestId('replace-card-form'));
+  await expect(card).toContainText('the unpaid renewal is tried with it at once');
+  await card.getByRole('button', { name: 'Use another card' }).click();
+  await page.waitForURL(/\/account\/plan\?card=received/);
+  await expect(visible(page.getByText(/^Your new card was received\./))).toBeVisible();
+  await expect.poll(status, { timeout: 30_000 }).toBe('active');
+  await expect(visible(page.getByTestId('billing-plan'))).toContainText('Premium Student');
+  await expect(visible(page.getByTestId('replace-card-form'))).toContainText('Nothing is charged now');
+});

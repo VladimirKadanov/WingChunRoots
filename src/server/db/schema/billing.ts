@@ -215,6 +215,8 @@ export const billingInvoice = pgTable(
     providerInvoiceId: text('provider_invoice_id').notNull(),
     status: text('status', { enum: BILLING_INVOICE_STATUSES }).notNull(),
     amountCents: integer('amount_cents').notNull(),
+    /** ADR 0106: what was given back, as the provider says (0: nothing); never above the amount. */
+    refundedCents: integer('refunded_cents').notNull().default(0),
     currency: text('currency').notNull(),
     periodStart: timestamp('period_start', { withTimezone: true }).notNull(),
     periodEnd: timestamp('period_end', { withTimezone: true }).notNull(),
@@ -227,6 +229,7 @@ export const billingInvoice = pgTable(
     check('billing_invoice_provider_check', inList(t.provider.name, BILLING_PROVIDERS)),
     check('billing_invoice_status_check', inList(t.status.name, BILLING_INVOICE_STATUSES)),
     check('billing_invoice_amount', sql`${t.amountCents} >= 0`),
+    check('billing_invoice_refunded', sql`${t.refundedCents} BETWEEN 0 AND ${t.amountCents}`),
   ],
 );
 

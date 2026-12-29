@@ -16,9 +16,23 @@ export function subscriptionStatusLabel(t: AdminT, status: SubscriptionStatus, c
   }
 }
 
+/** The state of one payment, as the service's statusLabel: refunded in full or in part, and whether it was a test. */
+export function invoiceStatusLabel(t: AdminT, statusLabel: string): string {
+  switch (statusLabel) {
+    case 'Paid': return t('Paid');
+    case 'Failed': return t('Payment failed');
+    case 'Refunded': return t('Refunded');
+    case 'Partly refunded': return t('Partly refunded');
+    case 'Failed (test)': return t('Failed (test)');
+    case 'Refunded (test)': return t('Refunded (test)');
+    case 'Partly refunded (test)': return t('Partly refunded (test)');
+    default: return t('Paid (test)');
+  }
+}
+
 /** Who carries the subscription's payments. */
 export function providerLabel(t: AdminT, provider: string): string {
-  return provider === 'test' ? t('Test provider') : t('Stripe test mode');
+  return provider === 'test' ? t('Test provider') : provider === 'stripe_live' ? t('Stripe') : t('Stripe test mode');
 }
 
 /** "$19.00 a month" (the service's price) in the control panel's language; anything else as it is. */

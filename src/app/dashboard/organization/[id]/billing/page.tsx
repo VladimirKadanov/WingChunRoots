@@ -17,16 +17,17 @@ import type { ReactNode } from 'react';
 import { LoadError } from '@/components/account/load-error';
 import { ORGANIZATION_BILLING_LOAD_ERROR } from '@/components/account/load-errors/organization-billing';
 import { PageRedirect } from '@/components/account/page-redirect';
-import { SubscriptionStatusTag, TestModeBanner, TrialStatusTag } from '@/components/billing/status';
-import { CheckIcon, DashIcon } from '@/components/icons';
+import { SubscriptionStatusTag, TrialStatusTag } from '@/components/billing/status';
+import { CheckIcon } from '@/components/icons';
 import { formatDay } from '@/lib/dates';
 import { guardRoute } from '@/server/auth/web';
 import { readFormResult } from '@/server/forms/flash';
 import { pageRead, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
 import { SubscriptionChanges } from '@/app/account/plan/_billing/changes';
-import { CANCEL_CHANGE_FORM, CANCEL_FORM, changePlanFormId, CHECKOUT_FORM, RESUME_FORM } from '@/app/account/plan/_billing/form-ids';
-import { CancelForm, CheckoutForm, ConfirmingRefresh, ResumeForm } from '@/app/account/plan/_billing/forms';
+import { BillingModeBanner, cardOutcome, PaymentRow, PriceNote, providerWords, ReceiptOutcome } from '@/app/account/plan/_billing/payments';
+import { CANCEL_CHANGE_FORM, CANCEL_FORM, changePlanFormId, CHECKOUT_FORM, RECEIPT_FORM, REPLACE_CARD_FORM, RESUME_FORM } from '@/app/account/plan/_billing/form-ids';
+import { CancelForm, CheckoutForm, ConfirmingRefresh, ReplaceCardForm, ResumeForm } from '@/app/account/plan/_billing/forms';
 
 export const instant = false;
 
@@ -95,6 +96,8 @@ export default async function OrganizationBillingPage({ params, searchParams }: 
     await Promise.all((sub?.changeOptions ?? []).map(async (o) => [`${o.planCode}-${o.interval}`, await readFormResult(changePlanFormId(o.planCode, o.interval), outcome)] as const)),
   );
   const live = sub !== null && (sub.status === 'active' || sub.status === 'past_due');
+  const card = cardOutcome(one(query.card), live ? sub : null);
+  const [replaceCardState, receiptState] = await Promise.all([readFormResult(REPLACE_CARD_FORM, outcome), readFormResult(RECEIPT_FORM, outcome)]);
   const confirming = view.checkout !== null && view.checkout.status === 'open' && query.cancelled !== '1' && !live;
   const trialRunning = view.trial?.status === 'active';
   const org = view.organization;
@@ -110,9 +113,7 @@ export default async function OrganizationBillingPage({ params, searchParams }: 
         </p>
         <h1 className="mt-2 font-display text-feature">Organization billing</h1>
         <div className="mt-4">
-          <TestModeBanner label={view.testModeLabel}>
-            Payments here use test cards only{view.provider === 'stripe' ? ' (Stripe test mode)' : ''}. Prices are proposed and not final.
-          </TestModeBanner>
+          <BillingModeBanner label={view.testModeLabel} provider={view.provider} />
         </div>
 
         <div className="mt-8 grid gap-10">
@@ -122,7 +123,7 @@ export default async function OrganizationBillingPage({ params, searchParams }: 
             </Outcome>
           ) : confirming ? (
             <Outcome testId="checkout-confirming">
-              <p>Confirming the payment for {view.checkout!.planName} with the test provider. This page updates by itself in a few seconds.</p>
+              <p>Confirming the payment for {view.checkout!.planName} with {providerWords(view.provider)}. This page updates by itself in a few seconds.</p>
               <p>
                 <Link href={`${page}?checkout=${view.checkout!.id}#outcome`} className="link inline-flex min-h-11 items-center">
                   Check again
@@ -139,9 +140,15 @@ export default async function OrganizationBillingPage({ params, searchParams }: 
               <p className="flex items-start gap-2">
                 <CheckIcon size={18} className="mt-1 shrink-0" />
                 <span>
-                  The organization’s plan is now {sub.planName}. {view.testModeLabel}.
+                  The organization’s plan is now {sub.planName}.{view.testModeLabel ? ` ${view.testModeLabel}.` : ''}
                 </span>
               </p>
+            </Outcome>
+          ) : null}
+
+          {card ? (
+            <Outcome testId="card-outcome">
+              <p>{card}</p>
             </Outcome>
           ) : null}
 
@@ -209,13 +216,14 @@ export default async function OrganizationBillingPage({ params, searchParams }: 
               <dl className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-1 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
                 <dt className="text-fg-muted">Price</dt>
                 <dd>
-                  {sub.price} <span className="text-fg-muted">(proposed, test mode)</span>
+                  {sub.price} <PriceNote label={view.testModeLabel} />
                 </dd>
                 <dt className="text-fg-muted">Current period</dt>
                 <dd data-visual-date="">
                   {formatDay(sub.currentPeriodStart)} to {formatDay(sub.currentPeriodEnd)}
                 </dd>
               </dl>
+              {sub.canReplaceCard ? <ReplaceCardForm subscriptionId={sub.id} unpaid={sub.status === 'past_due'} initial={replaceCardState} organizationId={orgId} /> : null}
               {sub.canCancel ? (
                 <CancelForm subscriptionId={sub.id} planName={sub.planName} until={formatDay(sub.accessUntil ?? sub.currentPeriodEnd)} initial={cancelState} organizationId={orgId} />
               ) : null}
@@ -223,7 +231,7 @@ export default async function OrganizationBillingPage({ params, searchParams }: 
               {view.you.canManage ? <SubscriptionChanges sub={sub} results={changeResults} cancelChangeResult={cancelChangeState} organizationId={orgId} /> : null}
               {sub.status === 'past_due' ? (
                 <p className="max-w-[60ch] text-sm text-fg-muted">
-                  The test provider retries the payment. If it does not go through by the date above, the organization’s plan ends; nothing is deleted, and
+                  {sub.provider === 'test' ? 'The test provider' : 'Stripe'} retries the payment. If it does not go through by the date above, the organization’s plan ends; nothing is deleted, and
                   member schools and students keep their own plans.
                 </p>
               ) : null}
@@ -263,6 +271,7 @@ export default async function OrganizationBillingPage({ params, searchParams }: 
             <h2 id="history-heading" className="font-display text-2xl">
               Payment history
             </h2>
+            <ReceiptOutcome id={RECEIPT_FORM} state={receiptState} />
             {[sub, ...view.earlier].every((s) => !s || s.invoices.length === 0) ? (
               <p className="text-ui text-fg-muted" data-testid="no-payments">
                 No payments yet.
@@ -271,23 +280,7 @@ export default async function OrganizationBillingPage({ params, searchParams }: 
               <ul className="grid" data-testid="payment-history">
                 {[sub, ...view.earlier].flatMap((s) =>
                   s
-                    ? s.invoices.map((invoice) => (
-                        <li key={invoice.id} className="grid gap-1 border-b border-border-subtle py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline" data-status={invoice.status}>
-                          <p className="text-ui">
-                            <span className="font-semibold">{s.planName}</span>{' '}
-                            <span className="text-fg-muted" data-visual-date="">
-                              {formatDay(invoice.periodStart)} to {formatDay(invoice.periodEnd)}
-                            </span>
-                          </p>
-                          <p className="flex items-center gap-2 text-ui tabular">
-                            {invoice.amount}
-                            <span className="inline-flex items-center gap-1 text-sm">
-                              {invoice.status === 'paid' ? <CheckIcon size={16} /> : <DashIcon size={16} />}
-                              {invoice.statusLabel}
-                            </span>
-                          </p>
-                        </li>
-                      ))
+                    ? s.invoices.map((invoice) => <PaymentRow key={invoice.id} planName={s.planName} invoice={invoice} organizationId={orgId} />)
                     : [],
                 )}
               </ul>

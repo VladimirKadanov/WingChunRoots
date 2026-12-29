@@ -58,14 +58,16 @@ describe('notification catalog', () => {
   it('never lets the billing notices be switched off, and e-mails every one of them (M22; DEFAULT M22, question 6)', () => {
     expect(CATEGORIES.billing.optOut).toBe(false);
     expect(CATEGORIES.billing.emailDefault).toBe(true);
-    // M23 adds the change of plan or billing period, now and scheduled.
+    // M23 adds the change of plan or billing period, now and scheduled; ADR 0106 each payment and a refund.
     expect(kindsOf('billing').sort()).toEqual([
       'billing.cancel-scheduled',
       'billing.change-scheduled',
       'billing.ended',
       'billing.payment-failed',
+      'billing.payment-received',
       'billing.payment-recovered',
       'billing.plan-changed',
+      'billing.refunded',
       'billing.resumed',
       'billing.started',
     ]);

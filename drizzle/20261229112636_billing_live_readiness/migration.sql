@@ -1,0 +1,7 @@
+ALTER TABLE "billing_invoice" ADD COLUMN "refunded_cents" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "billing_invoice" ADD CONSTRAINT "billing_invoice_refunded" CHECK ("refunded_cents" BETWEEN 0 AND "amount_cents");--> statement-breakpoint
+ALTER TABLE "billing_checkout" DROP CONSTRAINT "billing_checkout_provider_check", ADD CONSTRAINT "billing_checkout_provider_check" CHECK ("provider" IN ('test', 'stripe', 'stripe_live'));--> statement-breakpoint
+ALTER TABLE "billing_customer" DROP CONSTRAINT "billing_customer_provider_check", ADD CONSTRAINT "billing_customer_provider_check" CHECK ("provider" IN ('test', 'stripe', 'stripe_live'));--> statement-breakpoint
+ALTER TABLE "billing_event" DROP CONSTRAINT "billing_event_provider_check", ADD CONSTRAINT "billing_event_provider_check" CHECK ("provider" IN ('test', 'stripe', 'stripe_live'));--> statement-breakpoint
+ALTER TABLE "billing_invoice" DROP CONSTRAINT "billing_invoice_provider_check", ADD CONSTRAINT "billing_invoice_provider_check" CHECK ("provider" IN ('test', 'stripe', 'stripe_live'));--> statement-breakpoint
+ALTER TABLE "billing_subscription" DROP CONSTRAINT "billing_subscription_provider_check", ADD CONSTRAINT "billing_subscription_provider_check" CHECK ("provider" IN ('test', 'stripe', 'stripe_live'));
