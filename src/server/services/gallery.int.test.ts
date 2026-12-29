@@ -139,7 +139,7 @@ describe('gallery.add and the allowance (DEFAULT D07)', () => {
     expect(await rowsOf(owner.personId)).toHaveLength(1);
     const full = await getOwnGallery(owner.principal);
     expect(full.allowance).toMatchObject({ used: 0, limit: 0, canAdd: false });
-    expect(full.allowance!.sentence).toBe('Free Student includes your profile photo only. It is free and never counts.');
+    expect(full.allowance!.sentence).toBe('Free Student includes your profile photo only. It is free.');
     expect(full.upgrade).not.toBeNull();
     expect(JSON.stringify(full.upgrade)).toContain('Premium Student');
   });

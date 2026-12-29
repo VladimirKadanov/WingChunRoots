@@ -25,10 +25,14 @@ export function maxZoom(width: number, height: number): number {
   return clamp(Math.min(width, height) / CROP_MIN_SIDE, 1, CROP_MAX_ZOOM);
 }
 
-/** The largest square, in the middle: what a photo without a chosen part shows. */
-export function centredCrop(width: number, height: number): PhotoCrop {
+/**
+ * The largest square: what a photo without a chosen part shows. In the middle of a wide photo; in a
+ * tall one nearer the top, a quarter of the spare height down, where people's heads are (staging
+ * test 2026-12-29: the middle cut them off).
+ */
+export function defaultCrop(width: number, height: number): PhotoCrop {
   const side = Math.min(width, height);
-  return { x: (width - side) / 2 / width, y: (height - side) / 2 / height, size: 1 };
+  return { x: (width - side) / 2 / width, y: (height - side) / 4 / height, size: 1 };
 }
 
 /** The crop kept inside the photo and within the zoom limits. */

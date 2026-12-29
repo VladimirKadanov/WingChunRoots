@@ -5,6 +5,18 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import type { Theme } from '../routes';
 
+/**
+ * The section navigation of the Settings area, with its list open: on phones the sections stand
+ * behind one button (staging test 2026-12-29, ADR 0109), from 768 px they are a row of tabs.
+ */
+export async function openSettingsNav(page: Page): Promise<Locator> {
+  const nav = page.getByRole('navigation', { name: 'Settings' });
+  await expect(nav).toBeVisible();
+  const menu = nav.getByTestId('settings-menu');
+  if ((await menu.isVisible()) && !(await menu.evaluate((el: HTMLDetailsElement) => el.open))) await menu.locator('summary').click();
+  return nav;
+}
+
 /** The cookie that stores a manual theme choice (src/design/tokens.ts THEME_COOKIE). */
 export const THEME_COOKIE = 'wcr-theme';
 

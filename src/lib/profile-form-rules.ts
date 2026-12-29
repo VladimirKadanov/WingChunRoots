@@ -9,7 +9,7 @@
 
 import * as z from 'zod/mini';
 
-import { cleanName, isLatinName, NAME_MAX_LENGTH, NAME_WRITINGS, nameFitsWriting } from '@/server/services/names';
+import { cleanName, isLatinName, latinNameRefusal, NAME_MAX_LENGTH, NAME_WRITINGS, nameFitsWriting } from '@/server/services/names';
 import {
   canBePrimary,
   MISSING_PRIMARY,
@@ -22,10 +22,10 @@ import {
   type Writing,
 } from './profile-form';
 
-function fitMessage(writing: Writing): string {
+function fitMessage(value: string, writing: Writing): string {
   if (writing.romanization === 'jyutping') return 'Write Jyutping in Latin letters with tone numbers, for example “sou1 zuk1 cing4”.';
   if (writing.romanization === 'pinyin') return 'Write pinyin in Latin letters, for example “Sū Zhúqíng”.';
-  if (writing.script === 'Latn') return 'Use Latin letters here (for example “So Chuk-ching”), or choose the script this name is written in.';
+  if (writing.script === 'Latn') return latinNameRefusal(value, 'Use Latin letters here (for example “So Chuk-ching”), or choose the script this name is written in.');
   const known = NAME_WRITINGS.find((w) => w.lang === writing.lang && w.script === writing.script);
   return known ? `This name is not written in ${known.label}. Type it in that script, or choose how it is written under “Written in”.` : 'Choose how this name is written.';
 }
@@ -57,7 +57,7 @@ export function profileFormSchema(latestStartYear: number, bioMaxLength: number 
           const writing = parseWriting(row.writing);
           if (!value) issue(nameField(i, 'value'), 'Enter the name, or remove this row.');
           else if (value.length > NAME_MAX_LENGTH) issue(nameField(i, 'value'), `Use at most ${NAME_MAX_LENGTH} characters.`);
-          else if (!nameFitsWriting(value, writing.script, writing.lang, writing.romanization)) issue(nameField(i, 'value'), fitMessage(writing));
+          else if (!nameFitsWriting(value, writing.script, writing.lang, writing.romanization)) issue(nameField(i, 'value'), fitMessage(value, writing));
           else {
             const id = `${row.writing}\u0000${value.toLowerCase()}`;
             if (seen.has(id)) issue(nameField(i, 'value'), 'This name is already in the list.');

@@ -19,7 +19,7 @@ import { notify } from '../src/server/services/notify';
 import { authPost, closeHelpers, createConfirmedAccount, emailLinkFromOutbox, loadTestEnv, signInWithPassword, userIdOf } from './helpers/auth';
 import { openMailbox } from './helpers/mailbox';
 import { freshAccount } from './helpers/plans';
-import { expectNoAxeViolations, switchColorScheme } from './helpers/ui';
+import { expectNoAxeViolations, openSettingsNav, switchColorScheme } from './helpers/ui';
 import { THEMES } from './routes';
 
 test.beforeAll(loadTestEnv);
@@ -120,12 +120,13 @@ test('@M18 an old link to the e-mail settings (/dashboard/settings#notifications
   const response = await page.goto('/dashboard/settings#notifications-heading');
   expect(response?.status()).toBe(200);
   await expect(page).toHaveURL(/\/account\/plan#notifications-heading$/);
-  const nav = page.getByRole('navigation', { name: 'Settings' });
+  const nav = await openSettingsNav(page);
   await expect(nav.getByRole('link', { name: 'Plan & billing' })).toHaveAttribute('aria-current', 'page');
-  await expect(nav.locator('[aria-current]')).toHaveCount(1);
+  await expect(nav.locator('[aria-current]').filter({ visible: true })).toHaveCount(1);
   await page.locator('#notifications-heading').getByRole('link', { name: 'Notification settings' }).click();
   await expect(page).toHaveURL(/\/account\/notifications$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Notification settings');
+  await openSettingsNav(page);
   await expect(nav.getByRole('link', { name: 'Notifications' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId('notification-emails-form')).toBeVisible();
 });

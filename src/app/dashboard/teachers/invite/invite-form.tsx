@@ -7,11 +7,12 @@
 // invitation" sends it later, or again, for a request that waits. Plain forms posted to thin Server
 // Actions, each with an idempotency key the page made for it.
 
-import { useActionState, useState } from 'react';
+import { type ReactNode, useActionState, useEffect, useState } from 'react';
 
 import { CheckboxField, FormMessage, SelectField, SubmitButton, TextField, useFocusOnError, useFormId } from '@/components/account/fields';
 import { EvidenceUploader, type UploadedEvidenceItem } from '@/components/evidence/uploader';
 import { fieldId, type FormState, IDLE } from '@/lib/form-state';
+import { fillTypedName } from '@/lib/typed-name';
 import { discardEvidenceAction } from '../historical/actions';
 import { inviteTeacherAction, sendInvitationAction } from './actions';
 import { INVITE_FORM, SEND_INVITATION_FORM } from './form-ids';
@@ -46,11 +47,13 @@ function filesFrom(values: Record<string, string> | undefined): UploadedEvidence
   }
 }
 
-export function InviteForm({ options, idempotencyKey, initial }: { options: InviteFormOptions; idempotencyKey: string; initial?: FormState | null }) {
+export function InviteForm({ options, idempotencyKey, lineageMissing, initial }: { options: InviteFormOptions; idempotencyKey: string; lineageMissing: ReactNode; initial?: FormState | null }) {
   const [state, action, pending] = useActionState(inviteTeacherAction, initial ?? IDLE);
   const generatedId = useFormId(INVITE_FORM);
   const formId = initial ? INVITE_FORM : generatedId;
   useFocusOnError(formId, state);
+  // The name typed in the search that found no one (search-palette.tsx) is in its field already.
+  useEffect(() => fillTypedName(fieldId(formId, 'teacherName'), fieldId(formId, 'originalName')), [formId]);
   // Controlled selects: React resets the form after its action (finding H2 of M02).
   const start = initial?.values ?? {};
   const [selects, setSelects] = useState<Record<string, string>>({
@@ -102,7 +105,7 @@ export function InviteForm({ options, idempotencyKey, initial }: { options: Invi
             ))}
           </SelectField>
         </div>
-        <SelectField form={formId} name="lineageId" label="Lineage of this training" autoComplete="off" state={state} className="max-w-[34rem]" {...select('lineageId')}>
+        <SelectField form={formId} name="lineageId" label="Lineage of this training" autoComplete="off" hint="The line of teachers this training comes from. If you are not sure, ask your teacher first." state={state} className="max-w-[34rem]" {...select('lineageId')}>
           <option value="">Choose a lineage</option>
           {options.lineages.map((lineage) => (
             <option key={lineage.id} value={lineage.id}>
@@ -110,6 +113,7 @@ export function InviteForm({ options, idempotencyKey, initial }: { options: Invi
             </option>
           ))}
         </SelectField>
+        {lineageMissing}
       </section>
 
       <section aria-labelledby={`${formId}-when`} className="grid gap-4">
@@ -122,7 +126,7 @@ export function InviteForm({ options, idempotencyKey, initial }: { options: Invi
             <MonthOptions />
           </SelectField>
         </div>
-        <CheckboxField form={formId} name="ongoing" label="I still train with this teacher" state={state} />
+        <CheckboxField form={formId} name="ongoing" label="I still train with this teacher" state={state} defaultChecked={initial == null} />
         <div className={ROW}>
           <TextField form={formId} name="toYear" label="Ended (year)" optional autoComplete="off" inputMode="numeric" maxLength={4} state={state} />
           <SelectField form={formId} name="toMonth" label="Month" optional autoComplete="off" state={state} {...select('toMonth')}>

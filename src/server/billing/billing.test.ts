@@ -224,6 +224,13 @@ describe('the Stripe adapter', () => {
     expect(form.get('subscription_data[metadata][checkout_ref]')).toBe(request.checkoutId);
     expect(form.get('line_items[0][price_data][unit_amount]')).toBe('1900');
     expect(form.get('expires_at')).toBe(String(Math.floor(request.expiresAt.getTime() / 1000)));
+    // The payer's own address goes along on a first checkout only (ADR 0109), and only when it is known.
+    expect(form.has('customer_email')).toBe(false);
+    await stripe.createCheckout({ ...request, customerEmail: 'demo-payer@example.test' });
+    expect(new URLSearchParams(String(calls.at(-1)!.init.body)).get('customer_email')).toBe('demo-payer@example.test');
+    await stripe.createCheckout({ ...request, customerId: 'cus_Demo0001', customerEmail: 'demo-payer@example.test' });
+    const later = new URLSearchParams(String(calls.at(-1)!.init.body));
+    expect([later.get('customer'), later.has('customer_email')]).toEqual(['cus_Demo0001', false]);
     // Another address than Stripe's hosted checkout is never followed.
     answer = { id: 'cs_test_Demo0002', url: 'https://example.test/pay', livemode: false };
     await expect(stripe.createCheckout(request)).rejects.toMatchObject({ code: 'unavailable' });

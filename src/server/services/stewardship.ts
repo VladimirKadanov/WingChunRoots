@@ -30,7 +30,7 @@ import { writePersonKeys } from '../search/store';
 import type { RequestMeta } from './context';
 import { linkOptionalFilesToCase } from './evidence';
 import { pgErrorOf, ServiceError } from './errors';
-import { cleanName, isLatinName, matchesScript, NAME_MAX_LENGTH, ORIGINAL_SCRIPTS, originalScript } from './names';
+import { cleanName, isLatinName, latinNameRefusal, matchesScript, NAME_MAX_LENGTH, ORIGINAL_SCRIPTS, originalScript } from './names';
 import { ARCHIVE_BIO_MAX_LENGTH } from './profile';
 import { idempotencyKey, keyReused } from './relationships';
 import { UNKNOWN_STATUS_MESSAGE } from './publication';
@@ -239,7 +239,7 @@ export const proposeInput = z
     const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
     if (!input.primaryName) issue('primaryName', 'Enter the name in Latin letters.');
     else if (input.primaryName.length > NAME_MAX_LENGTH) issue('primaryName', `Use at most ${NAME_MAX_LENGTH} characters.`);
-    else if (!isLatinName(input.primaryName)) issue('primaryName', 'Use Latin letters here. Add the name in its own script below.');
+    else if (!isLatinName(input.primaryName)) issue('primaryName', latinNameRefusal(input.primaryName, 'Use Latin letters here. Add the name in its own script below.'));
     if (input.originalName) {
       const script = input.originalLang ? originalScript(input.originalLang) : undefined;
       if (!script) issue('originalLang', 'Choose the script of this name.');

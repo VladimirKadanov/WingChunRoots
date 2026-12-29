@@ -38,6 +38,7 @@ import { PersonAvatar } from '@/components/lineage/person-avatar';
 import { cx } from '@/lib/cx';
 import { RECENT_SEARCHES_MAX, readRecentSearches, writeRecentSearches } from '@/lib/recent-searches';
 import { countryName } from '@/lib/regions';
+import { keepTypedName } from '@/lib/typed-name';
 import { afterPaint } from './use-after-paint';
 import { releaseLayerEntry, useBackToClose } from './use-back-to-close';
 import { useMediaQuery } from './use-media-query';
@@ -389,6 +390,8 @@ export interface SearchPaletteProps {
   selectLabel?: string;
   /** What select mode says before anything is typed (the default speaks of a teacher). */
   selectHint?: string;
+  /** Select mode: where someone who is not found is added; the typed name goes along in this page's memory, never in the address. */
+  addHref?: string;
   /** Text the palette opens with, searched at once (the home page's search). Empty: an empty field. */
   initialQuery?: string;
   /**
@@ -412,11 +415,17 @@ export default function SearchPalette(props: SearchPaletteProps) {
   return built ? <Palette {...props} /> : null;
 }
 
-function Palette({ open, onOpenChange, onSelect, onSelectSchool, selectLabel = 'Choose a person', selectHint, initialQuery = '', keepMounted = false }: SearchPaletteProps) {
+function Palette({ open, onOpenChange, onSelect, onSelectSchool, selectLabel = 'Choose a person', selectHint, addHref, initialQuery = '', keepMounted = false }: SearchPaletteProps) {
   const selecting: SelectKind = onSelectSchool !== undefined ? 'school' : onSelect !== undefined ? 'person' : null;
   const select = selecting !== null;
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
+  // Keys typed before the field had the focus arrive as a longer text (SearchHost): the field takes it.
+  const [given, setGiven] = useState(initialQuery);
+  if (initialQuery !== given) {
+    setGiven(initialQuery);
+    if (open) setQuery(initialQuery);
+  }
   const [answer, setAnswer] = useState<SearchAnswer | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -751,6 +760,29 @@ function Palette({ open, onOpenChange, onSelect, onSelectSchool, selectLabel = '
                       </a>
                     ))}
                   </nav>
+                ) : null}
+                {/* Staging test 2026-12-29: not found while choosing a teacher was a dead end; the way on was under the search. */}
+                {trimmed && answer && !loading && !failed && addHref ? (
+                  <p className="px-2 pb-3">
+                    <a
+                      href={addHref}
+                      data-testid="palette-add-person"
+                      onClick={(event) => {
+                        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+                        event.preventDefault();
+                        keepTypedName(trimmed);
+                        releaseLayerEntry();
+                        close();
+                        router.replace(addHref);
+                      }}
+                      className="flex min-h-11 items-center justify-between gap-3 rounded-sm px-2 text-ui font-semibold hover:bg-surface-3"
+                    >
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
+                        {count === 0 ? 'Add' : 'Not in this list? Add'} “{trimmed}”
+                      </span>
+                      <ArrowRightIcon size={16} className="shrink-0 text-fg-muted" />
+                    </a>
+                  </p>
                 ) : null}
                 {!trimmed && recent.length === 0 && select ? (
                   <p className="px-4 py-4 text-sm text-fg-muted">

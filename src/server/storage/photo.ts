@@ -13,7 +13,7 @@
 
 import sharp from 'sharp';
 
-import { centredCrop, cropRect, type PhotoCrop } from '../../lib/photo-crop';
+import { defaultCrop, cropRect, type PhotoCrop } from '../../lib/photo-crop';
 import { PHOTO_FULL_MAX_SIDE, PHOTO_MIN_SIDE, PHOTO_RENDITION_MAX_BYTES, PHOTO_SIZES } from '../db/schema/common';
 import { ImageRefused, MAX_IMAGE_PIXELS, sniffMime } from './sanitize';
 
@@ -65,7 +65,7 @@ export async function renderProfilePhoto(bytes: Uint8Array, crop: PhotoCrop | nu
     throw refusal(error);
   }
   if (Math.min(width, height) < PHOTO_MIN_SIDE) throw new PhotoRefused('too_small');
-  const square = cropRect(crop ?? centredCrop(width, height), width, height);
+  const square = cropRect(crop ?? defaultCrop(width, height), width, height);
   const largest = PHOTO_SIZES[PHOTO_SIZES.length - 1]!;
   const side = Math.min(square.side, largest);
   const renditions = {} as Record<PhotoSize, Uint8Array>;

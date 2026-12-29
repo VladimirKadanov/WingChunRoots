@@ -44,7 +44,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="border-t border-border-subtle pt-6">
-      <h2 id={id} className="font-display text-2xl">
+      <h2 id={id} className="scroll-mt-4 font-display text-2xl">
         {title}
       </h2>
       <div className="mt-4">{children}</div>
@@ -79,26 +79,6 @@ export default async function PlanSettingsPage({ searchParams }: { searchParams:
         <h1 className="mt-2 font-display text-feature">Plan and billing</h1>
 
         <div className="mt-8 grid gap-10">
-          <Section id="account-type-heading" title="Account type">
-            <div className="grid gap-5">
-              <p className="max-w-[60ch] text-ui text-fg-muted">
-                The type sets your free plan. Choosing Sifu doesn&apos;t verify you as an instructor — an archivist does that separately.
-                Your confirmed links never change, whichever you choose; a Student account approves no new students. You can change the
-                type up to five times in 24 hours.
-              </p>
-              <AccountTypeForm
-                // Walkthrough 2026-12-04: a new answer (or none, after a checkout) mounts the form
-                // afresh, so an earlier "Your account is now …" does not stay on screen.
-                key={typeof query.outcome === 'string' ? query.outcome : ''}
-                current={mine.accountType}
-                // DEFAULT D06: the Free Sifu limit, from the plan matrix (final check, code-3).
-                studentLimit={FREE_SIFU_STUDENT_LIMIT}
-                instructorVerified={mine.verifiedInstructor}
-                initial={await readFormResult('account-type', query.outcome)}
-              />
-            </div>
-          </Section>
-
           <Section id="plan-heading" title="Your plan">
             <dl className="grid grid-cols-[minmax(0,1fr)] sm:grid-cols-[10rem_minmax(0,1fr)]">
               <dt className="pt-3 text-sm text-fg-muted sm:border-t sm:border-border-subtle sm:pb-3">Shown as</dt>
@@ -160,6 +140,27 @@ export default async function PlanSettingsPage({ searchParams }: { searchParams:
           {/* Role replay 2026-11-25, P2-13 (ADR 0068): the subscription, the paid plans and the
               invoices are part of this page; /dashboard/billing redirects here. */}
           <BillingSections principal={principal} requestHeaders={requestHeaders} query={query} />
+
+          {/* Staging test 2026-12-29: after the plan and the paid plans, which people come here for. */}
+          <Section id="account-type-heading" title="Account type">
+            <div className="grid gap-5">
+              <p className="max-w-[60ch] text-ui text-fg-muted">
+                The type sets your free plan. Choosing Sifu doesn&apos;t verify you as an instructor — an archivist does that separately.
+                Your confirmed links never change, whichever you choose; a Student account approves no new students. You can change the
+                type up to five times in 24 hours.
+              </p>
+              <AccountTypeForm
+                // Walkthrough 2026-12-04: a new answer (or none, after a checkout) mounts the form
+                // afresh, so an earlier "Your account is now …" does not stay on screen.
+                key={typeof query.outcome === 'string' ? query.outcome : ''}
+                current={mine.accountType}
+                // DEFAULT D06: the Free Sifu limit, from the plan matrix (final check, code-3).
+                studentLimit={FREE_SIFU_STUDENT_LIMIT}
+                instructorVerified={mine.verifiedInstructor}
+                initial={await readFormResult('account-type', query.outcome)}
+              />
+            </div>
+          </Section>
 
           {orgs.length > 0 || wantsFederation ? (
             <Section id="organizations-heading" title="Your organizations">

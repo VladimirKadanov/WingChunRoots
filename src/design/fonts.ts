@@ -80,6 +80,29 @@ const notoSerifDisplayCyrillic = localFont({
   ],
 });
 
+/**
+ * Noto Serif Display, Vietnamese: Gloock has only two of the Vietnamese letters with two marks
+ * (U+1EA0-1EF9), so the others in a name came from the system's serif (staging test 2026-12-29).
+ * Cut and sized like the Cyrillic above; downloaded only when a page shows such a letter.
+ */
+const notoSerifDisplayVietnamese = localFont({
+  src: '../../node_modules/@fontsource/noto-serif-display/files/noto-serif-display-vietnamese-600-normal.woff2',
+  weight: '400',
+  style: 'normal',
+  display: 'swap',
+  preload: false,
+  adjustFontFallback: false,
+  variable: '--font-face-noto-serif-display-vietnamese',
+  declarations: [
+    { prop: 'font-family', value: "'Noto Serif Display'" },
+    { prop: 'unicode-range', value: 'U+01A0-01A1, U+01AF-01B0, U+0309, U+0323, U+1EA0-1EF9' },
+    { prop: 'size-adjust', value: '97%' },
+    { prop: 'ascent-override', value: '100.52%' },
+    { prop: 'descent-override', value: '23.2%' },
+    { prop: 'line-gap-override', value: '0%' },
+  ],
+});
+
 /** Schibsted Grotesk, UI and text (variable weight 400-900): latin (preloaded). */
 const schibstedLatin = localFont({
   src: '../../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2',
@@ -119,6 +142,7 @@ export const fontFaceClassNames = [
   gloockLatinExt,
   gloockCyrillicExt,
   notoSerifDisplayCyrillic,
+  notoSerifDisplayVietnamese,
   schibstedLatin,
   schibstedLatinExt,
 ]

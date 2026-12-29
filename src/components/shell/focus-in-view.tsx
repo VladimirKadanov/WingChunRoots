@@ -1,4 +1,6 @@
 'use client';
+// No React Compiler memoisation: small and rarely rendered, and on every route's first script (bundle budget).
+'use no memo';
 
 // Keeps a page control that takes keyboard focus clear of what covers the window's edges: the
 // sticky top bar, the phone tab bar and an open non-modal sheet (WCAG 2.4.11). globals.css sets

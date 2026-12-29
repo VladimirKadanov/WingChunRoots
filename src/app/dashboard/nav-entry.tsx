@@ -5,6 +5,7 @@
 import { headers } from 'next/headers';
 
 import { DashboardNav, dashboardNavGroups } from '@/components/dashboard/dashboard-nav';
+import { ScrollStart } from '@/components/shell/scroll-start';
 import { getRequestPrincipal } from '@/server/auth/web';
 import { serverClient } from '@/server/rpc/server';
 
@@ -15,5 +16,10 @@ export async function DashboardNavEntry({ pathname }: { pathname: string }) {
     .dashboard.nav()
     .catch(() => null);
   if (!nav) return null;
-  return <DashboardNav groups={dashboardNavGroups(nav)} pathname={pathname} />;
+  return (
+    <>
+      <ScrollStart />
+      <DashboardNav groups={dashboardNavGroups(nav)} pathname={pathname} />
+    </>
+  );
 }

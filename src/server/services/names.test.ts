@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cleanName, isJyutping, isLatinName, isPinyin, matchesScript, originalScript, slugFromName } from './names';
+import { cleanName, isJyutping, isLatinName, isPinyin, latinNameRefusal, matchesScript, NAME_SIGNS, originalScript, slugFromName } from './names';
 
 describe('names (plan §5.3)', () => {
   it('cleans spaces and normalises to NFC', () => {
@@ -22,6 +22,16 @@ describe('names (plan §5.3)', () => {
     ['', false],
   ])('isLatinName(%j) is %s', (value, expected) => {
     expect(isLatinName(value)).toBe(expected);
+  });
+
+  it.each([
+    ['Mira Probnova (demo)', NAME_SIGNS],
+    ['Mira 2', NAME_SIGNS],
+    ['Мира', 'other script'],
+    ['Mira 蘇', 'other script'],
+    ['---', 'other script'],
+  ])('latinNameRefusal(%j) names what is wrong', (value, expected) => {
+    expect(latinNameRefusal(value, 'other script')).toBe(expected);
   });
 
   it('checks that an original name is in the script of its language', () => {

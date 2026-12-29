@@ -55,7 +55,7 @@ import { missingRequiredConsents } from './consent';
 import type { RequestMeta } from './context';
 import { pgErrorOf, ServiceError } from './errors';
 import { linkFilesToRelationship } from './evidence';
-import { cleanName, isLatinName, matchesScript, NAME_MAX_LENGTH, originalScript, slugFromName } from './names';
+import { cleanName, isLatinName, latinNameRefusal, matchesScript, NAME_MAX_LENGTH, originalScript, slugFromName } from './names';
 import {
   checkLineage,
   checkPendingCap,
@@ -149,7 +149,7 @@ export const inviteInput = z
     if (input.teacherId) return;
     if (!input.teacherName) issue('teacherName', 'Enter your teacher’s name in Latin letters.');
     else if (input.teacherName.length > NAME_MAX_LENGTH) issue('teacherName', `Use at most ${NAME_MAX_LENGTH} characters.`);
-    else if (!isLatinName(input.teacherName)) issue('teacherName', 'Use Latin letters here. Add the name in its own script below.');
+    else if (!isLatinName(input.teacherName)) issue('teacherName', latinNameRefusal(input.teacherName, 'Use Latin letters here. Add the name in its own script below.'));
     if (input.originalName) {
       const script = input.originalLang ? originalScript(input.originalLang) : undefined;
       if (!script) issue('originalLang', 'Choose the script of this name.');

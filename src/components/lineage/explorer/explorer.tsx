@@ -323,6 +323,17 @@ function drawnKinds(graph: LineageGraphDto, edges: readonly LineageEdge[]): Link
 }
 
 /**
+ * "Verified" and "Documented" share one stroke and seal, so the legend names the ones the drawn links
+ * use (staging test 2026-12-29, ADR 0109): both only where both are drawn, as a phone's legend is short of room.
+ */
+function legendWording(graph: LineageGraphDto, edges: readonly LineageEdge[]): typeof LEGEND_WORDING {
+  const visible = new Set(edges.filter((e) => !e.hidden).map((e) => e.id));
+  const words = new Set(graph.edges.filter((e) => visible.has(e.id)).map((e) => relationStatus(e.status, e.certainty)).filter((s) => s.kind === 'verified').map((s) => s.label));
+  if (!words.has('Documented')) return LEGEND_WORDING;
+  return { ...LEGEND_WORDING, verified: { label: words.size > 1 ? 'Verified or documented' : 'Documented', description: '' } };
+}
+
+/**
  * The part of an ego answer that a read of fewer generations returns, as the server's egoNodeIds
  * makes it: `up` generations of teachers and `down` of students around the focus, and the links
  * between them. The server's first read is the desktop one, which holds the phone's smaller one,
@@ -799,15 +810,15 @@ function ExplorerBody({ initial, starts, list }: ExplorerProps) {
                     // The first view keeps the people it shows clear of it (largeViewStart, wholeViewStart).
                     data-canvas-overlay
                     // Clear of the zoom buttons on the right; from md the frame reaches the screen's bottom edge, so above the home indicator.
-                    className="pointer-events-auto absolute bottom-3 left-[max(0.75rem,env(safe-area-inset-left,0px))] max-w-[calc(100%-4.75rem-max(0.75rem,env(safe-area-inset-right,0px)))] rounded-sm border border-border-subtle bg-surface-1 px-2 py-1.5 [--seal-ground:var(--surface-1)] md:bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] md:left-3 md:px-3 md:py-2"
+                    className="pointer-events-auto absolute bottom-3 left-[max(0.75rem,env(safe-area-inset-left,0px))] max-w-[calc(100%-4.75rem-max(0.75rem,env(safe-area-inset-right,0px)))] rounded-sm border border-border-subtle bg-surface-1 px-2 py-1 [--seal-ground:var(--surface-1)] md:bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] md:left-3 md:px-3 md:py-2"
                   >
                     {/* Always shown (plan M05: the legend is permanently visible); compact under md
                         (ADR 0053): smaller words and gaps, so it takes less of a phone's graph. */}
-                    <Legend kinds={drawnKinds(laidOut.graph, flow.edges)} labels={LEGEND_WORDING} layout="wrap" strokes="canvas" className="max-md:gap-x-3 max-md:gap-y-1 max-md:[&_.text-sm]:text-xs" />
+                    <Legend kinds={drawnKinds(laidOut.graph, flow.edges)} labels={legendWording(laidOut.graph, flow.edges)} layout="wrap" strokes="canvas" className="max-md:gap-x-2.5 max-md:gap-y-0 max-md:[&_.text-sm]:text-xs" />
                     {/* The marks on the cards (not on the dots: globals.css, Ink restyle). */}
                     <MarkKey
                       marks={markKinds(flow.nodes.filter((n) => !n.hidden).map((n) => n.data.mark))}
-                      className="mt-2 max-md:mt-1 max-md:gap-x-3 max-md:gap-y-1 max-md:[&_li]:text-xs"
+                      className="mt-2 max-md:mt-0 max-md:gap-x-2.5 max-md:gap-y-0 max-md:[&_li]:gap-1.5 max-md:[&_li]:text-xs"
                     />
                   </div>
                 </ExplorerCanvas>

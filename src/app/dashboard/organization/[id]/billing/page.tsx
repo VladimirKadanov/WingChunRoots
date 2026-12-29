@@ -26,7 +26,7 @@ import { readFormResult } from '@/server/forms/flash';
 import { pageRead, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
 import { SubscriptionChanges } from '@/app/account/plan/_billing/changes';
-import { BillingModeBanner, cardOutcome, PaymentRow, PriceNote, providerWords, ReceiptOutcome } from '@/app/account/plan/_billing/payments';
+import { BillingModeBanner, cardOutcome, PaymentRecording, PaymentRow, PriceNote, providerWords, ReceiptOutcome } from '@/app/account/plan/_billing/payments';
 import { CANCEL_CHANGE_FORM, CANCEL_FORM, changePlanFormId, CHECKOUT_FORM, RECEIPT_FORM, REPLACE_CARD_FORM, RESUME_FORM } from '@/app/account/plan/_billing/form-ids';
 import { CancelForm, CheckoutForm, ConfirmingRefresh, ReplaceCardForm, ResumeForm } from '@/app/account/plan/_billing/forms';
 
@@ -280,9 +280,14 @@ export default async function OrganizationBillingPage({ params, searchParams }: 
             </h2>
             <ReceiptOutcome id={RECEIPT_FORM} state={receiptState} />
             {[sub, ...view.earlier].every((s) => !s || s.invoices.length === 0) ? (
-              <p className="text-ui text-fg-muted" data-testid="no-payments">
-                No payments yet.
-              </p>
+              // A running trial is charged when it ends, so nothing is on its way.
+              view.checkout && live && !trialRunning ? (
+                <PaymentRecording />
+              ) : (
+                <p className="text-ui text-fg-muted" data-testid="no-payments">
+                  No payments yet.
+                </p>
+              )
             ) : (
               <ul className="grid" data-testid="payment-history">
                 {[sub, ...view.earlier].flatMap((s) =>

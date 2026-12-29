@@ -26,7 +26,6 @@ import { type ReactNode, startTransition, useActionState, useEffectEvent, useLay
 
 import { FormMessage, SelectField, SubmitButton, fieldClassName, useFocusOnError, useFormId, useHydrated } from '@/components/account/fields';
 import { LazyCityField } from '@/components/account/lazy-city-field';
-import { MissingCityLink } from '@/components/account/missing-city-link';
 import type { CityChoice } from '@/components/account/city-combobox';
 import { NameLine, NameText } from '@/components/account/person-names';
 import { AlertIcon, CheckIcon, ChevronDownIcon, CloseIcon } from '@/components/icons';
@@ -51,7 +50,6 @@ import {
   writingValue,
 } from '@/lib/profile-form';
 import { saveProfileAction } from './actions';
-import { BIO_MARKS_HINT } from '@/lib/bio-hint';
 import { pasteBio } from '@/lib/bio-paste-handler';
 
 const FORM_NAME = 'profile';
@@ -169,7 +167,7 @@ function Label({ htmlFor, children, optional }: { htmlFor: string; children: Rea
  * 2026-11-25, P3-1: four open name blocks made the editor 8,600 px tall), once the profile has
  * COLLAPSE_FROM saved names. The server draws the rows closed too, with CSS below md, so nothing
  * moves when the page hydrates (M13 perf:web: CLS 0.24 on /dashboard/profile when rows closed only
- * after hydration); a page without JavaScript opens them again (FOLD_NOSCRIPT_CSS).
+ * after hydration); a page without JavaScript opens them again (FOLD_NOSCRIPT_CSS of page.tsx).
  */
 const PHONE_QUERY = '(max-width: 767.98px)';
 function subscribePhone(onChange: () => void) {
@@ -180,23 +178,20 @@ function subscribePhone(onChange: () => void) {
 const isPhone = () => window.matchMedia(PHONE_QUERY).matches;
 const notPhone = () => false;
 const COLLAPSE_FROM = 3;
-// Without JavaScript Edit cannot open a row, so every row is drawn open there.
-const FOLD_NOSCRIPT_CSS =
-  '@media (width < 48rem) { [data-name-fold-summary] { display: none !important; } [data-name-fold-body] { display: grid !important; } }';
 
 export function ProfileEditor({
   initialValues,
   options,
-  publicSlug,
+  publicLink,
   hints,
   initial,
 }: {
   initialValues: ProfileFormValues;
   options: ProfileEditorOptions;
-  /** The slug of the public profile, when it is public. */
-  publicSlug: string | null;
+  /** The link to the public profile, when it is public (drawn by the Server Component, as the hints). */
+  publicLink: ReactNode;
   /** Long fixed texts, given by the Server Component so that they add nothing to the route's JavaScript. */
-  hints: { namesHint: string; visibilityHint: string; schoolHint: string };
+  hints: { namesHint: string; visibilityHint: string; schoolHint: string; cityHint: string; bioHint: string; previewHint: string; yearHint: string };
   initial?: FormState | null;
 }) {
   const [state, action, pending] = useActionState(saveProfileAction, initial ?? IDLE);
@@ -404,7 +399,11 @@ export function ProfileEditor({
           return form.handleSubmit();
         });
       }}
-      className="grid gap-10"
+      // What needs JavaScript (Add a name, Remove, the preview) keeps its room from the server's page
+      // on, unseen while `data-early` is there, and is not drawn at all without JavaScript (the spare
+      // rows are, then): so hydration moves nothing, and a press on Save at that moment is not lost.
+      data-early={hydrated ? undefined : ''}
+      className="group grid gap-10"
     >
       <FormMessage form={FORM} state={shown} labels={summaryLabels(values.names.length)} />
 
@@ -414,11 +413,6 @@ export function ProfileEditor({
           {hints.namesHint}
         </p>
         <FieldError id={`${FORM}-names-error`} error={error('names')} />
-        {manyNames ? (
-          <noscript>
-            <style>{FOLD_NOSCRIPT_CSS}</style>
-          </noscript>
-        ) : null}
         <ol className="grid gap-4">
           {rows.map((row, i) => {
             const writing = parseWriting(row.writing);
@@ -447,6 +441,7 @@ export function ProfileEditor({
                 data-collapsed={collapsed ? '' : undefined}
                 className={cx(
                   'grid gap-4 rounded-sm border bg-surface-1 p-4 sm:p-5',
+                  row.spare && 'hidden noscript:grid',
                   isPrimary ? 'border-fg' : 'border-border-subtle',
                   (valueError || writingError || primaryError) && 'border-l-4 border-l-danger',
                 )}
@@ -567,22 +562,20 @@ export function ProfileEditor({
                           </span>
                         )}
                       </div>
-                      {hydrated ? (
-                        <button
-                          type="button"
-                          onClick={() => removeName(i)}
-                          disabled={pending || values.names.length <= 1}
-                          className={cx(buttonVariants({ variant: 'ghost', size: 'sm' }), 'min-h-11 shrink-0 gap-1.5 disabled:opacity-50')}
-                        >
-                          <CloseIcon size={16} />
-                          Remove<span className="sr-only"> name {i + 1}</span>
-                        </button>
-                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => removeName(i)}
+                        disabled={pending || values.names.length <= 1}
+                        className={cx(buttonVariants({ variant: 'ghost', size: 'sm' }), 'min-h-11 shrink-0 gap-1.5 disabled:opacity-50 group-data-early:invisible noscript:hidden')}
+                      >
+                        <CloseIcon size={16} />
+                        Remove<span className="sr-only"> name {i + 1}</span>
+                      </button>
                     </div>
                     {/* On a line of its own, so Remove stays at the end of the row on every card. */}
                     {/* Why this name cannot be the display name, and what to change (the save's error says the same). */}
-                    {hydrated && refusal ? (
-                      <p id={`${primaryId}-why`} className="-mt-2 text-sm text-fg-subtle">
+                    {refusal ? (
+                      <p id={`${primaryId}-why`} className="-mt-2 text-sm text-fg-subtle group-data-early:invisible noscript:hidden">
                         {refusal}
                       </p>
                     ) : null}
@@ -604,39 +597,35 @@ export function ProfileEditor({
             );
           })}
         </ol>
-        {hydrated ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <button
-              id={`${FORM}-add-name`}
-              data-keep-more=""
-              type="button"
-              onClick={addName}
-              disabled={pending || values.names.length >= PROFILE_MAX_NAMES}
-              className={cx(buttonVariants({ variant: 'secondary' }), 'disabled:opacity-50')}
-            >
-              Add a name
-            </button>
-            <span className="text-sm text-fg-muted">
-              {values.names.length} of {PROFILE_MAX_NAMES} names
-            </span>
-          </div>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 group-data-early:invisible noscript:hidden">
+          <button
+            id={`${FORM}-add-name`}
+            data-keep-more=""
+            type="button"
+            onClick={addName}
+            disabled={pending || values.names.length >= PROFILE_MAX_NAMES}
+            className={cx(buttonVariants({ variant: 'secondary' }), 'disabled:opacity-50')}
+          >
+            Add a name
+          </button>
+          <span className="text-sm text-fg-muted">
+            {values.names.length} of {PROFILE_MAX_NAMES} names
+          </span>
+        </div>
 
-        {hydrated ? (
-          <figure className="grid gap-3 border-y border-border-subtle py-5">
-            <figcaption className="eyebrow">How your name will appear</figcaption>
-            {primary?.value.trim() && canBePrimary(primary.writing, primary.kind) ? (
-              <NameLine
-                primary={primary.value.trim().replace(/\s+/g, ' ')}
-                original={original ? { value: original.value.trim(), lang: parseWriting(original.writing).lang } : null}
-                readings={readings}
-                className="text-feature"
-              />
-            ) : (
-              <p className="text-sm text-fg-muted">Choose a name in Latin letters as your display name to see it here.</p>
-            )}
-          </figure>
-        ) : null}
+        <figure className="grid gap-3 border-y border-border-subtle py-5 group-data-early:invisible noscript:hidden">
+          <figcaption className="eyebrow">How your name will appear</figcaption>
+          {primary?.value.trim() && canBePrimary(primary.writing, primary.kind) ? (
+            <NameLine
+              primary={primary.value.trim().replace(/\s+/g, ' ')}
+              original={original ? { value: original.value.trim(), lang: parseWriting(original.writing).lang } : null}
+              readings={readings}
+              className="text-feature"
+            />
+          ) : (
+            <p className="text-sm text-fg-muted">{hints.previewHint}</p>
+          )}
+        </figure>
       </fieldset>
 
       <fieldset className="grid gap-5">
@@ -661,7 +650,7 @@ export function ProfileEditor({
           />
           <p id={`${bioId}-hint`} className="flex flex-wrap justify-between gap-x-4 text-sm text-fg-muted">
             <span>
-              A few sentences about your training, for your public profile. Write it in English for now. {BIO_MARKS_HINT}
+              {hints.bioHint}
             </span>
             <span className="tabular-nums">
               {values.bio.length} of {options.bioMaxLength}
@@ -729,7 +718,7 @@ export function ProfileEditor({
               name="placeId"
               label="City or town"
               optional
-              hint="Type a few letters, in any spelling: Plovdiv, Пловдив."
+              hint={hints.cityHint}
               value={cityChoice}
               onValue={(choice) => {
                 setCity(choice);
@@ -740,36 +729,32 @@ export function ProfileEditor({
               next="/dashboard/profile"
               disabled={pending}
               state={selectState}
-            fallback={
-            <SelectField
-              form={FORM}
-              name="placeId"
-              label="City"
-              optional
-              autoComplete="off"
-              hint={
-                <>
-                  {filtered && places.length === 0 ? 'No large cities are listed for this country. ' : 'The large cities are listed. '}
-                  <MissingCityLink next="/dashboard/profile" countryCode={values.countryCode || null} />
-                </>
-              }
-              value={values.placeId}
-              onValue={(id) => {
-                form.setFieldValue('placeId', id);
-                const place = options.places.find((p) => p.id === id);
-                if (place) form.setFieldValue('countryCode', place.countryCode);
-              }}
-              disabled={pending}
-              state={selectState}
-            >
-              <option value="">Not given</option>
-              {places.map((place) => (
-                <option key={place.id} value={place.id}>
-                  {filtered ? place.name : `${place.name}, ${countryName.get(place.countryCode) ?? place.countryCode}`}
-                </option>
-              ))}
-            </SelectField>
-            }
+            listed={filtered && places.length === 0 ? 'No large cities are listed for this country.' : 'The large cities are listed.'}
+            fallback={(hint) => (
+              <SelectField
+                form={FORM}
+                name="placeId"
+                label="City"
+                optional
+                autoComplete="off"
+                hint={hint}
+                value={values.placeId}
+                onValue={(id) => {
+                  form.setFieldValue('placeId', id);
+                  const place = options.places.find((p) => p.id === id);
+                  if (place) form.setFieldValue('countryCode', place.countryCode);
+                }}
+                disabled={pending}
+                state={selectState}
+              >
+                <option value="">Not given</option>
+                {places.map((place) => (
+                  <option key={place.id} value={place.id}>
+                    {filtered ? place.name : `${place.name}, ${countryName.get(place.countryCode) ?? place.countryCode}`}
+                  </option>
+                ))}
+              </SelectField>
+            )}
           />
         </div>
         <div data-field="" className="grid grid-cols-[minmax(0,1fr)] content-start gap-1.5">
@@ -792,13 +777,13 @@ export function ProfileEditor({
             className={cx(fieldClassName, 'max-w-[10rem] tabular-nums')}
           />
           <p id={`${yearId}-hint`} className="text-sm text-fg-muted">
-            Four digits, from 1900 to {options.latestStartYear}.
+            {hints.yearHint}
           </p>
           <FieldError id={`${yearId}-error`} error={error('trainingStartYear')} />
         </div>
       </fieldset>
 
-      <fieldset className="grid gap-2">
+      <fieldset id="visibility" className="grid scroll-mt-4 gap-2">
         <legend className="mb-1 font-display text-2xl">Who can see it</legend>
         <p id={`${publicId}-hint`} className="max-w-[62ch] text-sm text-fg-muted">
           {hints.visibilityHint}
@@ -838,13 +823,7 @@ export function ProfileEditor({
           </span>
           <span className="min-w-0 pt-px">List me on my school’s page</span>
         </label>
-        {publicSlug ? (
-          <p className="text-sm">
-            <a href={`/people/${publicSlug}`} className="link inline-flex min-h-11 items-center">
-              See your public profile
-            </a>
-          </p>
-        ) : null}
+        {publicLink}
       </fieldset>
 
       <div>

@@ -177,7 +177,7 @@ describe('availability, quotas and enforcement (plan §6.5)', () => {
     const digest = createHash('sha256')
       .update(JSON.stringify({ PLANS, FEATURES, GRANTABLE_PLANS, FEDERATION_EXTRAS, DOWNGRADE_RULES }))
       .digest('hex');
-    expect({ version: PLAN_MATRIX_VERSION, digest }).toEqual({ version: '2026-12-29.1', digest: '2bec60da462f31c389e2b7b8fe51fbb257b5c8ac89295e3c2275fb48f4465229' });
+    expect({ version: PLAN_MATRIX_VERSION, digest }).toEqual({ version: '2026-12-29.2', digest: '3878045038a3527db4d614c1515d50bccec9538c0ad73a61cf65c53953fd8a9f' });
   });
 });
 

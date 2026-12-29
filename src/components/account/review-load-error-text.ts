@@ -20,7 +20,7 @@ export const REVIEW_LOAD_ERRORS = {
   },
   invite: {
     eyebrow: 'Your teachers',
-    title: 'Invite your teacher to claim this profile',
+    title: 'Invite your teacher to WingChunRoots',
     message: "We couldn't load the invitation form. Nothing was sent.",
     back: { href: '/dashboard/teachers', label: 'Back to your teachers' },
   },

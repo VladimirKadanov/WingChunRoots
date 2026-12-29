@@ -187,6 +187,8 @@ export interface DashboardOverview {
   notifications: NotificationList;
   /** The dashboard home's "Next steps" (docs/adr/0039-member-navigation.md); empty once all are done. */
   nextSteps: NextStep[];
+  /** Every step is done and the profile is younger than STEPS_DONE_DAYS: the dashboard says so for that long. */
+  stepsDone: boolean;
   /**
    * Role replay 2026-11-25 (P3-3): "Your Premium", the paid plan's own pages (Premium Student,
    * Professional Sifu): the passport timeline, the kung fu family digest and the lineage card. Null
@@ -339,12 +341,15 @@ async function ownSchools(db: ReturnType<typeof getDb>, userId: string, ownId: s
   }));
 }
 
+/** How long after the profile was set up the dashboard says that every step is done. */
+const STEPS_DONE_DAYS = 30;
+
 export async function dashboardOverview(principal: Principal | null): Promise<DashboardOverview> {
   const p = requireUser(principal);
   const db = getDb();
   const subject = { kind: 'user' as const, userId: p.user.id };
   const [own] = await db
-    .select({ id: person.id, slug: person.slug, visibility: person.visibility, photoId: person.photoId, newToWingChun: person.newToWingChun })
+    .select({ id: person.id, slug: person.slug, visibility: person.visibility, photoId: person.photoId, newToWingChun: person.newToWingChun, createdAt: person.createdAt })
     .from(person)
     .where(and(eq(person.claimedByUserId, p.user.id), isNull(person.deletedAt)));
   const looks = { profilePublic: own?.visibility === 'public', hasPhoto: Boolean(own?.photoId) };
@@ -365,6 +370,7 @@ export async function dashboardOverview(principal: Principal | null): Promise<Da
     }
     staff = { role: p.user.role, secondFactorVerified: hasStaff2FA(p), openPilotRequests };
   }
+  const stepsDone = (steps: NextStep[]) => own !== undefined && steps.length === 0 && Date.now() - own.createdAt.getTime() < STEPS_DONE_DAYS * 86_400_000;
   const organizationOnly = !own && (await administersOrganization(p.user.id));
   const base = {
     organizationOnly,
@@ -439,7 +445,7 @@ export async function dashboardOverview(principal: Principal | null): Promise<Da
       [waitingStudentRequests, schools] = await Promise.all([waitingRequests(db, own.id), ownSchools(db, p.user.id, own.id)]);
     }
     const steps = nextSteps({ accountType: 'student', instructor: status, hasProfile: Boolean(own), staffOnly: (staff !== null || organizationOnly) && !own, pendingClaim: base.pendingClaimCaseId !== null, teacherLinks: teachers.length + requests.length, schools: 0, trials: trials.length, beginner: own?.newToWingChun === true, ...looks });
-    return { ...base, student: { teachers, requests, waitingStudentRequests, schools, trials }, sifu: null, nextSteps: steps };
+    return { ...base, student: { teachers, requests, waitingStudentRequests, schools, trials }, sifu: null, nextSteps: steps, stepsDone: stepsDone(steps) };
   }
 
   // Sifu.
@@ -476,5 +482,5 @@ export async function dashboardOverview(principal: Principal | null): Promise<Da
 
   const { approved, limit, upgrade } = await approvalOffer(db, p.user.id, waiting);
   const steps = nextSteps({ accountType: 'sifu', instructor: status, hasProfile: Boolean(own), staffOnly: (staff !== null || organizationOnly) && !own, pendingClaim: base.pendingClaimCaseId !== null, teacherLinks: ownTeachers, schools: schools.length, students: approved + waiting, ...looks });
-  return { ...base, student: null, sifu: { requests, students: { approved, limit }, schools, upgrade }, nextSteps: steps };
+  return { ...base, student: null, sifu: { requests, students: { approved, limit }, schools, upgrade }, nextSteps: steps, stepsDone: stepsDone(steps) };
 }

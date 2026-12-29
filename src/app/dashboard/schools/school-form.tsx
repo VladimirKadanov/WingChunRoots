@@ -12,7 +12,6 @@ import { lazy, Suspense, useActionState, useEffect, useRef, useState } from 'rea
 
 import { type CityChoice } from '@/components/account/city-combobox';
 import { LazyCityField } from '@/components/account/lazy-city-field';
-import { MissingCityLink } from '@/components/account/missing-city-link';
 import { FieldError, FormMessage, SelectField, SubmitButton, TextField, describedBy, fieldClassName, useFocusOnError, useHydrated } from '@/components/account/fields';
 import { CheckIcon, PinIcon } from '@/components/icons';
 import { CityRingMark, ExactPinMark } from '@/components/schools/marks';
@@ -171,7 +170,8 @@ export function SchoolForm({ school, places, cityQuery, forms, instructorOptions
           onValue={chooseCity}
           next={here}
           hint="Type the first letters of the city or town, in any spelling."
-        fallback={
+        listed={cityQuery ? `Matches for “${cityQuery}” come first. Not there? Search again above.` : 'Large cities are listed. For others, search above.'}
+        fallback={(hint) => (
           <SelectField
             form={form}
             name="placeId"
@@ -180,11 +180,7 @@ export function SchoolForm({ school, places, cityQuery, forms, instructorOptions
             autoComplete="off"
             value={placeId}
             onValue={setPlaceId}
-            hint={
-              <>
-                {cityQuery ? `Matches for “${cityQuery}” come first. Not there? Search again above.` : 'Large cities are listed; find a smaller town with the search above.'} <MissingCityLink next={here} />
-              </>
-            }
+            hint={hint}
           >
             <option value="" disabled>
               Choose the city or town
@@ -208,7 +204,7 @@ export function SchoolForm({ school, places, cityQuery, forms, instructorOptions
               </optgroup>
             ))}
           </SelectField>
-        }
+        )}
       />
 
       <fieldset className="grid gap-2" data-field="">

@@ -610,8 +610,8 @@ function useKeepAbove(open: boolean, canvas: RefObject<CanvasHandle | null>, per
  * or teacher, or changes its size (a list of students arrives and the panel grows over the node it
  * came from), while the keyboard focus is on a node, the view moves that node out from under it
  * (WCAG 2.4.11, focus not obscured; canvas.tsx ensureVisible counts the panel as a cover). After
- * the paint, so the key's response (INP) does not grow; a click (no visible focus) leaves the view
- * where it is.
+ * the paint, so the response (INP) does not grow. A clicked person moves as well when the panel
+ * covers them (staging test 2026-12-29: the panel hid the person it told about), and only then.
  */
 function useRevealFocused(open: boolean, canvas: RefObject<CanvasHandle | null>, subject: string | null) {
   useEffect(() => {
@@ -622,7 +622,7 @@ function useRevealFocused(open: boolean, canvas: RefObject<CanvasHandle | null>,
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         const at = document.activeElement;
-        if (at instanceof HTMLElement && at.matches('.react-flow__node:focus-visible')) canvas.current?.ensureVisible();
+        if (at instanceof HTMLElement && at.matches('.react-flow__node')) canvas.current?.ensureVisible();
       });
     });
     // Observing calls back once at the start: the panel as it opens.

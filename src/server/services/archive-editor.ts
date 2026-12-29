@@ -55,7 +55,7 @@ import { writePersonKeys } from '../search/store';
 import type { RequestMeta } from './context';
 import { ARCHIVAL_EVIDENCE_MESSAGE, CLAIM_EVIDENCE_MESSAGE } from './evidence';
 import { ServiceError } from './errors';
-import { cleanName, isJyutping, isLatinName, isPinyin, matchesScript, NAME_MAX_LENGTH, ORIGINAL_SCRIPTS, originalScript, slugFromName } from './names';
+import { cleanName, isJyutping, isLatinName, latinNameRefusal, isPinyin, matchesScript, NAME_MAX_LENGTH, ORIGINAL_SCRIPTS, originalScript, slugFromName } from './names';
 import { ARCHIVE_BIO_MAX_LENGTH } from './profile';
 import { queueRecomputeForPerson } from './lineage-membership';
 import { bothPublic, publishPeople } from './publication';
@@ -280,7 +280,7 @@ export const createRecordInput = z
     const issue = issues(ctx);
     if (!input.primaryName) issue('primaryName', 'Enter the name in Latin letters.');
     else if (input.primaryName.length > NAME_MAX_LENGTH) issue('primaryName', `Use at most ${NAME_MAX_LENGTH} characters.`);
-    else if (!isLatinName(input.primaryName)) issue('primaryName', 'Use Latin letters here. Add the name in its own script below.');
+    else if (!isLatinName(input.primaryName)) issue('primaryName', latinNameRefusal(input.primaryName, 'Use Latin letters here. Add the name in its own script below.'));
     if (input.originalName) {
       const script = input.originalLang ? originalScript(input.originalLang) : undefined;
       if (!script) issue('originalLang', 'Choose the script of this name.');

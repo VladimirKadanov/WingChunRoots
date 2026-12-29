@@ -691,6 +691,7 @@ export async function startCheckout(principal: Principal | null, raw: unknown, m
       amountCents: price.amountCents,
       currency: price.currency,
       customerId: checkout.customerId,
+      customerEmail: p.user.email,
       successUrl: `${back}?checkout=${checkout.row.id}#outcome`,
       cancelUrl: `${back}?checkout=${checkout.row.id}&cancelled=1#outcome`,
       expiresAt: checkout.row.expiresAt,

@@ -16,6 +16,8 @@ import { cx } from '@/lib/cx';
 import { ROUTE_MARK_LABELS, RouteMark, type RouteMarkKind } from './routes-of-descent';
 
 export const LINEAGE_WORDING: Partial<Record<LinkKind, LegendWording>> = {
+  // Staging test 2026-12-29: a row says "Documented" for the archive's links, drawn with the same line.
+  verified: { label: 'Verified or documented', description: 'Confirmed by the people themselves or by reviewers, or recorded by the archive from the sources it names.' },
   unconfirmed: { label: 'Pending', description: 'A request the teacher has not answered. Only the two people in it can see it.' },
 };
 

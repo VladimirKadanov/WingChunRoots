@@ -11,8 +11,7 @@ import { useActionState, useState } from 'react';
 
 import { type CityChoice } from '@/components/account/city-combobox';
 import { LazyCityField } from '@/components/account/lazy-city-field';
-import { MissingCityLink } from '@/components/account/missing-city-link';
-import { describedBy, FieldError, fieldClassName, FormMessage, SelectField, SubmitButton, TextField, useFocusOnError, useHydrated } from '@/components/account/fields';
+import { describedBy, FieldError, fieldClassName, FormMessage, SelectField, SubmitButton, TextField, useFocusOnError } from '@/components/account/fields';
 import { CheckIcon } from '@/components/icons';
 import { cx } from '@/lib/cx';
 import { fieldId, type FormState, IDLE } from '@/lib/form-state';
@@ -62,7 +61,6 @@ export function EventForm({ editor, publishAs, cityQuery, initial }: EventFormPr
   const [state, action, pending] = useActionState(current ? updateEventAction : createEventAction, initial ?? IDLE);
   const form = EVENT_FORM;
   useFocusOnError(form, state);
-  const hydrated = useHydrated();
   const values = state.values;
   const error = (name: string) => (state.status === 'error' ? state.fields?.[name] : undefined);
 
@@ -156,8 +154,8 @@ export function EventForm({ editor, publishAs, cityQuery, initial }: EventFormPr
       </fieldset>
 
       {/* Both are drawn without JavaScript (the server reads the one the radio chose); with it,
-          only the chosen one shows. */}
-      <div className={cx('grid gap-6', hydrated && where === 'online' && 'hidden')}>
+          only the chosen one shows, from the server's page on, so hydration moves nothing. */}
+      <div className={cx('grid gap-6', where === 'online' && 'hidden noscript:grid')}>
         <LazyCityField
             form={form}
             name="placeId"
@@ -167,7 +165,8 @@ export function EventForm({ editor, publishAs, cityQuery, initial }: EventFormPr
             onValue={chooseCity}
             next={here}
             hint="Type the first letters of the city or town, in any spelling."
-          fallback={
+          listed={cityQuery ? `Matches for “${cityQuery}” come first. Not there? Search again above.` : 'Large cities are listed. For others, search above.'}
+          fallback={(hint) => (
             <SelectField
               form={form}
               name="placeId"
@@ -176,11 +175,7 @@ export function EventForm({ editor, publishAs, cityQuery, initial }: EventFormPr
               autoComplete="off"
               value={placeId}
               onValue={setPlaceId}
-              hint={
-                <>
-                  {cityQuery ? `Matches for “${cityQuery}” come first. Not there? Search again above.` : 'Large cities are listed; find a smaller town with the search above.'} <MissingCityLink next={here} />
-                </>
-              }
+              hint={hint}
             >
               <option value="">Choose the city or town</option>
               {found.length > 0 ? (
@@ -202,7 +197,7 @@ export function EventForm({ editor, publishAs, cityQuery, initial }: EventFormPr
                 </optgroup>
               ))}
             </SelectField>
-          }
+          )}
         />
         <TextField
           form={form}
@@ -217,7 +212,7 @@ export function EventForm({ editor, publishAs, cityQuery, initial }: EventFormPr
         />
       </div>
 
-      <div className={cx(hydrated && where === 'city' && 'hidden')}>
+      <div className={cx(where === 'city' && 'hidden noscript:block')}>
         <SelectField form={form} name="timezone" label={LABELS.timezone} state={state} autoComplete="off" defaultValue={values?.timezone ?? current?.timezone ?? editor.defaultTimezone}>
           {editor.timezones.map((z) => (
             <option key={z} value={z}>

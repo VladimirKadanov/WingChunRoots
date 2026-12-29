@@ -11,6 +11,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import Link from 'next/link';
 
+import { ChecklistLink, loadChecklist } from '@/components/account/checklist-return';
 import { LoadError } from '@/components/account/load-error';
 import { PROFILE_LOAD_ERROR } from '@/components/account/load-errors/profile';
 import { PageRedirect } from '@/components/account/page-redirect';
@@ -19,6 +20,7 @@ import { english } from '@/components/bibliography/citation';
 import { addFormId, editFormId, SEARCH_PARAM, tieFormId, untieFormId } from '@/components/bibliography/form-ids';
 import { KeepTyped } from '@/components/forms/keep-typed';
 import { buttonVariants } from '@/components/ui/button-variants';
+import { BIO_MARKS_HINT } from '@/lib/bio-hint';
 import type { FormState } from '@/lib/form-state';
 import type { ProfileFormValues } from '@/lib/profile-form';
 import { guardRoute } from '@/server/auth/web';
@@ -51,6 +53,10 @@ const WORKS_DONE: Readonly<Record<string, string>> = {
   untied: 'The work is off your profile. It stays in the catalogue.',
 };
 
+/** Without JavaScript Edit cannot open a row of names on a phone, so every row is drawn open there. */
+const FOLD_NOSCRIPT_CSS =
+  '@media (width < 48rem) { [data-name-fold-summary] { display: none !important; } [data-name-fold-body] { display: grid !important; } }';
+
 /** The editor's long texts: rendered from here, so the route's JavaScript does not carry them. */
 const EDITOR_HINTS = {
   namesHint:
@@ -59,6 +65,9 @@ const EDITOR_HINTS = {
     'A private profile is seen only by the people involved in your links and by the reviewers. A public profile appears in search and on its own page. A confirmed link is shown publicly only when both people in it have chosen this; until then you still see it on your dashboard. You can change this at any time; unticking it also withdraws your consent to publication.',
   schoolHint:
     'Your school’s page can list its members. You appear there only if you tick this and your profile is public, at the schools where a confirmed teacher of yours teaches or that your training names.',
+  cityHint: 'Type a few letters, in any spelling: Plovdiv, Пловдив.',
+  bioHint: `A few sentences about your training, for your public profile. Write it in English for now. ${BIO_MARKS_HINT}`,
+  previewHint: 'Choose a name in Latin letters as your display name to see it here.',
 };
 
 export default async function ProfilePage({ searchParams }: { searchParams: Search }) {
@@ -87,6 +96,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
     );
   }
 
+  // Started beside the page's own reads: the heading's ChecklistLink then comes with the page, never after it.
+  void loadChecklist();
   const { profile, options } = view;
   const worksQuery = typeof query[SEARCH_PARAM] === 'string' ? query[SEARCH_PARAM].slice(0, 200) : '';
   const [links, linksResult, supporter, supporterResult, videos, videosResult, works, homePicks, homePicksResult] = await Promise.all([
@@ -132,7 +143,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
   return (
     <div className="mx-auto max-w-content px-page pt-6 pb-10 md:pt-11 md:pb-14">
       <div className="max-w-[46rem]">
-        <p className="eyebrow">Dashboard</p>
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-6">
+          <p className="eyebrow">Dashboard</p>
+          <ChecklistLink />
+        </div>
         <h1 className="mt-2 font-display text-feature">Your profile</h1>
         <p className="mt-3 max-w-[60ch] text-fg-muted">
           How you are recorded: your names, a few words about you, and whether anyone can find your profile.
@@ -149,10 +163,21 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
           <ProfileEditor
             initialValues={initialValues}
             options={options}
-            publicSlug={profile.visibility === 'public' ? profile.slug : null}
-            hints={EDITOR_HINTS}
+            publicLink={
+              profile.visibility === 'public' ? (
+                <p className="text-sm">
+                  <a href={`/people/${profile.slug}`} className="link inline-flex min-h-11 items-center">
+                    See your public profile
+                  </a>
+                </p>
+              ) : null
+            }
+            hints={{ ...EDITOR_HINTS, yearHint: `Four digits, from 1900 to ${options.latestStartYear}.` }}
             initial={await readFormResult('profile', query.outcome)}
           />
+          <noscript>
+            <style>{FOLD_NOSCRIPT_CSS}</style>
+          </noscript>
         </div>
         {links ? (
           <div className="mt-10 border-t border-border-subtle pt-8">

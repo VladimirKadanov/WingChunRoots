@@ -55,7 +55,7 @@ export default async function NewSchoolPage({ searchParams }: { searchParams: Se
               : 'You are the head instructor of the schools you list, so your profile comes first.'}
           </p>
           <Link
-            href={mine.accountType !== 'sifu' ? '/account/plan' : `/onboarding?next=${encodeURIComponent(PAGE)}`}
+            href={mine.accountType !== 'sifu' ? '/account/plan#account-type-heading' : `/onboarding?next=${encodeURIComponent(PAGE)}`}
             className={buttonVariants({ variant: 'secondary' })}
           >
             {mine.accountType !== 'sifu' ? 'Plan and billing' : 'Set up your profile'}

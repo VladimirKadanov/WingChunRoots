@@ -32,7 +32,7 @@ import {
   userIdOf,
 } from './helpers/auth';
 import { openMailbox } from './helpers/mailbox';
-import { chooseCity, expectNoAxeViolations, switchColorScheme } from './helpers/ui';
+import { chooseCity, expectNoAxeViolations, openSettingsNav, switchColorScheme } from './helpers/ui';
 
 test.beforeAll(loadTestEnv);
 test.afterAll(closeHelpers);
@@ -900,12 +900,15 @@ async function expectArrivalFocus(page: Page, target: ReturnType<Page['getByRole
 const FIRST_STEP = 'Add WingChunRoots to your authenticator app';
 
 test('@M02 two-factor setup survives a reload and asks to save the backup codes before it is done', async ({ page, browser }, testInfo) => {
+  // The whole journey with an axe scan of four states in both themes: 27 to 30 s on CI's iPhone, where
+  // every step passed and the 30 s of a test ran out (2026-12-29). Each step keeps its own 5 s.
+  test.setTimeout(60_000);
   const account = await signInAs(page, 'new');
   await page.goto('/account/security');
   // Since the usability review of 2026-11: "Sign-in and security", a section of Settings whose
   // section row marks it as the current page.
   await expect(page.getByRole('heading', { level: 1, name: 'Sign-in and security' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Sign-in & security' })).toHaveAttribute('aria-current', 'page');
+  await expect((await openSettingsNav(page)).getByRole('link', { name: 'Sign-in & security' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('main').getByText(account.email, { exact: true })).toBeVisible();
   await expectSecurityPageClean(page, 'off');
   await field(page, 'Your password').fill(account.password);

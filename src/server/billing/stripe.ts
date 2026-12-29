@@ -19,9 +19,9 @@
 // the app read how much of the invoice's payment is refunded now. Every request names the API
 // version the adapter was written for, whatever the Stripe account's default is.
 //
-// Requests carry ids, the plan's name and its proposed price only (DEFAULT D09): never a name or an
-// e-mail address of the account (Stripe Checkout asks the payer itself). Errors carry no request
-// or response body.
+// Requests carry ids, the plan's name and its proposed price only (DEFAULT D09), never a name. One
+// exception (ADR 0109): a first checkout carries the payer's own confirmed address, so Stripe's page
+// has it filled in; a later one names the customer instead. Errors carry no request or response body.
 
 import * as z from 'zod';
 
@@ -410,7 +410,7 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
       let customer = request.customerId;
       if (!customer && clocks) {
         // STRIPE_TEST_CLOCKS: a customer of its own on a test clock of its own, so the admin test clock
-        // can move this subscription. No name or e-mail address: Stripe Checkout asks the payer.
+        // can move this subscription. No name or e-mail address here.
         const clock = await call('POST', '/test_helpers/test_clocks', { frozen_time: unix(now()), name: `WingChunRoots ${request.checkoutId.slice(0, 8)}` }, `wcr-clock-${request.checkoutId}`);
         const clockId = idOf(clock);
         if (!clockId) throw new BillingProviderError('unavailable', 'Stripe answered without a test clock.');
@@ -428,6 +428,8 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
           success_url: request.successUrl,
           cancel_url: request.cancelUrl,
           customer: customer ?? undefined,
+          // Staging test 2026-12-29: the payer does not type the address again. A customer brings its own.
+          customer_email: customer ? undefined : (request.customerEmail ?? undefined),
           line_items: [{ quantity: 1, price_data: priceData(request.planName, request.interval, request.amountCents, request.currency) }],
           metadata: { checkout_ref: request.checkoutId },
           // The session cannot be paid after the app's checkout expired (DEFAULT M22, question 7).

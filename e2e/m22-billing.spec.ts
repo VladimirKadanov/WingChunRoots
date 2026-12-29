@@ -57,8 +57,12 @@ async function subscriptionOf(userId: string): Promise<string> {
 /** The administrator moves the test clock of `subscriptionId` one step on /admin/billing/[id]. */
 async function moveClock(admin: Page, subscriptionId: string, step: string) {
   await admin.goto(`/admin/billing/${subscriptionId}`);
+  // The answer first, then the label gone: a move that ends the subscription also takes the whole
+  // clock off the page, so its text cannot be read from it.
+  const moved = admin.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname.startsWith('/admin/billing/'));
   await visible(admin.getByTestId('test-clock')).getByRole('button', { name: step }).click();
-  await expect(visible(admin.getByTestId('test-clock'))).not.toContainText('Moving the test clock');
+  await moved;
+  await expect(admin.getByText('Moving the test clock')).toHaveCount(0);
 }
 
 test('@M22 a Sifu pays Professional Sifu in test mode, cancels, and keeps its records after the period', async ({ page, browser, request }) => {
