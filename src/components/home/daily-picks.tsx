@@ -51,7 +51,11 @@ const Latin = ({ children }: { children: string }) => (
   </span>
 );
 
-/** A photo that fills its frame, or the person's monogram on the frame's ground. */
+/**
+ * The whole square of a photo, or the person's monogram on the frame's ground. The square is the part
+ * its owner chose to show (ADR 0103), so it is never cut again: in a frame of another shape it
+ * stands whole in the middle, and a soft copy of the small picture fills the sides.
+ */
 function Picture({ name, photo, eager = false, className }: { name: string; photo: PhotoDto | null; eager?: boolean; className: string }) {
   if (!photo) {
     return (
@@ -61,19 +65,23 @@ function Picture({ name, photo, eager = false, className }: { name: string; phot
     );
   }
   return (
-    // The app serves the square WebP renditions itself (person-avatar.tsx).
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={photo.large}
-      alt=""
-      width={512}
-      height={512}
-      loading={eager ? 'eager' : 'lazy'}
-      fetchPriority={eager ? 'high' : undefined}
-      decoding="async"
-      data-person-photo=""
-      className={cx('rounded-sm bg-surface-2 object-cover object-[50%_25%]', className)}
-    />
+    <span className={cx('relative isolate grid place-items-center overflow-hidden rounded-sm bg-surface-2', className)}>
+      {/* The app serves the square WebP renditions itself (person-avatar.tsx). */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={photo.small} alt="" width={96} height={96} loading={eager ? 'eager' : 'lazy'} decoding="async" className="absolute inset-0 -z-10 size-full scale-125 object-cover opacity-60 blur-xl" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={photo.large}
+        alt=""
+        width={512}
+        height={512}
+        loading={eager ? 'eager' : 'lazy'}
+        fetchPriority={eager ? 'high' : undefined}
+        decoding="async"
+        data-person-photo=""
+        className="absolute inset-y-0 left-1/2 aspect-square h-full w-auto max-w-none -translate-x-1/2"
+      />
+    </span>
   );
 }
 
@@ -130,7 +138,7 @@ function PersonPanel({ person, slot, eager }: { person: HomePersonDto; slot: 'si
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5">
       {/* The name below links to the same page: the picture is no second stop for the keyboard. */}
       <Link href={href} tabIndex={-1} aria-hidden="true" className="block">
-        <Picture name={person.displayName} photo={person.photo} eager={eager} className="h-62 w-full md:h-80 xl:h-62" />
+        <Picture name={person.displayName} photo={person.photo} eager={eager} className="h-62 w-full md:h-80 xl:h-72" />
       </Link>
       <div className="grid gap-1.5">
         <h2 className="font-display text-3xl [overflow-wrap:anywhere]">
@@ -232,7 +240,7 @@ function DrawRule() {
   );
 }
 
-const PANEL_ROOM = 'min-h-[43rem] md:min-h-[47rem] xl:min-h-[43rem]';
+const PANEL_ROOM = 'min-h-[43rem] md:min-h-[47rem] xl:min-h-[45.5rem]';
 
 export function DailyFallback() {
   return (
