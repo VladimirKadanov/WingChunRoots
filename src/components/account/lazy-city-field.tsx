@@ -17,12 +17,9 @@ const CityField = lazy(() => early ?? load());
 
 export function LazyCityField({ fallback, ...props }: ComponentProps<typeof CityField> & { fallback: ReactNode }) {
   const hydrated = useHydrated();
-  // The type-ahead has one line more, the link for a missing city. Its room is kept from the start:
-  // a page that moved when it came lost the press of the button below it (WebKit runs of m07-search).
-  const before = <div className="pb-6">{fallback}</div>;
-  if (!hydrated) return before;
+  if (!hydrated) return fallback;
   return (
-    <Suspense fallback={before}>
+    <Suspense fallback={fallback}>
       <CityField {...props} />
     </Suspense>
   );

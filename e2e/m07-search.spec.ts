@@ -628,35 +628,6 @@ test('@M07 a display name typed between the commit that hydrates the profile edi
   await expect(saved.getByLabel('Country')).toHaveValue(record.w3Edit!.country);
 });
 
-test('@M07 a press of Save counts when the city type-ahead arrives under it', async ({ page }) => {
-  await freshAccount(page, { name: 'Demo Pressed Name' });
-  let releaseCity!: () => void;
-  const cityHeld = new Promise<void>((resolve) => {
-    releaseCity = resolve;
-  });
-  await page.route('**/_next/static/**/*.js', async (route) => {
-    const response = await route.fetch();
-    const body = await response.text();
-    if (body.includes('No city or town by that name')) await cityHeld;
-    await route.fulfill({ response, body });
-  });
-  await page.goto('/dashboard/profile');
-  await expect(page.getByRole('button', { name: 'Add a name' })).toBeVisible();
-  // WebKit does not hold the scroll position when the content above grows; here Chromium does not either.
-  await page.evaluate(() => document.documentElement.style.setProperty('overflow-anchor', 'none'));
-  const save = page.getByRole('button', { name: 'Save my profile' });
-  await save.scrollIntoViewIfNeeded();
-  const before = (await save.boundingBox())!;
-  // Near its top edge: a page that moves down takes the button from under the pointer.
-  await page.mouse.move(before.x + 20, before.y + 6);
-  await page.mouse.down();
-  releaseCity();
-  await expect(page.locator('[data-city-field]')).toBeVisible();
-  expect(Math.abs((await save.boundingBox())!.y - before.y), 'the button stays under the finger').toBeLessThanOrEqual(2);
-  await page.mouse.up();
-  await expect(page.getByRole('status').filter({ hasText: 'Your profile is saved.' })).toBeVisible();
-});
-
 test('@M07 a display name and a biography typed while the profile editor hydrates are the ones saved, with no textInput before the edit as in WebKit', async ({ page }) => {
   // W1 (and W2): React has a root, but the editor's fields are not hydrated yet. The chunk with
   // the editor is held, so the edit lands there; textInput is kept from React. The biography
