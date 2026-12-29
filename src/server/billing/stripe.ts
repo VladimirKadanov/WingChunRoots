@@ -364,11 +364,44 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
     return call('POST', subPath(subscriptionId), { ...extra, ...(scheduled ? { metadata: NO_SCHEDULE } : {}) });
   }
 
+  const productName = (planName: string) => `WingChunRoots ${planName}${live ? '' : ' (test mode)'}`;
+
+  /**
+   * The plan's own product, one per plan for every changed subscription. Stripe archives the product
+   * that a checkout makes from product_data and refuses a new price on an archived product (staging,
+   * 2026-12-29), so a change never uses the product of the subscription's current price.
+   */
+  async function planProduct(planCode: PlanCode, planName: string): Promise<string> {
+    const id = `wcr_${planCode}`;
+    const path = `/products/${id}`;
+    const find = async () => {
+      try {
+        return await call('GET', path);
+      } catch (error) {
+        if (error instanceof BillingProviderError && error.code === 'not_found') return null;
+        throw error;
+      }
+    };
+    let product = await find();
+    if (!product) {
+      try {
+        product = await call('POST', '/products', { id, name: productName(planName), metadata: { plan_code: planCode } });
+      } catch (error) {
+        // Another change made it in between.
+        if (!(error instanceof BillingProviderError) || error.code !== 'refused') throw error;
+        product = await find();
+        if (!product) throw error;
+      }
+    }
+    if (product.active === false) await call('POST', path, { active: true });
+    return id;
+  }
+
   const priceData = (planName: string, interval: BillingInterval, amountCents: number, currency: string) => ({
     currency,
     unit_amount: amountCents,
     recurring: { interval },
-    product_data: { name: `WingChunRoots ${planName}${live ? '' : ' (test mode)'}` },
+    product_data: { name: productName(planName) },
   });
 
   return {
@@ -390,6 +423,8 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
         {
           mode: 'subscription',
           client_reference_id: request.checkoutId,
+          // DEFAULT D09: Stripe asks for the price and currency the site shows, never a converted amount.
+          adaptive_pricing: { enabled: false },
           success_url: request.successUrl,
           cancel_url: request.cancelUrl,
           customer: customer ?? undefined,
@@ -479,10 +514,10 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
     },
     async changePlan(subscriptionId, change) {
       const current = await call('GET', subPath(subscriptionId));
-      const items = (current.items as { data?: { id?: string; quantity?: number; price?: { id?: string; product?: unknown } }[] } | undefined)?.data ?? [];
+      const items = (current.items as { data?: { id?: string; quantity?: number; price?: { id?: string } }[] } | undefined)?.data ?? [];
       const item = items[0];
-      const product = idOf(item?.price?.product);
-      if (!item?.id || !product) throw new BillingProviderError('unsupported', 'The Stripe subscription has no item to change.');
+      if (!item?.id) throw new BillingProviderError('unsupported', 'The Stripe subscription has no item to change.');
+      const product = await planProduct(change.planCode, change.planName);
       const metadata = (current.metadata as Record<string, string> | undefined) ?? {};
       const newPrice = { currency: change.currency, unit_amount: change.amountCents, recurring: { interval: change.interval }, product };
 
