@@ -208,6 +208,10 @@ test('@M10b a missing teacher gets an invitation, claims the profile after revie
   await visible(page.getByRole('button', { name: 'Invite your teacher' })).click();
   await page.waitForURL(/\/dashboard\/teachers\?invited=/);
   await expect(visible(page.getByTestId('teacher-invited'))).toBeVisible();
+  // Owner request 2026-12-29: a new member finds the way back to the checklist, the step now done.
+  const back = visible(page.getByTestId('checklist-return'));
+  await expect(back.getByRole('heading', { level: 2 })).toHaveText(/^Get started: \d of \d done$/);
+  await expect(back.getByRole('link', { name: 'Back to your checklist' })).toHaveAttribute('href', '/dashboard#next-steps');
   const relationshipId = new URL(page.url()).searchParams.get('invited')!;
   const row = visible(page.locator(`li[data-relationship="${relationshipId}"]`));
   await expect(row.getByTestId('unclaimed-label')).toHaveText('Unclaimed record');

@@ -83,6 +83,10 @@ test('@M14 the owner adds a photo with the keyboard, sees it on the profile, the
   await expect(photo).toHaveAttribute('width', /\d+/);
   await expect(photo).toHaveAttribute('height', /\d+/);
   await expect(control.getByText('Change photo', { exact: true })).toBeVisible();
+  // The shell's account button shows it too, at once, instead of the initials (owner request 2026-12-29).
+  const mark = page.getByTestId('account-menu-trigger').filter({ visible: true }).locator('img[data-account-photo]');
+  await expect(mark).toHaveAttribute('src', /\/96\.webp$/);
+  await expect.poll(() => mark.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   // The image itself is served (a WebP).
   const src = (await photo.getAttribute('src'))!;
   expect(src).toMatch(/^\/api\/photos\/[0-9a-f-]{36}\/[0-9a-f]{16}\/512\.webp$/);
@@ -128,6 +132,7 @@ test('@M14 the owner adds a photo with the keyboard, sees it on the profile, the
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('photo-control').filter({ visible: true }).getByTestId('photo-status')).toHaveText('Photo removed.');
   await expect(portrait(page).locator('[data-person-monogram]')).toBeVisible();
+  await expect(mark).toHaveCount(0);
   expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe('photo-input');
   // The old address is gone at once.
   expect((await page.request.get(src)).status()).toBe(404);

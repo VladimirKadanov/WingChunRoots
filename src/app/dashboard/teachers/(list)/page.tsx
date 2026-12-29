@@ -23,6 +23,7 @@ import { headers } from 'next/headers';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { ChecklistLink, ChecklistReturn, loadChecklist } from '@/components/account/checklist-return';
 import { LoadError } from '@/components/account/load-error';
 import { TEACHERS_LOAD_ERROR } from '@/components/account/load-errors/teachers';
 import { PageRedirect } from '@/components/account/page-redirect';
@@ -229,7 +230,7 @@ export default async function TeachersPage({ searchParams }: { searchParams: Sea
   if (guard.redirectTo) return <PageRedirect to={guard.redirectTo} />;
   if (guard.forbidden) return <PageRedirect to="/sign-in" />;
   const query = await searchParams;
-  const mine = await pageRead(serverClient(await headers(), guard.principal).relationships.mine());
+  const [mine, checklist] = await Promise.all([pageRead(serverClient(await headers(), guard.principal).relationships.mine()), loadChecklist()]);
   if (!mine) return <LoadError {...TEACHERS_LOAD_ERROR} retryHref={PAGE} />;
   const withdrawResult = await readFormResult(WITHDRAW_FORM, query.outcome);
   const endResult = await readFormResult(END_FORM, query.outcome);
@@ -243,15 +244,20 @@ export default async function TeachersPage({ searchParams }: { searchParams: Sea
   const ended = byId(one(query.ended));
   const withdrawn = one(query.withdrawn);
   const reminded = byId(one(query.reminded));
+  // The checklist's step "Name your teacher" was just done here: the way back to the other steps.
+  const named = checklist !== null && Boolean(sent ?? claimed ?? invited ?? invitationSent);
 
   return (
     <div className="mx-auto max-w-content px-page pt-6 pb-10 md:pt-11 md:pb-14">
       <div className="max-w-[52rem]">
-        <p className="eyebrow max-lg:hidden">
-          <Link href="/dashboard" className="link inline-flex min-h-11 items-center">
-            Dashboard
-          </Link>
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-x-6">
+          <p className="eyebrow max-lg:hidden">
+            <Link href="/dashboard" className="link inline-flex min-h-11 items-center">
+              Dashboard
+            </Link>
+          </p>
+          {named ? null : <ChecklistLink />}
+        </div>
         <h1 className="mt-2 font-display text-feature">Your teachers</h1>
         <p className="mt-3 max-w-[60ch] text-ui text-fg-muted">
           Each teacher confirms their own link to you. A request waits here until that teacher answers; only the two of you and the reviewers see it
@@ -303,6 +309,7 @@ export default async function TeachersPage({ searchParams }: { searchParams: Sea
               The invitation to <NameText name={invitationSent.teacher.name} /> was sent. The link works for 14 days; an earlier link no longer works.
             </OutcomeNote>
           ) : null}
+          {named ? <ChecklistReturn checklist={checklist} /> : null}
           {withdrawn && !byId(withdrawn) ? (
             <OutcomeNote testId="request-withdrawn">
               The request was withdrawn. Nothing about it is shown to anyone; you can send a new one at any time.

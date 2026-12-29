@@ -19,6 +19,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { FormMessage } from '@/components/account/fields';
+import { checklistTitle } from '@/components/account/checklist-return';
 import { LoadError } from '@/components/account/load-error';
 import { DASHBOARD_LOAD_ERROR } from '@/components/account/load-errors/dashboard';
 import { PageRedirect } from '@/components/account/page-redirect';
@@ -373,10 +374,10 @@ function NextSteps({ steps, sifu }: { steps: NextStep[]; sifu: boolean }) {
   const folded = done >= 2;
   const shown = folded ? steps.filter((step) => !step.done) : steps;
   return (
-    <section aria-labelledby="next-steps-heading" data-testid="next-steps" className="grid gap-4 rounded-sm border border-border-subtle bg-surface-2 px-4 py-4 sm:px-5">
+    <section id="next-steps" aria-labelledby="next-steps-heading" data-testid="next-steps" className="grid scroll-mt-6 gap-4 rounded-sm border border-border-subtle bg-surface-2 px-4 py-4 sm:px-5">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="next-steps-heading" className="font-display text-2xl">
-          {sifu ? 'Get set up to teach' : 'Get started'}
+          {checklistTitle(sifu)}
         </h2>
         <p className="text-sm text-fg-muted">
           {done} of {steps.length} done

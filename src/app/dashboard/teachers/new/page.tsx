@@ -19,6 +19,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { HowThisWorks } from '@/components/account/how-this-works';
+import { ChecklistLink, loadChecklist } from '@/components/account/checklist-return';
 import { LoadError } from '@/components/account/load-error';
 import { NEW_TEACHER_LOAD_ERROR } from '@/components/account/load-errors/new-teacher';
 import { PageRedirect } from '@/components/account/page-redirect';
@@ -81,11 +82,14 @@ function Shell({ children, lead }: { children: ReactNode; lead: ReactNode }) {
   return (
     <div className="mx-auto max-w-content px-page pt-6 pb-10 md:pt-11 md:pb-14">
       <div className="max-w-[46rem]">
-        <p className="eyebrow">
-          <Link href="/dashboard/teachers" className="link inline-flex min-h-11 items-center">
-            Your teachers
-          </Link>
-        </p>
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-6">
+          <p className="eyebrow">
+            <Link href="/dashboard/teachers" className="link inline-flex min-h-11 items-center">
+              Your teachers
+            </Link>
+          </p>
+          <ChecklistLink />
+        </div>
         <h1 className="mt-2 font-display text-feature">Name a teacher</h1>
         <div className="mt-3 max-w-[60ch] text-ui text-fg-muted">{lead}</div>
         <div className="mt-8 grid gap-8">{children}</div>
@@ -130,6 +134,8 @@ export default async function NewTeacherPage({ searchParams }: { searchParams: S
   const teacherSlug = !resubmitId && SLUG.test(one(query.teacher)) ? one(query.teacher) : null;
   const q = resubmitId ? '' : one(query.q).trim().slice(0, 100);
   const client = serverClient(await headers(), guard.principal);
+  // Started beside the page's own reads: the heading's ChecklistLink then comes with the page, never after it.
+  void loadChecklist();
   const retryHref = resubmitId ? `${PAGE}?resubmit=${resubmitId}` : PAGE;
   const loaded = await pageRead(
     Promise.all([
