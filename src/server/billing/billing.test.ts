@@ -238,11 +238,16 @@ describe('the Stripe adapter', () => {
 
   it('M23: a checkout during a trial sets trial_end and plan_code; a change now prorates', async () => {
     const calls: { url: string; init: RequestInit }[] = [];
+    let product: Record<string, unknown> | null = null;
     let answer: Record<string, unknown> = { id: 'cs_test_Demo0003', url: 'https://checkout.stripe.com/c/pay/cs_test_Demo0003', livemode: false };
     const stripe = createStripeProvider({
       env: { STRIPE_SECRET_KEY: fakeKey('sk_test'), STRIPE_WEBHOOK_SECRET: fakeKey('whsec') },
       fetch: async (url, init) => {
         calls.push({ url, init });
+        if (url.includes('/products')) {
+          if (init.method === 'POST') product = { id: 'wcr_federation', object: 'product', livemode: false, active: true };
+          return new Response(JSON.stringify(product ?? {}), { status: product ? 200 : 404, headers: { 'content-type': 'application/json' } });
+        }
         return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } });
       },
     });
@@ -286,6 +291,19 @@ describe('the Stripe adapter', () => {
     expect(post.get('items[0][id]')).toBe('si_Demo0002');
     expect(post.get('items[0][price_data][unit_amount]')).toBe('99000');
     expect(post.get('metadata[plan_code]')).toBe('federation');
+    // Never the product of the current price: Stripe archives what a checkout made, and refused it on staging (2026-12-29).
+    expect(post.get('items[0][price_data][product]')).toBe('wcr_federation');
+    const productCalls = () => calls.filter((c) => c.url.includes('/products')).map((c) => `${c.init.method} ${c.url.replace('https://api.stripe.com/v1', '')} ${String(c.init.body ?? '')}`);
+    expect(productCalls()).toEqual(['GET /products/wcr_federation ', `POST /products ${formEncode({ id: 'wcr_federation', name: 'WingChunRoots Federation (test mode)', metadata: { plan_code: 'federation' } })}`]);
+
+    // The next change finds the product; an archived one is taken back into use first.
+    calls.length = 0;
+    await stripe.changePlan('sub_Demo0002', { ...change, when: 'now' });
+    expect(productCalls()).toEqual(['GET /products/wcr_federation ']);
+    calls.length = 0;
+    product = { id: 'wcr_federation', object: 'product', livemode: false, active: false };
+    await stripe.changePlan('sub_Demo0002', { ...change, when: 'now' });
+    expect(productCalls()).toEqual(['GET /products/wcr_federation ', 'POST /products/wcr_federation active=true']);
   });
 
   it('a refusal of Stripe names the kind and the parameter, never its text', async () => {
@@ -320,6 +338,7 @@ describe('the Stripe adapter', () => {
         calls.push({ url, init });
         let answer: Record<string, unknown> = current;
         if (url.endsWith('/subscription_schedules')) answer = { id: 'sub_sched_Demo0003', object: 'subscription_schedule', livemode: false, phases: [{ start_date: start, end_date: end, items: [{ price: 'price_Demo0003', quantity: 1 }] }] };
+        else if (url.includes('/products/')) answer = { id: 'wcr_federation', object: 'product', livemode: false, active: true };
         else if (url.includes('/subscription_schedules/')) answer = { id: 'sub_sched_Demo0003', object: 'subscription_schedule', livemode: false };
         else if ((init.method ?? 'GET') === 'POST') {
           const form = new URLSearchParams(String(init.body));
@@ -346,7 +365,7 @@ describe('the Stripe adapter', () => {
     // Then the new price, from a new period; when it starts, nothing is scheduled any more.
     expect(form.get('phases[1][items][0][price_data][unit_amount]')).toBe('9900');
     expect(form.get('phases[1][items][0][price_data][recurring][interval]')).toBe('month');
-    expect(form.get('phases[1][items][0][price_data][product]')).toBe('prod_Demo0003');
+    expect(form.get('phases[1][items][0][price_data][product]')).toBe('wcr_federation');
     expect(form.get('phases[1][billing_cycle_anchor]')).toBe('phase_start');
     expect(form.get('phases[1][end_date]')).toBe(String(Math.floor(addStripeInterval(new Date(end * 1000), 'month').getTime() / 1000)));
     expect(addStripeInterval(new Date('2027-01-31T08:00:00Z'), 'month').toISOString()).toBe('2027-02-28T08:00:00.000Z');
