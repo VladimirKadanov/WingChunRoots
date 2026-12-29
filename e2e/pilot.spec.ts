@@ -22,6 +22,7 @@ import { sql } from 'drizzle-orm';
 import { demoAccountEmail, DEMO_PERSON_ACCOUNT_SLUGS } from '../src/fixtures/generate';
 import { getDb } from '../src/server/db';
 import { BASE_URL, closeHelpers, emailLinkFromOutbox, giveOwnAddress, loadTestEnv, NEW_ACCOUNT_PASSWORD, signInAs, uniqueEmail, userIdOf, type SignInTarget } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { claimThroughApi } from './helpers/evidence';
 import { captureScenes, personNameOf, sceneOf } from './helpers/explorer-checks';
 import { edgesInto, lineageIdOf, nodeOf, openExplorer, personIdOf } from './helpers/explorer';
@@ -344,6 +345,7 @@ test('@pilot a teacher with students in two active lineages sees and manages bot
     await row.getByText('Mark training as ended…').click();
     await row.getByLabel('Year ended').fill(year);
     await row.getByRole('button', { name: /^Mark as ended/ }).click();
+    await confirmYes(row.page());
     await teacher.page.waitForURL(/[?&]ended=/);
     await expect(visible(teacher.page.getByTestId('training-ended'))).toContainText(who.name);
     await expect(studentRow(id)).toContainText('Verified · training ended');

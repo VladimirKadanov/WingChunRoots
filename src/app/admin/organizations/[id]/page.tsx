@@ -13,6 +13,7 @@ import { LoadError } from '@/components/account/load-error';
 import { PageRedirect } from '@/components/account/page-redirect';
 import { getAdminT } from '@/components/admin/i18n/server';
 import type { AdminT } from '@/components/admin/i18n/translate';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { OutcomeNote } from '@/components/relationships/parts';
 import { guardRoute } from '@/server/auth/web';
 import { PLANS } from '@/server/entitlements/plans';
@@ -155,7 +156,14 @@ export default async function AdminOrganizationPage({ params, searchParams }: Pr
                         {g.revokeReason}
                       </p>
                     ) : null}
-                    {g.state === 'active' || g.state === 'scheduled' ? <RevokeForm organizationId={org.id} grantId={g.id} initial={g.initial} /> : null}
+                    {g.state === 'active' || g.state === 'scheduled' ? <ConfirmFirst
+                      title={t('Revoke the organization’s plan?')}
+                      text={t('The plan ends at once. To give it back you make a new grant.')}
+                      yes={t('Revoke the plan')}
+                      no={t('Go back')}
+                    >
+                      <RevokeForm organizationId={org.id} grantId={g.id} initial={g.initial} />
+                    </ConfirmFirst> : null}
                   </li>
                 ))}
               </ul>
@@ -182,7 +190,14 @@ export default async function AdminOrganizationPage({ params, searchParams }: Pr
                   <p className="max-w-[60ch] text-sm" data-visual-date="">
                     {trialSummary(t, trial.trial)}
                   </p>
-                  {trial.canEnd ? <TrialEndForm organizationId={org.id} trialId={trial.trial.id} initial={trialEndResult} /> : null}
+                  {trial.canEnd ? <ConfirmFirst
+                    title={t('End the trial now?')}
+                    text={t('The trial ends at once and cannot be opened again.')}
+                    yes={t('End the trial now')}
+                    no={t('Go back')}
+                  >
+                    <TrialEndForm organizationId={org.id} trialId={trial.trial.id} initial={trialEndResult} />
+                  </ConfirmFirst> : null}
                 </div>
               ) : null}
               {trial.canStart ? (

@@ -66,15 +66,16 @@ export function PosterControl({ eventId, title, poster }: { eventId: string; tit
           {poster ? 'Replace the poster' : 'Upload a poster'}
         </label>
         {poster ? (
-          <button
-            type="button"
-            className={buttonVariants({ variant: 'secondary' })}
-            disabled={busy}
-            onClick={() => void run('Removing the poster…', 'Poster removed.', () => callRpc('/api/rpc/events/poster/remove', { id: eventId }))}
-            data-testid="poster-remove"
-          >
-            Remove the poster
-          </button>
+          <form data-confirm="Remove the poster?" action={() => void run('Removing the poster…', 'Poster removed.', () => callRpc('/api/rpc/events/poster/remove', { id: eventId }))}>
+            <button
+              type="submit"
+              className={buttonVariants({ variant: 'secondary' })}
+              disabled={busy}
+              data-testid="poster-remove"
+            >
+              Remove the poster
+            </button>
+          </form>
         ) : null}
       </div>
       <StatusLine status={status} testId="poster-status" />

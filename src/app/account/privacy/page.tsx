@@ -15,6 +15,7 @@ import { LoadError } from '@/components/account/load-error';
 import { PRIVACY_LOAD_ERROR } from '@/components/account/load-errors/privacy';
 import { PageRedirect } from '@/components/account/page-redirect';
 import { SettingsNav } from '@/components/account/settings-nav';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { CheckIcon, DashIcon, LockIcon } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { formatDay } from '@/lib/dates';
@@ -207,7 +208,13 @@ export default async function PrivacyPage({ searchParams }: { searchParams: Sear
                   </ul>
                 </div>
               )}
-              <DeletionRequestForm openRequest={privacy.deletionRequest} initial={deletion} />
+              <ConfirmFirst
+                title="Ask for your account to be deleted?"
+                text="Your sign-in, profile details, photos and the rest of what is yours are deleted, and this cannot be undone once it is carried out. An administrator writes to your e-mail address first."
+                yes="Request account deletion"
+              >
+                <DeletionRequestForm openRequest={privacy.deletionRequest} initial={deletion} />
+              </ConfirmFirst>
             </div>
           </Section>
         </div>

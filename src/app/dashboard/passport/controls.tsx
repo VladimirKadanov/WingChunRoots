@@ -166,30 +166,34 @@ export function RemoveCertificateButton({ id, title }: { id: string; title: stri
   const router = useRouter();
   const [status, setStatus] = useState<Status>({ kind: 'idle', text: '' });
   const busy = status.kind === 'busy';
+
+  async function remove() {
+    if (busy) return;
+    setStatus({ kind: 'busy', text: 'Removing the certificate…' });
+    const outcome = await callRpc('/api/rpc/passport/removeCertificate', { id }).then(
+      async (response) => (response.ok ? null : await messageOf(response, 'That did not work. Try again.')),
+      () => 'The connection failed. Try again.',
+    );
+    if (outcome !== null) setStatus({ kind: 'refused', text: outcome });
+    else {
+      setStatus({ kind: 'done', text: 'Certificate removed.' });
+      router.refresh();
+    }
+  }
+
   return (
     <div className="grid gap-1">
       <div>
-        <button
-          type="button"
-          aria-disabled={busy || undefined}
-          className={buttonVariants({ variant: 'ghost' })}
-          data-testid="certificate-remove"
-          onClick={async () => {
-            if (busy) return;
-            setStatus({ kind: 'busy', text: 'Removing the certificate…' });
-            const outcome = await callRpc('/api/rpc/passport/removeCertificate', { id }).then(
-              async (response) => (response.ok ? null : await messageOf(response, 'That did not work. Try again.')),
-              () => 'The connection failed. Try again.',
-            );
-            if (outcome !== null) setStatus({ kind: 'refused', text: outcome });
-            else {
-              setStatus({ kind: 'done', text: 'Certificate removed.' });
-              router.refresh();
-            }
-          }}
-        >
-          Remove<span className="sr-only"> the certificate “{title}”</span>
-        </button>
+        <form data-confirm="Remove the certificate?" action={() => void remove()}>
+          <button
+            type="submit"
+            aria-disabled={busy || undefined}
+            className={buttonVariants({ variant: 'ghost' })}
+            data-testid="certificate-remove"
+          >
+            Remove<span className="sr-only"> the certificate “{title}”</span>
+          </button>
+        </form>
       </div>
       {status.kind !== 'idle' ? <StatusLine status={status} testId="certificate-remove-status" /> : null}
     </div>

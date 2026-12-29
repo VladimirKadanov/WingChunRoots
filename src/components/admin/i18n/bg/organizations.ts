@@ -132,4 +132,7 @@ export const BG_ORGANIZATIONS: AdminDict = {
     'Само тестов или подарен план; нищо не се таксува. Цената на {plan} е предложена (не е окончателна).',
   // ADR 0106: once real payments are on.
   'A test or complimentary plan only; nothing is charged.': 'Само тестов или подарен план; нищо не се таксува.',
+  'Revoke the organization’s plan?': 'Отнемане на плана на организацията?',
+  'End the trial now?': 'Край на пробния период сега?',
+  'The trial ends at once and cannot be opened again.': 'Пробният период спира веднага и не може да се отвори отново.',
 };

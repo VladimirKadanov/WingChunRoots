@@ -121,6 +121,11 @@ test('@M14 the owner adds a photo with the keyboard, sees it on the profile, the
   await page.locator('body').click({ position: { x: 1, y: 1 } });
   await tabTo(page, 'photo-remove');
   await page.keyboard.press('Enter');
+  // Asked first, with the focus on the button that changes nothing.
+  await expect(page.getByTestId('confirm-no')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('confirm-yes')).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByTestId('photo-control').filter({ visible: true }).getByTestId('photo-status')).toHaveText('Photo removed.');
   await expect(portrait(page).locator('[data-person-monogram]')).toBeVisible();
   expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe('photo-input');

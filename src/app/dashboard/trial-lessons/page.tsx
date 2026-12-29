@@ -13,6 +13,7 @@ import { HowThisWorks } from '@/components/account/how-this-works';
 import { LoadError } from '@/components/account/load-error';
 import { OWN_TRIAL_LOAD_ERROR } from '@/components/account/load-errors/trial-lessons';
 import { PageRedirect } from '@/components/account/page-redirect';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { TrialStatusTag } from '@/components/schools/trial-status';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { formatDay } from '@/lib/dates';
@@ -117,7 +118,13 @@ export default async function OwnTrialLessonsPage({ searchParams }: { searchPara
                       <p className="mt-1 whitespace-pre-line [overflow-wrap:anywhere]">{q.reply}</p>
                     </div>
                   ) : null}
-                  {q.status === 'open' ? <WithdrawRequest inquiryId={q.id} school={q.school.name} initial={q.initial} /> : null}
+                  {q.status === 'open' ? <ConfirmFirst
+                    title="Withdraw this request?"
+                    text="Your name, contact and message are removed from it at once and cannot be brought back. The school is not told."
+                    yes="Withdraw the request"
+                  >
+                    <WithdrawRequest inquiryId={q.id} school={q.school.name} initial={q.initial} />
+                  </ConfirmFirst> : null}
                   {/* Journey review P3-1: a few weeks after the answer, the next step on the record. */}
                   {q.nameYourTeacher ? (
                     <p className="text-ui" data-testid="own-trial-name-teacher">

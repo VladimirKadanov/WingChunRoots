@@ -9,13 +9,14 @@ import { useActionState } from 'react';
 
 import { FormMessage, useFocusOnError } from '@/components/account/fields';
 import { TextAreaField } from '@/components/account/textarea-field';
+import { type ConfirmWords, confirmFirst } from '@/components/confirm/confirm-first';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { cx } from '@/lib/cx';
 import { type FormState, IDLE } from '@/lib/form-state';
 import { decideTrialAction } from '../../actions';
 import { trialForm } from '../../form-ids';
 
-function Decision({ value, children, variant, pending }: { value: 'answer' | 'decline' | 'close'; children: React.ReactNode; variant: 'primary' | 'secondary' | 'danger'; pending: boolean }) {
+function Decision({ value, children, variant, pending, confirm }: { value: 'answer' | 'decline' | 'close'; children: React.ReactNode; variant: 'primary' | 'secondary' | 'danger'; pending: boolean; confirm?: ConfirmWords }) {
   return (
     <button
       type="submit"
@@ -27,6 +28,7 @@ function Decision({ value, children, variant, pending }: { value: 'answer' | 'de
       }}
       className={cx(buttonVariants({ variant }), 'w-full sm:w-auto')}
       data-testid={`trial-${value}`}
+      {...(confirm ? confirmFirst(confirm) : {})}
     >
       {children}
     </button>
@@ -74,12 +76,12 @@ export function InquiryActions({
             <Decision value="answer" variant="secondary" pending={pending}>
               Answer
             </Decision>
-            <Decision value="decline" variant="danger" pending={pending}>
+            <Decision value="decline" variant="danger" pending={pending} confirm={{ title: 'Decline this request?', text: `${sender} is told, with what you wrote. You cannot answer the request afterwards.`, yes: 'Decline the request' }}>
               Decline
             </Decision>
           </>
         ) : null}
-        <Decision value="close" variant="secondary" pending={pending}>
+        <Decision value="close" variant="secondary" pending={pending} confirm={{ title: 'Close this request?', text: 'It leaves your open requests and cannot be opened again.', yes: 'Close the request' }}>
           Close
         </Decision>
       </div>

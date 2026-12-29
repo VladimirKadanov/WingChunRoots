@@ -11,6 +11,7 @@ import Link from 'next/link';
 import type { AdminT } from '@/components/admin/i18n/translate';
 import { FormMessage, fieldClassName, TextField } from '@/components/account/fields';
 import { TextAreaField } from '@/components/account/textarea-field';
+import { confirmFirst } from '@/components/confirm/confirm-first';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { cx } from '@/lib/cx';
 import { PHOTO_CHANGED_MESSAGE, PHOTO_WRONG_TYPE_MESSAGE, photoTooLargeMessage } from '@/lib/photo-messages';
@@ -130,7 +131,7 @@ export function PhotosSection({ t, media, results }: { t: AdminT; media: Archive
                 )}
                 <details open={removeState?.status === 'error' || undefined}>
                   <summary className="link inline-flex min-h-11 cursor-pointer items-center">{t('Remove photo')}</summary>
-                  <form id={removeForm} action={removeRecordPhotoAction.bind(null, IDLE)} noValidate className="mt-2 grid gap-3">
+                  <form id={removeForm} action={removeRecordPhotoAction.bind(null, IDLE)} noValidate {...confirmFirst({ title: t('Remove this photo?'), text: t('Its files are deleted for good.'), yes: t('Remove photo'), no: t('Go back') })} className="mt-2 grid gap-3">
                     <FormMessage form={removeForm} state={removeState ?? IDLE} single />
                     <input type="hidden" name="slug" value={media.slug} />
                     <input type="hidden" name="photoId" value={photo.id} />

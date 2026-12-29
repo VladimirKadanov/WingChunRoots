@@ -27,6 +27,7 @@ import { LoadError } from '@/components/account/load-error';
 import { TEACHERS_LOAD_ERROR } from '@/components/account/load-errors/teachers';
 import { PageRedirect } from '@/components/account/page-redirect';
 import { NameText } from '@/components/account/person-names';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { ArrowRightIcon } from '@/components/icons';
 import { EvidenceUploader } from '@/components/evidence/uploader';
 import { EndTrainingForm, PublishProfileForm, RemindForm, WithdrawForm } from '@/components/relationships/forms';
@@ -388,14 +389,20 @@ export default async function TeachersPage({ searchParams }: { searchParams: Sea
                         </Link>
                       ) : null}
                       {view.can.withdraw ? (
-                        <WithdrawForm
-                          action={withdrawRequestAction}
-                          relationshipId={view.id}
-                          idempotencyKey={randomUUID()}
-                          who={who}
-                          fixedId={withdrawForm(view.id)}
-                          initial={withdrawInitial}
-                        />
+                        <ConfirmFirst
+                          title="Withdraw this request?"
+                          text={`${who} no longer sees it as waiting. To ask again you send a new request.`}
+                          yes="Withdraw the request"
+                        >
+                          <WithdrawForm
+                            action={withdrawRequestAction}
+                            relationshipId={view.id}
+                            idempotencyKey={randomUUID()}
+                            who={who}
+                            fixedId={withdrawForm(view.id)}
+                            initial={withdrawInitial}
+                          />
+                        </ConfirmFirst>
                       ) : null}
                     </Row>
                   );
@@ -417,15 +424,21 @@ export default async function TeachersPage({ searchParams }: { searchParams: Sea
                   <Row key={view.id} view={view} testId="teacher">
                     {view.confirmedAt ? <span className="text-sm text-fg-muted">Confirmed {formatDay(view.confirmedAt)}</span> : null}
                     {view.can.end ? (
-                      <EndTrainingForm
-                        action={endTrainingAction}
-                        relationshipId={view.id}
-                        idempotencyKey={randomUUID()}
-                        who={view.teacher.name.value}
-                        page="teachers"
-                        fixedId={endForm(view.id)}
-                        initial={endResult?.values?.relationshipId === view.id ? endResult : null}
-                      />
+                      <ConfirmFirst
+                        title={`End the training with ${view.teacher.name.value}?`}
+                        text="The link stays in the history as a former one. You cannot open it again yourself."
+                        yes="End the training"
+                      >
+                        <EndTrainingForm
+                          action={endTrainingAction}
+                          relationshipId={view.id}
+                          idempotencyKey={randomUUID()}
+                          who={view.teacher.name.value}
+                          page="teachers"
+                          fixedId={endForm(view.id)}
+                          initial={endResult?.values?.relationshipId === view.id ? endResult : null}
+                        />
+                      </ConfirmFirst>
                     ) : null}
                   </Row>
                 ))}

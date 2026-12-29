@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { LoadError } from '@/components/account/load-error';
 import { ORGANIZATION_LOAD_ERRORS } from '@/components/account/organization-load-error-text';
 import { PageRedirect } from '@/components/account/page-redirect';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { OutcomeNote } from '@/components/relationships/parts';
 import { formatDay } from '@/lib/dates';
 import { appUrl } from '@/server/auth/env';
@@ -129,16 +130,22 @@ export default async function ClaimLinksPage({ params, searchParams }: Props) {
                       {`${origin}${m.link.path}`}
                     </code>
                     <span className="text-sm text-fg-muted">Made {formatDay(m.link.createdAt)}</span>
-                    <ToolButton
-                      kind="replaceLink"
-                      formId={replaceLinkForm(m.personId)}
-                      hidden={{ organizationId: view.organization.id, personId: m.personId }}
-                      label="Replace the link"
-                      pendingLabel="Replacing…"
-                      initial={m.initial}
-                      testId="claim-link-replace"
-                      context={m.name.value}
-                    />
+                    <ConfirmFirst
+                      title={`Replace the link of ${m.name.value}?`}
+                      text="The old link stops working at once, also when you have already passed it on."
+                      yes="Replace the link"
+                    >
+                      <ToolButton
+                        kind="replaceLink"
+                        formId={replaceLinkForm(m.personId)}
+                        hidden={{ organizationId: view.organization.id, personId: m.personId }}
+                        label="Replace the link"
+                        pendingLabel="Replacing…"
+                        initial={m.initial}
+                        testId="claim-link-replace"
+                        context={m.name.value}
+                      />
+                    </ConfirmFirst>
                   </>
                 ) : (
                   <span className="text-sm text-fg-muted">No link yet.</span>

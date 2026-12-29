@@ -90,4 +90,7 @@ export const BG_GRANTS: AdminDict = {
   'Choose a pilot access request.': 'Изберете заявка за пилотен достъп.',
   'No such pilot access request.': 'Няма такава заявка за пилотен достъп.',
   'This request has already been answered.': 'На тази заявка вече е отговорено.',
+  'Revoke {plan} for {email}?': 'Отнемане на {plan} от {email}?',
+  'The plan ends at once. To give it back you make a new grant.': 'Планът спира веднага. За да го върнете, давате нов.',
+  'Revoke the plan': 'Отнеми плана',
 };

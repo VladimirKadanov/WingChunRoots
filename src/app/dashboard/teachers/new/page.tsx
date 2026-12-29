@@ -94,6 +94,27 @@ function Shell({ children, lead }: { children: ReactNode; lead: ReactNode }) {
   );
 }
 
+/** The words of the form that never change: rendered here, so the route's JavaScript does not carry them. */
+const FIXED_WORDS = {
+  // P2-2 (ADR 0080): the archivists are told, as "My city is missing" tells the admins.
+  lineageMissing: (
+    <p className="text-sm">
+      <Link href="/dashboard/lineages/missing?next=%2Fdashboard%2Fteachers%2Fnew" className="link inline-flex min-h-11 items-center" data-testid="lineage-missing-link">
+        My lineage is not listed
+      </Link>
+    </p>
+  ),
+  periodsHint: (
+    <p className="max-w-[60ch] text-sm text-fg-muted">
+      Give the year you started, and the month if you remember it. If you trained with this teacher at different times, add a period for each.
+    </p>
+  ),
+  inviteNote:
+    'is not on WingChunRoots yet. Your request is kept for them: it reaches them when they join and claim their profile, and reviewers check that claim first.',
+  inviteHint:
+    'We send one e-mail with a link to join and claim the profile. The link works for 14 days and only once. The address is used for nothing else and is deleted 30 days after the invitation ends. You can also send the invitation later from Your teachers.',
+};
+
 export default async function NewTeacherPage({ searchParams }: { searchParams: Search }) {
   const query = await searchParams;
   // The teacher chosen on a profile ("I trained with", docs/adr/0039-member-navigation.md) survives
@@ -180,6 +201,7 @@ export default async function NewTeacherPage({ searchParams }: { searchParams: S
           prefill={resubmitValues(declined)}
           idempotencyKey={idempotencyKey}
           initial={initial}
+          {...FIXED_WORDS}
         />
       </Shell>
     );
@@ -249,7 +271,7 @@ export default async function NewTeacherPage({ searchParams }: { searchParams: S
           ) : null}
         </form>
       </noscript>
-      <RequestForm options={formOptions} prefill={prefill} idempotencyKey={idempotencyKey} initial={initial} />
+      <RequestForm options={formOptions} prefill={prefill} idempotencyKey={idempotencyKey} initial={initial} {...FIXED_WORDS} />
     </Shell>
   );
 }

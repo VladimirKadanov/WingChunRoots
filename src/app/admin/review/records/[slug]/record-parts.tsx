@@ -9,6 +9,7 @@ import Link from 'next/link';
 import type { AdminT } from '@/components/admin/i18n/translate';
 import { FormMessage } from '@/components/account/fields';
 import { TextAreaField } from '@/components/account/textarea-field';
+import { confirmFirst } from '@/components/confirm/confirm-first';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { type FormState, IDLE } from '@/lib/form-state';
 import type { ArchivePart } from '@/server/services/archive-parts';
@@ -50,7 +51,7 @@ export function PartsSection({ t, slug, parts, results }: { t: AdminT; slug: str
               {part.endable ? (
                 <details open={state.status === 'error'}>
                   <summary className="link inline-flex min-h-11 cursor-pointer items-center">{t('End this part')}</summary>
-                  <form id={form} action={endRecordPartAction.bind(null, IDLE)} noValidate className="mt-2 grid gap-3" data-testid="record-part-end-form">
+                  <form id={form} action={endRecordPartAction.bind(null, IDLE)} noValidate {...confirmFirst({ title: t('End this part?'), text: t('It leaves both profiles and cannot be opened again. Your reason is kept.'), yes: t('End this part'), no: t('Go back') })} className="mt-2 grid gap-3" data-testid="record-part-end-form">
                     <FormMessage form={form} state={state} single />
                     <input type="hidden" name="partId" value={part.id} />
                     <input type="hidden" name="slug" value={slug} />

@@ -24,7 +24,7 @@
 // Without JavaScript the palette cannot open: the page offers a search form of its own above this
 // one (`<noscript>`), whose results choose the teacher through the address (?teacher=<slug>).
 
-import { lazy, Suspense, useActionState, useRef, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useActionState, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import Link from 'next/link';
@@ -101,6 +101,10 @@ export function RequestForm({
   prefill,
   idempotencyKey,
   initial,
+  lineageMissing,
+  periodsHint,
+  inviteNote,
+  inviteHint,
 }: {
   options: RequestFormOptions;
   /** Set when a declined request is corrected and sent again: the teacher cannot change. */
@@ -112,6 +116,11 @@ export function RequestForm({
   idempotencyKey: string;
   /** The outcome of a post without JavaScript (src/server/forms/flash.ts). */
   initial?: FormState | null;
+  /** Fixed words of the page, given by the Server Component so that they add nothing to the route's JavaScript. */
+  lineageMissing: ReactNode;
+  periodsHint: ReactNode;
+  inviteNote: string;
+  inviteHint: string;
 }) {
   const resubmit = relationshipId !== undefined;
   const start: FormState = initial ?? { status: 'idle', values: prefill };
@@ -275,8 +284,7 @@ export function RequestForm({
             Invite them
           </h2>
           <p className="max-w-[60ch] text-ui">
-            <NameText name={{ value: teacher.name, lang: teacher.lang }} /> is not on WingChunRoots yet. Your request is kept for them: it reaches them when they join
-            and claim their profile, and reviewers check that claim first.
+            <NameText name={{ value: teacher.name, lang: teacher.lang }} /> {inviteNote}
           </p>
           <TextField
             form={formId}
@@ -287,7 +295,7 @@ export function RequestForm({
             autoComplete="off"
             inputMode="email"
             maxLength={320}
-            hint="We send one e-mail with a link to join and claim the profile. The link works for 14 days and only once. The address is used for nothing else and is deleted 30 days after the invitation ends. You can also send the invitation later from Your teachers."
+            hint={inviteHint}
             state={state}
             className="max-w-[34rem]"
           />
@@ -328,12 +336,7 @@ export function RequestForm({
             </option>
           ))}
         </SelectField>
-        {/* P2-2 (ADR 0080): the archivists are told, as "My city is missing" tells the admins. */}
-        <p className="text-sm">
-          <Link href="/dashboard/lineages/missing?next=%2Fdashboard%2Fteachers%2Fnew" className="link inline-flex min-h-11 items-center" data-testid="lineage-missing-link">
-            My lineage is not listed
-          </Link>
-        </p>
+        {lineageMissing}
       </section>
 
       {/* The periods. */}
@@ -341,9 +344,7 @@ export function RequestForm({
         <h2 id={`${formId}-periods`} className="font-display text-2xl">
           When you trained
         </h2>
-        <p className="max-w-[60ch] text-sm text-fg-muted">
-          Give the year you started, and the month if you remember it. If you trained with this teacher at different times, add a period for each.
-        </p>
+        {periodsHint}
         {Array.from({ length: count }, (_, i) => {
           const name = (field: string) => `periods.${i}.${field}`;
           return (

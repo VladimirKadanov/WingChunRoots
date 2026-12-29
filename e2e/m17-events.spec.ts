@@ -22,6 +22,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { getDb } from '../src/server/db';
 import { auditLog, teachingRelationship } from '../src/server/db/schema';
 import { closeHelpers, giveOwnAddress, loadTestEnv, signInAs } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { apiPost, freshAccount, signInSeededAdmin } from './helpers/plans';
 import { freshContext, grantProSifu, placeOf, signedIn, sifuAccount, visible } from './helpers/schools';
 import { chooseCity, expectNoAxeViolations, switchColorScheme } from './helpers/ui';
@@ -185,6 +186,7 @@ test('@M17 a Professional Sifu publishes three events in a month, the fourth is 
     await page.goto(`/dashboard/events/${firstId}`);
     await page.getByTestId('event-cancel-form').getByLabel(/Note/).fill('Moved to the spring.');
     await page.getByRole('button', { name: 'Cancel the event' }).click();
+    await confirmYes(page);
     await expect(page.getByTestId('event-done')).toHaveText('The event is cancelled. It stays in the calendar, marked Cancelled.');
     await expect(page.getByTestId('event-cancelled').first()).toHaveText('Cancelled');
     await expectNotice(pupil.page, 'An event was cancelled', first);
@@ -275,6 +277,7 @@ test('@M17 staff with a verified second factor remove an event with a reason; it
     const reason = 'Demo: not a Wing Chun event (test).';
     await moderation.getByLabel('Reason').fill(reason);
     await moderation.getByRole('button', { name: 'Remove the event' }).click();
+    await confirmYes(moderation.page());
     await expect(staff.page).toHaveURL(/\/events\?removed=1$/);
     await expect(staff.page.getByTestId('event-removed')).toBeVisible();
     await expect(staff.page.getByTestId('event-row').filter({ hasText: title })).toHaveCount(0);

@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { LoadError } from '@/components/account/load-error';
 import { EVENTS_LOAD_ERROR } from '@/components/account/load-errors/events';
 import { PageRedirect } from '@/components/account/page-redirect';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { CancelledMark } from '@/components/events/event-list';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { guardRoute } from '@/server/auth/web';
@@ -105,7 +106,13 @@ export default async function EventEditPage({ params, searchParams }: Props) {
             <h2 id="event-cancel" className="font-display text-xl">
               Cancel the event
             </h2>
-            <CancelEventForm id={current.id} initial={cancelOutcome} />
+            <ConfirmFirst
+              title="Cancel this event?"
+              text="It stays in the calendar, marked Cancelled, and cannot be changed or opened again."
+              yes="Cancel the event"
+            >
+              <CancelEventForm id={current.id} initial={cancelOutcome} />
+            </ConfirmFirst>
           </section>
         </>
       )}

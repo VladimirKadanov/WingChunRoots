@@ -16,6 +16,7 @@ import { getDb } from '../src/server/db';
 import { refreshVideoThumbnails } from '../src/server/services/video-thumbnails';
 import { demoRoom } from '../src/server/storage/photo';
 import { closeHelpers, giveOwnAddress, loadTestEnv } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { apiPost, freshAccount } from './helpers/plans';
 import { signedIn } from './helpers/schools';
 import { expectNoAxeViolations, switchColorScheme } from './helpers/ui';
@@ -114,6 +115,7 @@ test('@premium a student adds video links; the player loads only on Play; staff 
     await moderation.getByLabel('Video', { exact: true }).selectOption({ label: 'Demo drill (Vimeo)' });
     await moderation.getByLabel('Reason').fill('Demo: the video is not about Wing Chun.');
     await moderation.getByTestId('profile-video-remove-submit').click();
+    await confirmYes(moderation.page());
     await expect(admin.page.getByTestId('profile-video-removed')).toHaveText('The video was removed. Its owner was told why.');
     await expect(admin.page.getByTestId('profile-videos').getByTestId('profile-video')).toHaveCount(1);
 

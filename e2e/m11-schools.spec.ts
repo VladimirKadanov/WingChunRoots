@@ -19,6 +19,7 @@ import { sql } from 'drizzle-orm';
 
 import { getDb } from '../src/server/db';
 import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { letters } from './helpers/evidence';
 import { apiPost } from './helpers/plans';
 import {
@@ -406,6 +407,7 @@ test('@M11 a Free Sifu sees an upgrade prompt instead of publishing a pin; a Pro
     const approve = visible(admin.page.getByTestId('decide-verify'));
     await approve.locator('summary').click();
     await approve.getByRole('button', { name: 'Approve the listing' }).click();
+    await confirmYes(approve.page());
     await admin.page.waitForURL(/[?&]done=verified/);
     await expect(visible(admin.page.getByTestId('case-outcome'))).toContainText('The listing is approved');
   } finally {
