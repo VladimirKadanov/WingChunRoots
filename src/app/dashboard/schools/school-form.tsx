@@ -170,7 +170,7 @@ export function SchoolForm({ school, places, cityQuery, forms, instructorOptions
           onValue={chooseCity}
           next={here}
           hint="Type the first letters of the city or town, in any spelling."
-        listed={cityQuery ? `Matches for “${cityQuery}” come first. Not there? Search again above.` : 'Large cities are listed; find a smaller town with the search above.'}
+        listed={cityQuery ? `Matches for “${cityQuery}” come first. Not there? Search again above.` : 'Large cities are listed. For others, search above.'}
         fallback={(hint) => (
           <SelectField
             form={form}

@@ -153,7 +153,11 @@ for (const { path, signIn } of FORMS) {
     });
     await page.goto(path, { waitUntil: 'commit' });
     await expect(page.locator('select[name="placeId"]').filter({ visible: true })).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
+    // The page's own fonts, so that only the JavaScript changes between the two readings. Not
+    // document.fonts.ready: WebKit keeps it pending until the page has loaded, which the held scripts prevent.
+    await page.evaluate(async () => {
+      await Promise.all([...document.fonts].map((font) => font.load()));
+    });
     const submitInForm = () =>
       page.evaluate(() => {
         const city = [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name="placeId"]')].find((el) => el.closest('[data-field]')?.checkVisibility())!;
