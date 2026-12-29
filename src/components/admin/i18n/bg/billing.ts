@@ -100,4 +100,15 @@ export const BG_BILLING: AdminDict = {
   'The test clock moves only subscriptions of a payment provider with a test clock: the test provider, or Stripe with STRIPE_TEST_CLOCKS.': 'Тестовият часовник премества само абонаменти на доставчик с тестов часовник: тестовия доставчик или Stripe със STRIPE_TEST_CLOCKS.',
   'This subscription has ended; the test clock has nothing to move.': 'Този абонамент е приключил; тестовият часовник няма какво да премести.',
   'Only a subscription whose renewal failed has a grace period to end.': 'Само абонамент с неуспешно подновяване има гратисен период, който да приключи.',
+  // ADR 0106: once real payments are on.
+  'Stripe': 'Stripe',
+  'Paid': 'Платено',
+  'Refunded': 'Възстановено',
+  'Partly refunded': 'Частично възстановено',
+  'Refunded (test)': 'Възстановено (тест)',
+  'Partly refunded (test)': 'Частично възстановено (тест)',
+  'live subscriptions, a yearly plan a twelfth': 'действащи абонаменти, годишен план с една дванадесета',
+  'A plan given as a grant costs nothing and is not counted here.': 'Подареният план не струва нищо и не се брои тук.',
+  'No subscription yet. Paid plans appear here once a member starts one.': 'Още няма абонамент. Платените планове се появяват тук, щом член започне такъв.',
+  'Subscriptions, newest first': 'Абонаменти, първо най-новите',
 };

@@ -92,6 +92,9 @@ check ".env.example names the billing settings without values" bash -c "
   for n in BILLING_PROVIDER BILLING_TEST_WEBHOOK_SECRET STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET; do grep -qE \"^\$n=\$\" .env.example || exit 1; done"
 check "only a Stripe test key is accepted; a live key is refused with its own message" bash -c "
   grep -qF 'sk_test_' $CONFIG && grep -qF '(sk|rk)_live_' $CONFIG && grep -q 'export function checkBillingSettings' $CONFIG"
+check "real payments are off unless BILLING_LIVE is on, which no file of the repository names a value for (ADR 0106)" bash -c "
+  grep -qxF 'BILLING_LIVE=' .env.example && grep -qF 'isOn(env.BILLING_LIVE)' $CONFIG && grep -qF 'stripe_live' $CONFIG && grep -qF 'BILLING_LIVE: \${BILLING_LIVE:-}' docker-compose.yml"
+refute "CI, Compose and the setup scripts never turn BILLING_LIVE on" grep -nEi 'BILLING_LIVE(=|: *).?(true|1|on|yes)\b' .github/workflows/ci.yml docker-compose.yml .env.example scripts/init-env.sh deploy/staging/staging.sh
 check "the web process and the worker check the billing settings at start" bash -c "
   grep -q 'checkBillingSettings' src/server/auth/startup.ts && grep -q 'checkBillingSettings' src/worker.ts"
 check "the Stripe adapter is made only with a test key and refuses a live event" bash -c "
@@ -172,12 +175,15 @@ check "the audit actions carry the new names" bash -c "f=src/server/audit/index.
 for n in 1 2 3 4 5 6 7 8 9 10; do
   check "DEFAULT M22 (question $n) is marked in the code" bash -c "grep -rqE 'DEFAULT M22[ ,(]+questions? ([0-9]+(, | and ))*$n\\b' src"
 done
-check "DEFAULT D09: a checkout charges the proposed price only, labelled as proposed" bash -c "grep -q 'DEFAULT D09' src/server/entitlements/plans.ts && grep -q 'PROPOSED_PRICE_LABEL' $SERVICE"
+check "DEFAULT D09: a checkout charges the proposed price only, labelled as proposed" bash -c "grep -q 'DEFAULT D09' src/server/entitlements/plans.ts && grep -qF 'priceLabel: proposedPriceLabel()' $SERVICE && grep -qF 'billingIsLive() ? null : PROPOSED_PRICE_LABEL' src/server/services/plans.ts"
 
 # 9. The pages (In scope 4, 6; CLAUDE.md §10, §11) -----------------------------------------------------------
+# ADR 0106: the account's and the organization's page share BillingModeBanner, which is that banner
+# until real payments are on (BILLING_LIVE); the label is null then, and only then.
 check "every billing screen says \"Test mode, no real charge\"" bash -c "
   grep -qF \"TEST_MODE_LABEL = 'Test mode, no real charge'\" src/server/entitlements/plans.ts &&
-  for f in $BILLING_PAGE '$CHECKOUT_PAGE' $ADMIN_LIST; do grep -q 'TestModeBanner' \"\$f\" || exit 1; done"
+  for f in src/app/account/plan/_billing/payments.tsx '$CHECKOUT_PAGE' $ADMIN_LIST; do grep -q '<TestModeBanner' \"\$f\" || exit 1; done &&
+  grep -q '<BillingModeBanner' $BILLING_PAGE && grep -qF 'billingIsLive() ? null : TEST_MODE_LABEL' $SERVICE"
 check "the state of a subscription in words and a shape, never colour alone" bash -c "grep -q 'aria-hidden=\"true\"' $STATUS_TAG && grep -q '<svg' $STATUS_TAG && grep -q '<SubscriptionStatusTag' $BILLING_PAGE && grep -q '<SubscriptionStatusTag' $ADMIN_LIST"
 check "the test checkout takes no card number: one of the test cards only" bash -c "grep -q 'name=\"card\"' '$CHECKOUT_FORM' && ! grep -qiE 'autocomplete=\"cc-|inputMode=\"numeric\"' '$CHECKOUT_FORM'"
 refute "no 'use cache' in the billing service, provider or pages" grep -n "'use cache'" "$SERVICE" "$WEBHOOK" "$STRIPE" "$TEST_PROVIDER" "${PAGES[@]}"

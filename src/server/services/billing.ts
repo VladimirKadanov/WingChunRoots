@@ -2,8 +2,14 @@
 // the checkout of a paid plan, the account's subscription and payment history, cancelling at the
 // period end and resuming, the staff view of a subscription's events, the test clock, and applying
 // the provider's events (the job billing.event) and the end of the grace (the job billing.grace).
-// Every function checks the principal itself (CLAUDE.md §5). No real charge is ever made: the test
-// provider is the default, and the Stripe adapter takes test keys only (src/server/billing/config.ts).
+// Every function checks the principal itself (CLAUDE.md §5). No real charge is made: the test
+// provider is the default, and the Stripe adapter takes test keys only (src/server/billing/config.ts)
+// until the owner turns BILLING_LIVE on (docs/adr/0106-billing-live-readiness.md). Then the
+// subscriptions are of the provider `stripe_live`, the words of test mode go, and the subscriptions
+// left from test mode are ended by the hourly job (endTestSubscriptions).
+//
+// ADR 0106 also adds a new card for a subscription, Stripe's own page of a paid invoice, a notice
+// for each payment, and refunds, which are made at the provider and recorded here.
 //
 // The subscription drives one entitlement_grant with source 'stripe' (the source M08 kept for
 // Phase 2): created by the first paid event, its ends_at moved to the paid-through date by every
@@ -30,7 +36,7 @@
 // state of it ever reads or writes a grant or a subscription of an account, so a lapsed Federation
 // leaves every member school's and student's own plan as it is (DEFAULT M23, question 6).
 
-import { and, count, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
 import * as z from 'zod';
 
 import { formatDay } from '../../lib/dates';
@@ -38,9 +44,10 @@ import { writeAudit } from '../audit';
 import { appUrl } from '../auth/env';
 import { requireStaff2FA, requireUser } from '../auth/guards';
 import type { Principal } from '../auth/principal';
+import { billingIsLive } from '../billing/config';
 import { billingProvider, testProvider } from '../billing/provider';
 import { TEST_CARDS } from '../billing/test-provider';
-import { BillingProviderError, type NormalizedEvent, type SubscriptionSnapshot } from '../billing/types';
+import { BillingProviderError, type BillingProviderName, type NormalizedEvent, type SubscriptionSnapshot } from '../billing/types';
 import { getDb } from '../db';
 import { authUser, billingCheckout, billingCustomer, billingEvent, billingInvoice, billingSubscription, entitlementGrant, federationTrial, organization } from '../db/schema';
 import { BILLING_GRACE_DAYS, BILLING_INTERVALS, type FEDERATION_TRIAL_STATUSES, BILLING_SUBSCRIPTION_STATUSES, BILLING_TEST_CARDS, PLAN_CODES } from '../db/schema/common';
@@ -70,9 +77,11 @@ import { notify, notifyEach, type NoticeProducer } from './notify';
 import { monthlyValueCents } from './admin-dashboard';
 import { likePattern } from './account-directory';
 import { adminIdsOf, adminRoleOf, APPROVAL_LABELS, ORGANIZATION_KIND_LABELS, organizationRow } from './organizations';
-import { PROPOSED_PRICE_LABEL, planSummary, type PlanSummary } from './plans';
+import { planSummary, type PlanSummary, proposedPriceLabel } from './plans';
 
-export { TEST_MODE_LABEL };
+export { billingIsLive, TEST_MODE_LABEL };
+/** The label of test mode; null while real payments are on (BILLING_LIVE; ADR 0106). */
+const modeLabel = (): typeof TEST_MODE_LABEL | null => (billingIsLive() ? null : TEST_MODE_LABEL);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** DEFAULT M22 (question 7): a checkout the payer has not finished is replaced after an hour. */
@@ -124,6 +133,10 @@ export interface InvoiceView {
   status: 'paid' | 'failed';
   statusLabel: string;
   amount: string;
+  /** ADR 0106: what was given back, when anything was. */
+  refunded: string | null;
+  /** ADR 0106: whether the provider has a page (the receipt) for it that this reader may open. */
+  hasReceipt: boolean;
   periodStart: string;
   periodEnd: string;
   issuedAt: string;
@@ -131,7 +144,7 @@ export interface InvoiceView {
 
 export interface SubscriptionView {
   id: string;
-  provider: 'test' | 'stripe';
+  provider: BillingProviderName;
   planCode: PlanCode;
   planName: string;
   interval: BillingInterval;
@@ -148,6 +161,8 @@ export interface SubscriptionView {
   endedAt: string | null;
   canCancel: boolean;
   canResume: boolean;
+  /** ADR 0106: whether another card can be given for it now. */
+  canReplaceCard: boolean;
   invoices: InvoiceView[];
   /** M23: the plan and billing period that start at the period end (DEFAULT M23, question 2). */
   scheduledChange: { planCode: PlanCode; planName: string; interval: BillingInterval; price: string; startsOn: string } | null;
@@ -187,6 +202,18 @@ function summaryOf(sub: SubscriptionRow): string {
   }
 }
 
+/** "Paid", "Failed", "Refunded" or "Partly refunded"; "(test)" for a payment of test mode. */
+function invoiceLabel(r: Pick<typeof billingInvoice.$inferSelect, 'status' | 'provider' | 'amountCents' | 'refundedCents'>): string {
+  const word = r.status === 'failed' ? 'Failed' : r.refundedCents === 0 ? 'Paid' : r.refundedCents >= r.amountCents ? 'Refunded' : 'Partly refunded';
+  return r.provider === 'stripe_live' ? word : `${word} (test)`;
+}
+
+/** The provider's page of a paid invoice: Stripe has one, the test provider none (ADR 0106). */
+const hasReceipt = (r: Pick<typeof billingInvoice.$inferSelect, 'status' | 'provider'>): boolean => {
+  const provider = billingProvider();
+  return r.status === 'paid' && r.provider === provider.name && typeof provider.invoicePage === 'function';
+};
+
 async function invoicesOf(db: Executor, subscriptionIds: string[]): Promise<Map<string, InvoiceView[]>> {
   const map = new Map<string, InvoiceView[]>();
   if (subscriptionIds.length === 0) return map;
@@ -196,8 +223,10 @@ async function invoicesOf(db: Executor, subscriptionIds: string[]): Promise<Map<
     list.push({
       id: r.id,
       status: r.status,
-      statusLabel: r.status === 'paid' ? 'Paid (test)' : 'Failed (test)',
+      statusLabel: invoiceLabel(r),
       amount: formatAmount(r.amountCents, r.currency),
+      refunded: r.refundedCents > 0 ? formatAmount(r.refundedCents, r.currency) : null,
+      hasReceipt: hasReceipt(r),
       periodStart: r.periodStart.toISOString(),
       periodEnd: r.periodEnd.toISOString(),
       issuedAt: r.issuedAt.toISOString(),
@@ -268,6 +297,8 @@ function viewOf(sub: SubscriptionRow, invoices: InvoiceView[], now: Date, inTria
     endedAt: sub.endedAt?.toISOString() ?? null,
     canCancel: live && !sub.cancelAtPeriodEnd,
     canResume: live && sub.status === 'active' && sub.cancelAtPeriodEnd && sub.currentPeriodEnd.getTime() > now.getTime(),
+    // One that is set to stop charges nothing more, so it needs no other card.
+    canReplaceCard: live && !(sub.status === 'active' && sub.cancelAtPeriodEnd) && sub.provider === billingProvider().name,
     invoices,
     scheduledChange:
       live && sub.scheduledPlanCode && sub.scheduledInterval
@@ -297,7 +328,7 @@ export interface BillingOffer {
   planName: string;
   interval: BillingInterval;
   price: string;
-  priceLabel: typeof PROPOSED_PRICE_LABEL;
+  priceLabel: string | null;
   summary: string;
   /** The yearly offer: what it saves (two months free; Federation: $288 less); null for monthly. */
   saving: string | null;
@@ -306,12 +337,13 @@ export interface BillingOffer {
 /** One offer of a paid plan and billing period. */
 function offerOf(code: PlanCode, interval: BillingInterval): BillingOffer[] {
   if (!billingPrice(code, interval)) return [];
-  return [{ planCode: code, planName: PLANS[code].name, interval, price: priceText(code, interval), priceLabel: PROPOSED_PRICE_LABEL, summary: PLANS[code].summary, saving: interval === 'year' ? yearlySavingNote(code) : null }];
+  return [{ planCode: code, planName: PLANS[code].name, interval, price: priceText(code, interval), priceLabel: proposedPriceLabel(), summary: PLANS[code].summary, saving: interval === 'year' ? yearlySavingNote(code) : null }];
 }
 
 export interface MyBilling {
-  provider: 'test' | 'stripe';
-  testModeLabel: typeof TEST_MODE_LABEL;
+  provider: BillingProviderName;
+  /** Null while real payments are on (ADR 0106). */
+  testModeLabel: typeof TEST_MODE_LABEL | null;
   accountType: AccountType;
   plan: PlanSummary;
   /** The live subscription, or else the latest one. */
@@ -362,7 +394,7 @@ export async function myBilling(principal: Principal | null, raw: unknown = {}, 
   const given = grant !== undefined && grant.source !== 'stripe';
   return {
     provider: billingProvider().name,
-    testModeLabel: TEST_MODE_LABEL,
+    testModeLabel: modeLabel(),
     accountType: effective.accountType,
     plan: planSummary(effective.plan),
     subscription: current ? resumableBy(viewOf(current, invoices.get(current.id) ?? [], now), current, effective.accountType) : null,
@@ -398,8 +430,9 @@ export interface TrialView {
 }
 
 export interface OrganizationBilling {
-  provider: 'test' | 'stripe';
-  testModeLabel: typeof TEST_MODE_LABEL;
+  provider: BillingProviderName;
+  /** Null while real payments are on (ADR 0106). */
+  testModeLabel: typeof TEST_MODE_LABEL | null;
   organization: { id: string; name: string; kind: string; kindLabel: string; status: string; approvalLabel: string };
   you: { role: 'owner' | 'admin'; canManage: boolean };
   /** The Federation plan in effect now and until when, from any grant (trial, subscription, test or complimentary). */
@@ -490,11 +523,11 @@ export async function organizationBilling(principal: Principal | null, raw: unkn
   const view = (s: SubscriptionRow, trialPeriod: boolean) => {
     const v = viewOf(s, invoices.get(s.id) ?? [], now, trialPeriod);
     // Another admin reads; only an owner changes (DEFAULT M23, question 1).
-    return canManage ? v : { ...v, canCancel: false, canResume: false, changeOptions: [] };
+    return canManage ? v : { ...v, canCancel: false, canResume: false, canReplaceCard: false, changeOptions: [], invoices: v.invoices.map((i) => ({ ...i, hasReceipt: false })) };
   };
   return {
     provider: billingProvider().name,
-    testModeLabel: TEST_MODE_LABEL,
+    testModeLabel: modeLabel(),
     organization: { id: org.id, name: org.name, kind: org.kind, kindLabel: ORGANIZATION_KIND_LABELS[org.kind], status: org.status, approvalLabel: APPROVAL_LABELS[org.status] },
     you: { role, canManage },
     plan: plan.plan ? { code: 'federation', label: PLANS.federation.name, until: plan.until?.toISOString() ?? null } : { code: null, label: 'No plan', until: null },
@@ -530,7 +563,7 @@ export interface CheckoutStarted {
 }
 
 /** The subject's customer id at the provider, when it has one already. */
-async function customerIdOf(tx: Executor, provider: 'test' | 'stripe', subject: Subject): Promise<string | null> {
+async function customerIdOf(tx: Executor, provider: BillingProviderName, subject: Subject): Promise<string | null> {
   const [row] = await tx
     .select({ id: billingCustomer.providerCustomerId })
     .from(billingCustomer)
@@ -692,7 +725,7 @@ export interface TestCheckoutView {
   interval: BillingInterval;
   amount: string;
   price: string;
-  priceLabel: typeof PROPOSED_PRICE_LABEL;
+  priceLabel: string | null;
   testModeLabel: typeof TEST_MODE_LABEL;
   status: 'open' | 'completed' | 'expired';
   cards: { card: (typeof BILLING_TEST_CARDS)[number]; label: string; number: string }[];
@@ -728,7 +761,7 @@ export async function testCheckout(principal: Principal | null, raw: unknown, no
     interval: row.interval,
     amount: formatAmount(row.amountCents, row.currency),
     price: `${formatAmount(row.amountCents, row.currency)} ${INTERVAL_WORDS[row.interval]}`,
-    priceLabel: PROPOSED_PRICE_LABEL,
+    priceLabel: proposedPriceLabel(),
     testModeLabel: TEST_MODE_LABEL,
     status: checkoutStatus(row, now),
     cards: TEST_CARDS.map((c) => ({ ...c })),
@@ -857,13 +890,13 @@ async function changeAtProvider(
 async function applyAnswer(
   p: Principal,
   sub: SubscriptionRow,
-  provider: 'test' | 'stripe',
+  provider: BillingProviderName,
   snapshot: SubscriptionSnapshot,
   meta: RequestMeta,
   now: Date,
   audit: { action: 'billing.cancel' | 'billing.resume' | 'billing.change_plan' | 'billing.cancel_change'; before: Record<string, unknown>; after: Record<string, unknown> },
 ): Promise<SubscriptionView> {
-  const ordered = provider === 'stripe' ? { ...snapshot, version: sub.providerVersion } : snapshot;
+  const ordered = provider !== 'test' ? { ...snapshot, version: sub.providerVersion } : snapshot;
   return getDb().transaction(async (tx) => {
     const outcome = await applySnapshot(tx, provider, ordered, now, { at: now });
     await writeAudit(tx, {
@@ -891,6 +924,78 @@ export function cancelSubscription(principal: Principal | null, raw: unknown, me
 /** Takes back a cancellation before the period ends (POST /api/v1/billing/resume). */
 export function resumeSubscription(principal: Principal | null, raw: unknown, meta: RequestMeta, now: Date = new Date()): Promise<SubscriptionView> {
   return changeAtProvider(principal, raw, meta, 'billing.resume', now);
+}
+
+// --- another card, and the receipt of a payment (billing.replaceCard, billing.receipt; ADR 0106) ------
+
+/**
+ * Where the browser goes to give another card for the principal's own subscription (POST
+ * /api/v1/billing/replace-card): the provider's page, which charges nothing by itself. The card
+ * reaches the subscription through the provider's event; an unpaid renewal is then tried with it.
+ * The app never sees a card number. Audited.
+ */
+export async function replaceCard(principal: Principal | null, raw: unknown, meta: RequestMeta, now: Date = new Date()): Promise<{ url: string }> {
+  const p = requireUser(principal);
+  const parsed = subscriptionIdInput.safeParse(raw);
+  if (!parsed.success) throw new ServiceError('NOT_FOUND', NOT_FOUND);
+  const db = getDb();
+  const sub = await ownSubscription(db, p, parsed.data.subscriptionId);
+  const provider = billingProvider();
+  if (sub.provider !== provider.name) throw new ServiceError('CONFLICT', 'This subscription belongs to another payment provider than the one this app uses now.');
+  if (!viewOf(sub, [], now).canReplaceCard) {
+    throw new ServiceError('CONFLICT', isLive(sub.status) && sub.cancelAtPeriodEnd ? 'This subscription does not renew, so no other card is needed. Resume it first.' : 'This subscription has ended.');
+  }
+  const [customer] = await db.select({ id: billingCustomer.providerCustomerId }).from(billingCustomer).where(eq(billingCustomer.id, sub.customerId));
+  const back = `${appUrl()}${billingPageOf(sub)}`;
+  let url: string;
+  try {
+    ({ url } = await provider.replaceCard({
+      subscriptionId: sub.providerSubscriptionId,
+      customerId: customer!.id,
+      currency: billingPrice(sub.planCode, sub.interval)?.currency ?? 'usd',
+      successUrl: `${back}?card=received#outcome`,
+      cancelUrl: `${back}?card=kept#outcome`,
+    }));
+  } catch (error) {
+    if (!(error instanceof BillingProviderError)) throw error;
+    throw providerRefusal(error);
+  }
+  await writeAudit(db, {
+    action: 'billing.replace_card',
+    actorUserId: p.user.id,
+    actorRole: p.user.role,
+    subjectType: 'billing_subscription',
+    subjectId: sub.id,
+    after: { provider: provider.name },
+    requestId: meta.requestId,
+    ipHmac: meta.ipHmac,
+  });
+  return { url };
+}
+
+export const invoiceIdInput = z.object({ invoiceId: z.uuid({ error: 'No such payment.' }) });
+
+/**
+ * The provider's own page of one paid invoice of the principal (GET
+ * /api/v1/billing/invoices/{invoiceId}/receipt): asked for each time and never stored, because
+ * anyone who has the address can read the payer's name on it. An organization's is its owners' only.
+ */
+export async function receiptPage(principal: Principal | null, raw: unknown): Promise<{ url: string }> {
+  const p = requireUser(principal);
+  const parsed = invoiceIdInput.safeParse(raw);
+  if (!parsed.success) throw new ServiceError('NOT_FOUND', 'No such payment.');
+  const db = getDb();
+  const [invoice] = await db.select().from(billingInvoice).where(eq(billingInvoice.id, parsed.data.invoiceId));
+  if (!invoice) throw new ServiceError('NOT_FOUND', 'No such payment.');
+  await ownSubscription(db, p, invoice.subscriptionId);
+  const provider = billingProvider();
+  if (!hasReceipt(invoice) || !provider.invoicePage) throw new ServiceError('CONFLICT', 'There is no receipt for this payment.');
+  try {
+    return { url: await provider.invoicePage(invoice.providerInvoiceId) };
+  } catch (error) {
+    if (!(error instanceof BillingProviderError)) throw error;
+    throw new ServiceError('CONFLICT', error.code === 'not_found' ? 'The payment provider has no receipt for this payment.' : 'The payment provider did not answer. Try again in a moment.');
+  }
 }
 
 // --- changing plan or billing period (billing.changePlan, billing.cancelChange; M23) -----------------
@@ -1052,7 +1157,7 @@ async function syncGrant(tx: Transaction, sub: SubscriptionRow, now: Date): Prom
       startsAt,
       endsAt: new Date(Math.max(until.getTime(), startsAt.getTime() + 1000)),
       grantedByUserId: null,
-      reason: `Subscription ${sub.providerSubscriptionId} (${sub.provider === 'test' ? 'test provider' : 'Stripe test mode'}; no real charge)`,
+      reason: `Subscription ${sub.providerSubscriptionId} (${sub.provider === 'stripe_live' ? 'Stripe' : `${sub.provider === 'test' ? 'test provider' : 'Stripe test mode'}; no real charge`})`,
     })
     .returning({ id: entitlementGrant.id });
   await tx.update(billingSubscription).set({ grantId: grant!.id }).where(eq(billingSubscription.id, sub.id));
@@ -1063,21 +1168,30 @@ async function syncGrant(tx: Transaction, sub: SubscriptionRow, now: Date): Prom
     subjectType: 'entitlement_grant',
     subjectId: grant!.id,
     after: { source: 'stripe', planCode: sub.planCode, subscriptionId: sub.id, startsAt: startsAt.toISOString(), endsAt: until.toISOString() },
-    reason: 'A paid subscription in test mode',
+    reason: sub.provider === 'stripe_live' ? 'A paid subscription' : 'A paid subscription in test mode',
   });
   return { changed: true, grantId: grant!.id };
 }
 
+/** One billing notice to everyone who hears of the subscription, once per key. */
+async function tell(tx: Transaction, sub: SubscriptionRow, kind: Parameters<typeof notify>[2], payload: Record<string, unknown>, key: string, boss?: NoticeProducer): Promise<void> {
+  const recipients = await recipientsOf(tx, sub);
+  if (recipients.length === 0) return;
+  const base = {
+    subscriptionId: sub.id,
+    planCode: sub.planCode,
+    ...(sub.subjectOrganizationId ? { organizationId: sub.subjectOrganizationId } : {}),
+    // ADR 0106: a real payment; without it the text says that it is test mode.
+    ...(sub.provider === 'stripe_live' ? { live: true } : {}),
+  };
+  // An account's own subscription keeps M22's keys; an organization's admins share one.
+  if (!sub.subjectOrganizationId) await notify(tx, recipients[0]!, kind, { ...base, ...payload }, { key, boss });
+  else await notifyEach(tx, recipients, kind, { ...base, ...payload }, { key, boss });
+}
+
 /** The notices of a change of state (DEFAULT M22, question 6: billing category, e-mail never off). */
 async function noticesOf(tx: Transaction, before: SubscriptionRow | null, after: SubscriptionRow, boss?: NoticeProducer): Promise<void> {
-  const recipients = await recipientsOf(tx, after);
-  if (recipients.length === 0) return;
-  const base = { subscriptionId: after.id, planCode: after.planCode, ...(after.subjectOrganizationId ? { organizationId: after.subjectOrganizationId } : {}) };
-  const send = async (kind: Parameters<typeof notify>[2], payload: Record<string, unknown>, key: string) => {
-    // An account's own subscription keeps M22's keys; an organization's admins share one.
-    if (!after.subjectOrganizationId) await notify(tx, recipients[0]!, kind, { ...base, ...payload }, { key, boss });
-    else await notifyEach(tx, recipients, kind, { ...base, ...payload }, { key, boss });
-  };
+  const send = (kind: Parameters<typeof notify>[2], payload: Record<string, unknown>, key: string) => tell(tx, after, kind, payload, key, boss);
   const was = before?.status ?? null;
   if (!before && isLive(after.status)) {
     await send('billing.started', { renewsOn: after.currentPeriodEnd.toISOString(), cancelAtPeriodEnd: after.cancelAtPeriodEnd }, `billing.started:${after.id}`);
@@ -1117,7 +1231,7 @@ async function noticesOf(tx: Transaction, before: SubscriptionRow | null, after:
  */
 export async function applySnapshot(
   tx: Transaction,
-  provider: 'test' | 'stripe',
+  provider: BillingProviderName,
   snap: SubscriptionSnapshot,
   now: Date,
   context: { at: Date; boss?: NoticeProducer },
@@ -1319,14 +1433,22 @@ async function auditState(tx: Transaction, before: SubscriptionRow | null, after
   });
 }
 
-/** Records an invoice of a known subscription; a paid invoice is never turned back to failed. */
-async function recordInvoice(tx: Transaction, provider: 'test' | 'stripe', invoice: Extract<NormalizedEvent, { kind: 'invoice' }>['invoice']): Promise<ApplyResult> {
+/**
+ * Records an invoice of a known subscription; a paid invoice is never turned back to failed. ADR
+ * 0106: each payment is told once, with its amount and period (a first period that costs nothing is not).
+ */
+async function recordInvoice(tx: Transaction, provider: BillingProviderName, invoice: Extract<NormalizedEvent, { kind: 'invoice' }>['invoice'], boss?: NoticeProducer): Promise<ApplyResult> {
   const [sub] = await tx
-    .select({ id: billingSubscription.id })
+    .select()
     .from(billingSubscription)
     .where(and(eq(billingSubscription.provider, provider), eq(billingSubscription.providerSubscriptionId, invoice.subscriptionId)));
   if (!sub) return NO_CHANGE('unknown');
-  await tx
+  const [before] = await tx
+    .select({ status: billingInvoice.status })
+    .from(billingInvoice)
+    .where(and(eq(billingInvoice.provider, provider), eq(billingInvoice.providerInvoiceId, invoice.id)))
+    .for('update');
+  const [row] = await tx
     .insert(billingInvoice)
     .values({
       subscriptionId: sub.id,
@@ -1344,8 +1466,94 @@ async function recordInvoice(tx: Transaction, provider: 'test' | 'stripe', invoi
       set: { status: sql`CASE WHEN ${billingInvoice.status} = 'paid' THEN 'paid' ELSE excluded.status END`, updatedAt: new Date() },
       // Only the subscription it was first recorded for.
       setWhere: eq(billingInvoice.subscriptionId, sub.id),
-    });
+    })
+    .returning({ id: billingInvoice.id });
+  if (row && invoice.status === 'paid' && invoice.amountCents > 0 && before?.status !== 'paid') {
+    await tell(
+      tx,
+      sub,
+      'billing.payment-received',
+      { amountCents: invoice.amountCents, currency: invoice.currency, periodStart: invoice.periodStart.toISOString(), periodEnd: invoice.periodEnd.toISOString() },
+      `billing.payment-received:${row.id}`,
+      boss,
+    );
+  }
   return { outcome: 'applied', subscriptionId: sub.id, touchesSchools: false };
+}
+
+/**
+ * ADR 0106: the card of a finished setup becomes the subscription's, and an unpaid renewal is tried
+ * with it. The customer must be the subscription's own; the state that follows arrives as the
+ * provider's own events. A provider that does not answer retries the job.
+ */
+async function applyNewCard(tx: Transaction, provider: BillingProviderName, event: Extract<NormalizedEvent, { kind: 'card' }>, final: boolean): Promise<ApplyResult> {
+  const [row] = await tx
+    .select({ sub: billingSubscription, customerId: billingCustomer.providerCustomerId })
+    .from(billingSubscription)
+    .innerJoin(billingCustomer, eq(billingCustomer.id, billingSubscription.customerId))
+    .where(and(eq(billingSubscription.provider, provider), eq(billingSubscription.providerSubscriptionId, event.subscriptionId)));
+  if (!row) return NO_CHANGE('unknown');
+  if (row.customerId !== event.customerId) return NO_CHANGE('mismatch', row.sub.id);
+  if (!isLive(row.sub.status)) return NO_CHANGE('stale', row.sub.id);
+  const current = billingProvider();
+  if (current.name !== provider || !current.useNewCard) return NO_CHANGE('conflict', row.sub.id);
+  try {
+    const result = await current.useNewCard(event.subscriptionId, event.customerId, event.setupId);
+    if (result === 'mismatch') return NO_CHANGE('mismatch', row.sub.id);
+    if (result === 'declined') logger().info(`[billing] subscription ${row.sub.id}: the new card was declined for the unpaid renewal`);
+  } catch (error) {
+    if (!(error instanceof BillingProviderError)) throw error;
+    if (!final) throw error;
+    logger().error(`[billing] subscription ${row.sub.id}: the new card could not be set at the provider (${error.code})`);
+    return NO_CHANGE('conflict', row.sub.id);
+  }
+  await writeAudit(tx, { action: 'billing.card', actorUserId: null, actorRole: null, subjectType: 'billing_subscription', subjectId: row.sub.id, after: { provider } });
+  return NO_CHANGE('applied', row.sub.id);
+}
+
+/**
+ * ADR 0106: records how much of an invoice is refunded now, as the provider says when the event is
+ * applied (so a repeated or late event changes nothing). A refund alone ends no plan: ending the
+ * subscription is a step of its own at the provider.
+ */
+async function applyRefund(tx: Transaction, provider: BillingProviderName, event: Extract<NormalizedEvent, { kind: 'refund' }>, now: Date, final: boolean, boss?: NoticeProducer): Promise<ApplyResult> {
+  const current = billingProvider();
+  if (current.name !== provider || !current.refundedInvoice) return NO_CHANGE('conflict');
+  let refund: { invoiceId: string; refundedCents: number } | null;
+  try {
+    refund = await current.refundedInvoice(event.paymentId);
+  } catch (error) {
+    if (!(error instanceof BillingProviderError)) throw error;
+    if (!final) throw error;
+    logger().error(`[billing] a refund could not be read at the provider (${error.code})`);
+    return NO_CHANGE('conflict');
+  }
+  if (!refund) return NO_CHANGE('ignored');
+  const [row] = await tx
+    .select({ invoice: billingInvoice, sub: billingSubscription })
+    .from(billingInvoice)
+    .innerJoin(billingSubscription, eq(billingSubscription.id, billingInvoice.subscriptionId))
+    .where(and(eq(billingInvoice.provider, provider), eq(billingInvoice.providerInvoiceId, refund.invoiceId)))
+    .for('update');
+  if (!row) return NO_CHANGE('unknown');
+  const before = row.invoice.refundedCents;
+  const after = Math.min(refund.refundedCents, row.invoice.amountCents);
+  if (after !== before) {
+    await tx.update(billingInvoice).set({ refundedCents: after, updatedAt: now }).where(eq(billingInvoice.id, row.invoice.id));
+    await writeAudit(tx, {
+      action: 'billing.refund',
+      actorUserId: null,
+      actorRole: null,
+      subjectType: 'billing_subscription',
+      subjectId: row.sub.id,
+      before: { refundedCents: before },
+      after: { refundedCents: after, invoiceId: row.invoice.id },
+    });
+  }
+  if (after > before) {
+    await tell(tx, row.sub, 'billing.refunded', { refundedCents: after - before, currency: row.invoice.currency, issuedAt: row.invoice.issuedAt.toISOString() }, `billing.refunded:${row.invoice.id}:${after}`, boss);
+  }
+  return NO_CHANGE('applied', row.sub.id);
 }
 
 /** The stored normalized event, with its dates read back from JSON. */
@@ -1392,7 +1600,7 @@ export async function applyStoredEvent(eventId: string, options: { final?: boole
       result = await applySnapshot(tx, row.provider, event.subscription, now, ctx);
     } else if (event.kind === 'invoice') {
       const snap = event.subscription ? await applySnapshot(tx, row.provider, event.subscription, now, ctx) : null;
-      const invoice = await recordInvoice(tx, row.provider, event.invoice);
+      const invoice = await recordInvoice(tx, row.provider, event.invoice, options.boss);
       result = snap && snap.outcome !== 'applied' && invoice.outcome !== 'applied' ? snap : invoice.outcome === 'applied' ? { ...invoice, touchesSchools: snap?.touchesSchools ?? false } : (snap ?? invoice);
     } else if (event.kind === 'checkout') {
       // Stripe's checkout.session.completed: the subscription's own events carry its state; here the
@@ -1414,6 +1622,10 @@ export async function applyStoredEvent(eventId: string, options: { final?: boole
           .where(eq(billingCheckout.id, checkout.id));
         result = NO_CHANGE(expired ? 'conflict' : 'applied');
       }
+    } else if (event.kind === 'card') {
+      result = await applyNewCard(tx, row.provider, event, options.final !== false);
+    } else if (event.kind === 'refund') {
+      result = await applyRefund(tx, row.provider, event, now, options.final !== false, options.boss);
     } else {
       result = NO_CHANGE('ignored');
     }
@@ -1493,6 +1705,43 @@ export async function endExpiredGrace(options: { now?: Date; boss?: NoticeProduc
   return { ended, touchesSchools };
 }
 
+/**
+ * ADR 0106: once real payments are on, the subscriptions left from test mode end: nobody paid for
+ * them, and a live one could not start beside them. The grant ends with the subscription and the
+ * account hears of it; no record is deleted. Does nothing while this server is in test mode.
+ */
+export async function endTestSubscriptions(options: { now?: Date; boss?: NoticeProducer } = {}): Promise<{ ended: number; touchesSchools: boolean }> {
+  if (billingProvider().name !== 'stripe_live') return { ended: 0, touchesSchools: false };
+  const now = options.now ?? new Date();
+  const db = getDb();
+  const left = await db
+    .select({ id: billingSubscription.id })
+    .from(billingSubscription)
+    .where(and(ne(billingSubscription.provider, 'stripe_live'), inArray(billingSubscription.status, ['active', 'past_due'])));
+  let ended = 0;
+  let touchesSchools = false;
+  for (const { id } of left) {
+    const sifu = await db.transaction(async (tx) => {
+      const [sub] = await tx.select().from(billingSubscription).where(eq(billingSubscription.id, id)).for('update');
+      if (!sub || !isLive(sub.status)) return null;
+      const [updated] = await tx
+        .update(billingSubscription)
+        .set({ status: 'canceled', endedAt: now, endReason: 'provider', cancelAtPeriodEnd: false, scheduledPlanCode: null, scheduledInterval: null, updatedAt: now })
+        .where(eq(billingSubscription.id, id))
+        .returning();
+      const grant = await syncGrant(tx, updated!, now);
+      const fresh = { ...updated!, grantId: grant.grantId };
+      await auditState(tx, sub, fresh);
+      await noticesOf(tx, sub, fresh, options.boss);
+      return PLANS[sub.planCode].audience === 'sifu';
+    });
+    if (sifu === null) continue;
+    ended += 1;
+    touchesSchools ||= sifu;
+  }
+  return { ended, touchesSchools };
+}
+
 // --- staff (billing.adminList, billing.adminGet, billing.testClock) ----------------------------------
 
 export const BILLING_ADMIN_PAGE_SIZE = 25;
@@ -1518,7 +1767,7 @@ export interface AdminBillingSummary {
 
 export interface AdminSubscriptionRow {
   id: string;
-  provider: 'test' | 'stripe';
+  provider: BillingProviderName;
   /** The account's e-mail address, or the organization's name. */
   holder: string;
   planName: string;

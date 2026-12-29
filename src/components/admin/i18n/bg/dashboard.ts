@@ -86,4 +86,7 @@ export const BG_DASHBOARD: AdminDict = {
   "{n} new accounts": "{n} нови акаунта",
   "{n} new person": "{n} ново лице",
   "{n} new people": "{n} нови лица",
+  // ADR 0106: once real payments are on.
+  'Monthly value': 'Месечна стойност',
+  'Monthly value; a yearly plan counts a twelfth.': 'Месечна стойност; годишен план се брои с една дванадесета.',
 };

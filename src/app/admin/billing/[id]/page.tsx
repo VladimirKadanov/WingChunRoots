@@ -20,7 +20,7 @@ import { readFormResult } from '@/server/forms/flash';
 import { pageReadOne } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
 import type { AdminSubscriptionDetail } from '@/server/services/billing';
-import { priceLabel, providerLabel, subscriptionStatusLabel } from '../labels';
+import { invoiceStatusLabel, priceLabel, providerLabel, subscriptionStatusLabel } from '../labels';
 import { billingLoadError } from '../load-error-text';
 import { TEST_CLOCK_FORM } from './form-ids';
 import { TestClockForm } from './forms';
@@ -114,7 +114,7 @@ export default async function AdminSubscriptionPage({ params, searchParams }: { 
           {sub.planName} · {sub.holder}
         </h1>
         <div className="mt-4">
-          <TestModeBanner label={t('Test mode, no real charge')} />
+          {sub.provider === 'stripe_live' ? null : <TestModeBanner label={t('Test mode, no real charge')} />}
         </div>
 
         <section aria-labelledby="state-heading" className="mt-8 grid gap-3">
@@ -137,7 +137,7 @@ export default async function AdminSubscriptionPage({ params, searchParams }: { 
             <dt className="text-fg-muted">{t('Version applied')}</dt>
             <dd className="tabular">{sub.providerVersion}</dd>
             <dt className="text-fg-muted">{t('Price')}</dt>
-            <dd>{t('{price} (proposed)', { price: priceLabel(t, sub.price) })}</dd>
+            <dd>{sub.provider === 'stripe_live' ? priceLabel(t, sub.price) : t('{price} (proposed)', { price: priceLabel(t, sub.price) })}</dd>
             <dt className="text-fg-muted">{t('Current period')}</dt>
             <dd data-visual-date="">{t('{from} to {to}', { from: t.day(sub.currentPeriodStart), to: t.day(sub.currentPeriodEnd) })}</dd>
             <dt className="text-fg-muted">{t('Access until')}</dt>
@@ -194,7 +194,8 @@ export default async function AdminSubscriptionPage({ params, searchParams }: { 
             <ul className="grid">
               {sub.invoices.map((invoice) => (
                 <li key={invoice.id} className="border-b border-border-subtle py-2 text-sm">
-                  {invoice.amount} · {invoice.status === 'paid' ? t('Paid (test)') : t('Failed (test)')} ·{' '}
+                  {invoice.amount} · {invoiceStatusLabel(t, invoice.statusLabel)}
+                  {invoice.refunded ? ` (${invoice.refunded})` : ''} ·{' '}
                   <span className="text-fg-muted" data-visual-date="">
                     {t('{from} to {to}', { from: t.day(invoice.periodStart), to: t.day(invoice.periodEnd) })}
                   </span>

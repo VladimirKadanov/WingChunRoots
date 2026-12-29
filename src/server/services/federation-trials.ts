@@ -21,6 +21,7 @@ import * as z from 'zod';
 import { writeAudit } from '../audit';
 import { requireStaff2FA } from '../auth/guards';
 import type { Principal } from '../auth/principal';
+import { billingIsLive } from '../billing/config';
 import { type Database, getDb } from '../db';
 import { billingSubscription, entitlementGrant, federationTrial } from '../db/schema';
 import { BILLING_LIVE_STATUSES, FEDERATION_TRIAL_DEFAULT_MONTHS, FEDERATION_TRIAL_MONTHS, FEDERATION_TRIAL_NOTICE_DAYS } from '../db/schema/common';
@@ -339,7 +340,7 @@ export async function runFederationTrials(db: Database, now: Date = new Date(), 
     // The latest step that has come: 7 when 7 days or fewer are left, else 14.
     const step = [...FEDERATION_TRIAL_NOTICE_DAYS].sort((a, b) => a - b).find((days) => left <= days * DAY_MS);
     if (step === undefined) continue;
-    const sent = await db.transaction((tx) => tellAdmins(tx, trial, 'federation.trial-ending', { daysBefore: step }, `federation.trial-ending:${trial.id}:${step}`, boss));
+    const sent = await db.transaction((tx) => tellAdmins(tx, trial, 'federation.trial-ending', { daysBefore: step, ...(billingIsLive() ? { live: true } : {}) }, `federation.trial-ending:${trial.id}:${step}`, boss));
     if (sent > 0) result.reminders += 1;
   }
   return result;

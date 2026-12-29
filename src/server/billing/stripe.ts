@@ -1,9 +1,10 @@
 // The Stripe adapter (milestone M22; docs/adr/0025-billing.md): Stripe's REST API with plain
 // fetch and the Stripe-Signature check by hand (signature.ts), so no SDK and no new dependency.
 //
-// Test mode only: the adapter is made only with BILLING_PROVIDER=stripe and a STRIPE_SECRET_KEY
-// that is a test key (config.ts refuses sk_live_ and anything else), and it refuses every event
-// whose `livemode` is not false. It is never called in CI: its unit tests use recorded, fictional
+// Test mode unless BILLING_LIVE is on (docs/adr/0106-billing-live-readiness.md): the adapter is made
+// only with BILLING_PROVIDER=stripe and a STRIPE_SECRET_KEY that is a test key (config.ts refuses
+// sk_live_ and anything else), and it refuses every event whose `livemode` is not false. With
+// BILLING_LIVE it is the reverse: a live key and live events only. It is never called in CI: its unit tests use recorded, fictional
 // payloads (src/server/billing/fixtures/) and a fake fetch.
 //
 // M23 follow-up (2026-11-27): a change at the period end (Federation yearly → monthly) is a Stripe
@@ -11,6 +12,12 @@
 // then; the subscription's metadata says what is scheduled (scheduled_plan_code, scheduled_interval;
 // `none` for nothing), so its webhook events carry it. With STRIPE_TEST_CLOCKS, each new customer is
 // put on its own Stripe test clock, which the admin test clock moves (advanceClock).
+//
+// ADR 0106: a new card is a Stripe Checkout in setup mode, which charges nothing; its event names the
+// subscription, and the job then sets the card and pays the open renewal. A receipt is Stripe's own
+// invoice page, asked for when it is opened. A refund is made in Stripe's Dashboard; its event makes
+// the app read how much of the invoice's payment is refunded now. Every request names the API
+// version the adapter was written for, whatever the Stripe account's default is.
 //
 // Requests carry ids, the plan's name and its proposed price only (DEFAULT D09): never a name or an
 // e-mail address of the account (Stripe Checkout asks the payer itself). Errors carry no request
@@ -20,13 +27,14 @@ import * as z from 'zod';
 
 import type { PLAN_CODES } from '../db/schema/common';
 
-import { stripeSecretKey, stripeTestClocks, stripeWebhookSecret } from './config';
+import { billingIsLive, stripeSecretKey, stripeTestClocks, stripeWebhookSecret } from './config';
 import { redactEvent } from './redact';
 import { verifySignature } from './signature';
 import {
   type BillingInterval,
   type BillingProvider,
   BillingProviderError,
+  type CardRequest,
   type CheckoutRequest,
   type CheckoutSession,
   type InvoiceSnapshot,
@@ -38,10 +46,14 @@ import {
 } from './types';
 
 const API = 'https://api.stripe.com/v1';
+/** The version of the staging webhook endpoint too (docs/operations/staging.md). */
+export const STRIPE_API_VERSION = '2026-11-18.endive';
 type PlanCode = (typeof PLAN_CODES)[number];
 const STRIPE_PLAN_CODES = new Set<string>(['premium_student', 'pro_sifu', 'federation'] satisfies PlanCode[]);
 const TIMEOUT_MS = 10_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const STRIPE_ID = /^[a-z]{2,8}_[A-Za-z0-9]+$/;
 
 type Fetch = (input: string, init: RequestInit) => Promise<Response>;
 type Env = Record<string, string | undefined>;
@@ -213,10 +225,11 @@ const stripeEvent = z
   .loose();
 
 /** A parsed Stripe event as the app reads it (no signature check here: see verifyWebhook). */
-export function normalizeStripeEvent(raw: unknown): { id: string; type: string; createdAt: Date; normalized: NormalizedEvent } {
+export function normalizeStripeEvent(raw: unknown, live = false): { id: string; type: string; createdAt: Date; normalized: NormalizedEvent } {
   const event = stripeEvent.parse(raw);
-  // Test mode only: a live event is never applied, whatever signed it.
-  if (event.livemode !== false) throw new WebhookSignatureError('Live billing events are refused: test mode only.');
+  // Test mode only, unless BILLING_LIVE is on: a live event is never applied, whatever signed it.
+  if (!live && event.livemode !== false) throw new WebhookSignatureError('Live billing events are refused: test mode only.');
+  if (live && event.livemode !== true) throw new WebhookSignatureError('Test billing events are refused: this server takes live payments.');
   const createdAt = at(event.created);
   const version = event.created * 1000;
   const object = event.data.object;
@@ -236,7 +249,26 @@ export function normalizeStripeEvent(raw: unknown): { id: string; type: string; 
     case 'invoice.payment_failed':
       normalized = { kind: 'invoice', invoice: invoiceFromStripe(object, 'failed'), subscription: null };
       break;
+    case 'charge.refunded':
+    case 'refund.created':
+    case 'refund.updated':
+    case 'refund.failed': {
+      // A Charge or a Refund: both name the payment; the amount is read when the event is applied.
+      const paymentId = idOf(object.payment_intent);
+      normalized = paymentId && STRIPE_ID.test(paymentId) ? { kind: 'refund', paymentId } : { kind: 'ignored' };
+      break;
+    }
     case 'checkout.session.completed': {
+      if (object.mode === 'setup') {
+        const subscriptionId = (object.metadata as Record<string, unknown> | null | undefined)?.subscription_id;
+        const customerId = idOf(object.customer);
+        const setupId = idOf(object.setup_intent);
+        const ids = [subscriptionId, customerId, setupId];
+        normalized = ids.every((id) => typeof id === 'string' && STRIPE_ID.test(id))
+          ? { kind: 'card', subscriptionId: subscriptionId as string, customerId: customerId!, setupId: setupId! }
+          : { kind: 'ignored' };
+        break;
+      }
       const ref = typeof object.client_reference_id === 'string' ? object.client_reference_id : null;
       if (object.mode !== 'subscription' || !ref || !UUID.test(ref)) {
         normalized = { kind: 'ignored' };
@@ -261,7 +293,8 @@ export interface StripeOptions {
 
 export function createStripeProvider(options: StripeOptions = {}): BillingProvider {
   const env = options.env ?? process.env;
-  // Refused at once without a test key (config.ts): the adapter never holds a live key.
+  // Refused at once without a test key (config.ts): only BILLING_LIVE lets the adapter hold a live key.
+  const live = billingIsLive(env);
   const key = stripeSecretKey(env);
   const send: Fetch = options.fetch ?? ((input, init) => fetch(input, init));
   const now = options.now ?? (() => new Date());
@@ -274,6 +307,7 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
         method,
         headers: {
           authorization: `Bearer ${key}`,
+          'stripe-version': STRIPE_API_VERSION,
           ...(body ? { 'content-type': 'application/x-www-form-urlencoded' } : {}),
           ...(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {}),
         },
@@ -289,7 +323,9 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
     if (!response.ok) throw new BillingProviderError('refused', `Stripe refused the request (${response.status}).`);
     const json = (await response.json().catch(() => null)) as Record<string, unknown> | null;
     if (!json || typeof json !== 'object') throw new BillingProviderError('unavailable', 'Stripe answered without JSON.');
-    if (json.livemode === true) throw new BillingProviderError('refused', 'Stripe answered in live mode: test mode only.');
+    if (typeof json.livemode === 'boolean' && json.livemode !== live) {
+      throw new BillingProviderError('refused', live ? 'Stripe answered in test mode: this server takes live payments.' : 'Stripe answered in live mode: test mode only.');
+    }
     return json;
   }
 
@@ -323,11 +359,11 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
     currency,
     unit_amount: amountCents,
     recurring: { interval },
-    product_data: { name: `WingChunRoots ${planName} (test mode)` },
+    product_data: { name: `WingChunRoots ${planName}${live ? '' : ' (test mode)'}` },
   });
 
   return {
-    name: 'stripe',
+    name: live ? 'stripe_live' : 'stripe',
     async createCheckout(request: CheckoutRequest): Promise<CheckoutSession> {
       let customer = request.customerId;
       if (!customer && clocks) {
@@ -365,6 +401,59 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
       const id = typeof json.id === 'string' ? json.id : null;
       if (!url || !id) throw new BillingProviderError('unavailable', 'Stripe answered without a checkout page.');
       return { url, sessionId: id };
+    },
+    async replaceCard(request: CardRequest) {
+      const metadata = { subscription_id: request.subscriptionId };
+      const json = await call('POST', '/checkout/sessions', {
+        mode: 'setup',
+        currency: request.currency,
+        customer: request.customerId,
+        success_url: request.successUrl,
+        cancel_url: request.cancelUrl,
+        metadata,
+        setup_intent_data: { metadata },
+      });
+      const url = typeof json.url === 'string' && /^https:\/\/checkout\.stripe\.com\//.test(json.url) ? json.url : null;
+      if (!url) throw new BillingProviderError('unavailable', 'Stripe answered without a page for the card.');
+      return { url };
+    },
+    async useNewCard(subscriptionId, customerId, setupId) {
+      const setup = await call('GET', `/setup_intents/${encodeURIComponent(setupId)}`);
+      const card = idOf(setup.payment_method);
+      const named = (setup.metadata as Record<string, unknown> | null | undefined)?.subscription_id;
+      if (setup.status !== 'succeeded' || !card || idOf(setup.customer) !== customerId || named !== subscriptionId) return 'mismatch';
+      const current = await call('GET', subPath(subscriptionId));
+      if (idOf(current.customer) !== customerId) return 'mismatch';
+      if (stripeStatus(String(current.status)) === 'canceled') return 'done';
+      // The customer's default as well: a later subscription of the same customer starts with it.
+      await call('POST', `/customers/${encodeURIComponent(customerId)}`, { invoice_settings: { default_payment_method: card } });
+      await call('POST', subPath(subscriptionId), { default_payment_method: card });
+      const invoiceId = idOf(current.latest_invoice);
+      if (stripeStatus(String(current.status)) !== 'past_due' || !invoiceId) return 'done';
+      const invoicePath = `/invoices/${encodeURIComponent(invoiceId)}`;
+      if ((await call('GET', invoicePath)).status !== 'open') return 'done';
+      try {
+        await call('POST', `${invoicePath}/pay`, { payment_method: card });
+        return 'done';
+      } catch (error) {
+        // A declined card: Stripe keeps to its own retries, and the payer may give another card.
+        if (error instanceof BillingProviderError && error.code === 'refused') return 'declined';
+        throw error;
+      }
+    },
+    async invoicePage(invoiceId) {
+      const url = (await call('GET', `/invoices/${encodeURIComponent(invoiceId)}`)).hosted_invoice_url;
+      if (typeof url !== 'string' || !/^https:\/\/invoice\.stripe\.com\//.test(url)) throw new BillingProviderError('not_found', 'Stripe has no page for this invoice.');
+      return url;
+    },
+    async refundedInvoice(paymentId) {
+      const list = await call('GET', `/invoice_payments?${formEncode({ payment: { type: 'payment_intent', payment_intent: paymentId }, limit: 1 })}`);
+      const invoiceId = idOf((list.data as { invoice?: unknown }[] | undefined)?.[0]?.invoice);
+      if (!invoiceId) return null;
+      const payment = await call('GET', `/payment_intents/${encodeURIComponent(paymentId)}?${formEncode({ expand: ['latest_charge'] })}`);
+      const refunded = (payment.latest_charge as { amount_refunded?: unknown } | null)?.amount_refunded;
+      if (typeof refunded !== 'number') throw new BillingProviderError('unavailable', 'Stripe answered without the refunded amount.');
+      return { invoiceId, refundedCents: refunded };
     },
     async cancelAtPeriodEnd(subscriptionId) {
       // A change scheduled for the period end is dropped: nothing renews (as the test provider does).
@@ -481,12 +570,12 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
       }
       let read: ReturnType<typeof normalizeStripeEvent>;
       try {
-        read = normalizeStripeEvent(raw);
+        read = normalizeStripeEvent(raw, live);
       } catch (error) {
         if (error instanceof WebhookSignatureError) throw error;
         throw new WebhookSignatureError('The billing event could not be read.');
       }
-      return { provider: 'stripe', eventId: read.id, type: read.type, createdAt: read.createdAt, normalized: read.normalized, raw: redactEvent(raw) };
+      return { provider: live ? 'stripe_live' : 'stripe', eventId: read.id, type: read.type, createdAt: read.createdAt, normalized: read.normalized, raw: redactEvent(raw) };
     },
   };
 }

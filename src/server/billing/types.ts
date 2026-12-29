@@ -2,7 +2,7 @@
 // provider only through BillingProvider; the provider's events reach the app only as
 // NormalizedEvent, after their signature is verified (webhook.ts). Two implementations: the local
 // test provider (test-provider.ts, the default and the only one CI uses) and the Stripe adapter
-// (stripe.ts, test keys only).
+// (stripe.ts; test keys only, unless BILLING_LIVE is on: docs/adr/0106-billing-live-readiness.md).
 //
 // Nothing here carries card data, a name, an e-mail address or a postal address: a snapshot holds
 // ids, states, times and amounts only.
@@ -65,12 +65,18 @@ export interface InvoiceSnapshot {
  *   provider gives one with it (the test provider does).
  * - `checkout`: a checkout finished (Stripe's checkout.session.completed): the checkout, its
  *   customer and subscription ids, without a snapshot.
+ * - `card`: the payer gave a new card for a subscription (Stripe's setup checkout): the ids only,
+ *   never the card (ADR 0106).
+ * - `refund`: money of one payment was given back, or a refund changed: the payment's id; the amount
+ *   is read from the provider when the event is applied, so the order of the events never matters.
  * - `ignored`: a type the app does not use (stored nowhere).
  */
 export type NormalizedEvent =
   | { kind: 'subscription'; subscription: SubscriptionSnapshot }
   | { kind: 'invoice'; invoice: InvoiceSnapshot; subscription: SubscriptionSnapshot | null }
   | { kind: 'checkout'; checkoutRef: string; customerId: string | null; subscriptionId: string | null }
+  | { kind: 'card'; subscriptionId: string; customerId: string; setupId: string }
+  | { kind: 'refund'; paymentId: string }
   | { kind: 'ignored' };
 
 /** A verified provider event: its id, type and time, the app's reading and the redacted raw event. */
@@ -142,6 +148,16 @@ export class WebhookSignatureError extends Error {
   }
 }
 
+/** ADR 0106: a new card for a live subscription. */
+export interface CardRequest {
+  subscriptionId: string;
+  customerId: string;
+  /** The subscription's currency: Stripe offers the payment methods that work with it. */
+  currency: string;
+  successUrl: string;
+  cancelUrl: string;
+}
+
 /** What every billing provider offers the app (docs/adr/0025-billing.md). */
 export interface BillingProvider {
   readonly name: BillingProviderName;
@@ -162,6 +178,22 @@ export interface BillingProvider {
   changePlan(subscriptionId: string, change: PlanChange): Promise<SubscriptionSnapshot>;
   /** M23: takes back a change scheduled for the period end. The new state. */
   cancelScheduledChange(subscriptionId: string): Promise<SubscriptionSnapshot>;
+  /**
+   * ADR 0106: where the browser goes to give another card for a subscription. The test provider has
+   * no page: it takes a test card that succeeds at once, retries an unpaid renewal with it, and
+   * answers with the success address.
+   */
+  replaceCard(request: CardRequest): Promise<{ url: string }>;
+  /**
+   * ADR 0106: makes the card of a finished setup the subscription's card and tries an unpaid renewal
+   * with it. `declined`: the card is kept, but the renewal still did not go through. `mismatch`: the
+   * setup, the subscription and the customer do not belong together, and nothing changed.
+   */
+  useNewCard?(subscriptionId: string, customerId: string, setupId: string): Promise<'done' | 'declined' | 'mismatch'>;
+  /** ADR 0106: the provider's own page of a paid invoice (the receipt), read when it is asked for. */
+  invoicePage?(invoiceId: string): Promise<string>;
+  /** ADR 0106: the invoice a payment paid and how much of it is refunded now; null when it paid none. */
+  refundedInvoice?(paymentId: string): Promise<{ invoiceId: string; refundedCents: number } | null>;
   /**
    * The admin test clock, when this provider has one for its subscriptions (the test provider
    * always; Stripe with STRIPE_TEST_CLOCKS): moves one subscription to the end of its period or of

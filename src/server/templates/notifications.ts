@@ -8,7 +8,7 @@
 import { formatDay, untilPlanEnd } from '../../lib/dates';
 import { countryName } from '../../lib/regions';
 import { PLAN_CODES } from '../db/schema/common';
-import { feature, type FeatureKey, GRANTABLE_PLANS, type PlanCode, PLANS, upgradeBenefits } from '../entitlements/plans';
+import { feature, type FeatureKey, formatAmount, GRANTABLE_PLANS, type PlanCode, PLANS, upgradeBenefits } from '../entitlements/plans';
 import type { NameData } from './email/types';
 import { rejectionReasonText } from './relationships';
 
@@ -1781,23 +1781,27 @@ const namingRequested: NotificationTemplate<{ kind: string; context: string }> =
 };
 
 // --- Billing (M22; docs/adr/0025-billing.md) ------------------------------------------------------
-// Test mode only: every text says so. The date and what happens, never a countdown (CLAUDE.md §11).
+// In test mode every text says so; a payment of live mode (payload `live`, ADR 0106) never does. The date and what happens, never a countdown (CLAUDE.md §11).
 
 const PAID_PLANS = ['premium_student', 'pro_sifu', 'federation'] as const satisfies readonly PlanCode[];
 const NO_CHARGE = 'This is test mode: no real charge is ever made.';
+/** The sentence of test mode, with the space before it; nothing for a real payment. */
+const testNote = (live?: true) => (live ? '' : ` ${NO_CHARGE}`);
 
 interface BillingNotice {
   subscriptionId: string;
   planCode: (typeof PAID_PLANS)[number];
   /** M23: the organization of a Federation subscription; its billing page is the notice's action. */
   organizationId?: string;
+  /** ADR 0106: a subscription of real payments. */
+  live?: true;
 }
 
 function billingNotice(template: string, payload: unknown): BillingNotice & { data: Record<string, unknown> } {
   const data = payloadObject(template, payload);
   if (typeof data.planCode !== 'string' || !(PAID_PLANS as readonly string[]).includes(data.planCode)) throw new NotificationDataError(template, 'planCode must be a paid plan');
   const organizationId = data.organizationId === undefined ? undefined : uuidOf(template, 'organizationId', payload);
-  return { subscriptionId: uuidOf(template, 'subscriptionId', payload), planCode: data.planCode as BillingNotice['planCode'], ...(organizationId ? { organizationId } : {}), data };
+  return { subscriptionId: uuidOf(template, 'subscriptionId', payload), planCode: data.planCode as BillingNotice['planCode'], ...(organizationId ? { organizationId } : {}), ...(data.live === true ? { live: true as const } : {}), data };
 }
 
 /** M23: the billing page a billing notice opens: the account's, or the organization's. */
@@ -1811,11 +1815,11 @@ const billingStarted: NotificationTemplate<BillingNotice & { renewsOn: string; c
     const { data, ...base } = billingNotice('billing.started', payload);
     return { ...base, renewsOn: requiredDate('billing.started', 'renewsOn', data.renewsOn), cancelAtPeriodEnd: data.cancelAtPeriodEnd === true };
   },
-  render: ({ planCode, organizationId, renewsOn, cancelAtPeriodEnd }) => ({
+  render: ({ planCode, organizationId, live, renewsOn, cancelAtPeriodEnd }) => ({
     title: `Your plan is now ${PLANS[planCode].name}`,
     body: [
       {
-        text: `${PLANS[planCode].name} is active now. ${cancelAtPeriodEnd ? `It runs until ${formatDay(renewsOn)} and does not renew.` : `It renews on ${formatDay(renewsOn)}; you can cancel at any time.`} ${NO_CHARGE}`,
+        text: `${PLANS[planCode].name} is active now. ${cancelAtPeriodEnd ? `It runs until ${formatDay(renewsOn)} and does not renew.` : `It renews on ${formatDay(renewsOn)}; you can cancel at any time.`}${testNote(live)}`,
       },
     ],
     action: billingAction(organizationId),
@@ -1830,11 +1834,11 @@ const billingCancelScheduled: NotificationTemplate<BillingNotice & { endsOn: str
     const { data, ...base } = billingNotice('billing.cancel-scheduled', payload);
     return { ...base, endsOn: requiredDate('billing.cancel-scheduled', 'endsOn', data.endsOn) };
   },
-  render: ({ planCode, organizationId, endsOn }) => ({
+  render: ({ planCode, organizationId, live, endsOn }) => ({
     title: `${PLANS[planCode].name} will not renew`,
     body: [
       {
-        text: `You cancelled ${PLANS[planCode].name}. You keep it until ${formatDay(endsOn)}, and it does not renew after that. Nothing you added is deleted. You can resume it before then. ${NO_CHARGE}`,
+        text: `You cancelled ${PLANS[planCode].name}. You keep it until ${formatDay(endsOn)}, and it does not renew after that. Nothing you added is deleted. You can resume it before then.${testNote(live)}`,
       },
     ],
     action: billingAction(organizationId),
@@ -1849,9 +1853,9 @@ const billingResumed: NotificationTemplate<BillingNotice & { renewsOn: string }>
     const { data, ...base } = billingNotice('billing.resumed', payload);
     return { ...base, renewsOn: requiredDate('billing.resumed', 'renewsOn', data.renewsOn) };
   },
-  render: ({ planCode, organizationId, renewsOn }) => ({
+  render: ({ planCode, organizationId, live, renewsOn }) => ({
     title: `${PLANS[planCode].name} renews again`,
-    body: [{ text: `You resumed ${PLANS[planCode].name}. It renews on ${formatDay(renewsOn)}. ${NO_CHARGE}` }],
+    body: [{ text: `You resumed ${PLANS[planCode].name}. It renews on ${formatDay(renewsOn)}.${testNote(live)}` }],
     action: billingAction(organizationId),
   }),
   sample: { subscriptionId: '0190a5c0-0000-7000-8000-0000000000e1', planCode: 'premium_student', renewsOn: '2027-01-15T10:00:00.000Z' },
@@ -1864,11 +1868,11 @@ const billingPaymentFailed: NotificationTemplate<BillingNotice & { accessUntil: 
     const { data, ...base } = billingNotice('billing.payment-failed', payload);
     return { ...base, accessUntil: requiredDate('billing.payment-failed', 'accessUntil', data.accessUntil) };
   },
-  render: ({ planCode, organizationId, accessUntil }) => ({
+  render: ({ planCode, organizationId, live, accessUntil }) => ({
     title: `The renewal of ${PLANS[planCode].name} did not go through`,
     body: [
       {
-        text: `The test payment for the renewal of ${PLANS[planCode].name} failed. You keep the plan until ${formatDay(accessUntil)}. If the payment does not go through by then, the plan ends; nothing you added is deleted. ${NO_CHARGE}`,
+        text: `The ${live ? 'payment' : 'test payment'} for the renewal of ${PLANS[planCode].name} failed. You keep the plan until ${formatDay(accessUntil)}. You can give another card on the billing page. If the payment does not go through by then, the plan ends; nothing you added is deleted.${testNote(live)}`,
       },
     ],
     action: billingAction(organizationId),
@@ -1883,9 +1887,9 @@ const billingPaymentRecovered: NotificationTemplate<BillingNotice & { renewsOn: 
     const { data, ...base } = billingNotice('billing.payment-recovered', payload);
     return { ...base, renewsOn: requiredDate('billing.payment-recovered', 'renewsOn', data.renewsOn) };
   },
-  render: ({ planCode, organizationId, renewsOn }) => ({
+  render: ({ planCode, organizationId, live, renewsOn }) => ({
     title: `${PLANS[planCode].name} is paid`,
-    body: [{ text: `The renewal of ${PLANS[planCode].name} went through. It renews next on ${formatDay(renewsOn)}. ${NO_CHARGE}` }],
+    body: [{ text: `The renewal of ${PLANS[planCode].name} went through. It renews next on ${formatDay(renewsOn)}.${testNote(live)}` }],
     action: billingAction(organizationId),
   }),
   sample: { subscriptionId: '0190a5c0-0000-7000-8000-0000000000e1', planCode: 'pro_sifu', renewsOn: '2027-02-15T10:00:00.000Z' },
@@ -1901,11 +1905,11 @@ const billingEnded: NotificationTemplate<BillingNotice & { endedAt: string; reas
     if (typeof data.reason !== 'string' || !(BILLING_END_REASONS as readonly string[]).includes(data.reason)) throw new NotificationDataError('billing.ended', 'reason must be unpaid or provider');
     return { ...base, endedAt: requiredDate('billing.ended', 'endedAt', data.endedAt), reason: data.reason as (typeof BILLING_END_REASONS)[number] };
   },
-  render: ({ planCode, organizationId, endedAt, reason }) => ({
+  render: ({ planCode, organizationId, live, endedAt, reason }) => ({
     title: `${PLANS[planCode].name} ended`,
     body: [
       {
-        text: `${reason === 'unpaid' ? `The renewal of ${PLANS[planCode].name} was not paid in time, so the plan ended on ${formatDay(endedAt)}.` : `${PLANS[planCode].name} ended on ${formatDay(endedAt)}.`} ${whatStays(planCode, PLANS[planCode].audience === 'sifu' ? 'free_sifu' : PLANS[planCode].audience === 'student' ? 'free_student' : planCode)} You can choose the plan again on the plans page. ${NO_CHARGE}`,
+        text: `${reason === 'unpaid' ? `The renewal of ${PLANS[planCode].name} was not paid in time, so the plan ended on ${formatDay(endedAt)}.` : `${PLANS[planCode].name} ended on ${formatDay(endedAt)}.`} ${whatStays(planCode, PLANS[planCode].audience === 'sifu' ? 'free_sifu' : PLANS[planCode].audience === 'student' ? 'free_student' : planCode)} You can choose the plan again on the plans page.${testNote(live)}`,
       },
     ],
     action: billingAction(organizationId),
@@ -1927,9 +1931,9 @@ const billingPlanChanged: NotificationTemplate<BillingNotice & { interval: Inter
     const { data, ...base } = billingNotice('billing.plan-changed', payload);
     return { ...base, interval: intervalOf('billing.plan-changed', data.interval), renewsOn: requiredDate('billing.plan-changed', 'renewsOn', data.renewsOn) };
   },
-  render: ({ planCode, organizationId, interval, renewsOn }) => ({
+  render: ({ planCode, organizationId, live, interval, renewsOn }) => ({
     title: `${PLANS[planCode].name} is now billed ${INTERVAL_BILLING[interval]}`,
-    body: [{ text: `${PLANS[planCode].name} is billed ${INTERVAL_BILLING[interval]} from now on. It renews on ${formatDay(renewsOn)}. The payment history shows what was charged. ${NO_CHARGE}` }],
+    body: [{ text: `${PLANS[planCode].name} is billed ${INTERVAL_BILLING[interval]} from now on. It renews on ${formatDay(renewsOn)}. The payment history shows what was charged.${testNote(live)}` }],
     action: billingAction(organizationId),
   }),
   sample: { subscriptionId: '0190a5c0-0000-7000-8000-0000000000e1', planCode: 'federation', organizationId: '0190a5c0-0000-7000-8000-00000000000c', interval: 'year', renewsOn: '2027-11-15T10:00:00.000Z' },
@@ -1948,16 +1952,66 @@ const billingChangeScheduled: NotificationTemplate<BillingNotice & { toPlanCode:
       startsOn: requiredDate('billing.change-scheduled', 'startsOn', data.startsOn),
     };
   },
-  render: ({ planCode, organizationId, toPlanCode, interval, startsOn }) => ({
+  render: ({ planCode, organizationId, live, toPlanCode, interval, startsOn }) => ({
     title: `A change to ${PLANS[toPlanCode].name}, billed ${INTERVAL_BILLING[interval]}, is scheduled`,
     body: [
       {
-        text: `${PLANS[planCode].name} stays as it is until ${formatDay(startsOn)}. From then it renews as ${PLANS[toPlanCode].name}, billed ${INTERVAL_BILLING[interval]}. You can take the change back on the billing page before then. ${NO_CHARGE}`,
+        text: `${PLANS[planCode].name} stays as it is until ${formatDay(startsOn)}. From then it renews as ${PLANS[toPlanCode].name}, billed ${INTERVAL_BILLING[interval]}. You can take the change back on the billing page before then.${testNote(live)}`,
       },
     ],
     action: billingAction(organizationId),
   }),
   sample: { subscriptionId: '0190a5c0-0000-7000-8000-0000000000e1', planCode: 'federation', organizationId: '0190a5c0-0000-7000-8000-00000000000c', toPlanCode: 'federation', interval: 'month', startsOn: '2027-11-15T10:00:00.000Z' },
+};
+
+/** An amount in cents and its currency, from a payload. */
+function amountOf(template: string, data: Record<string, unknown>, key: 'amountCents' | 'refundedCents'): { cents: number; currency: string } {
+  const cents = data[key];
+  if (typeof cents !== 'number' || !Number.isInteger(cents) || cents <= 0) throw new NotificationDataError(template, `${key} must be a positive whole number`);
+  if (typeof data.currency !== 'string' || !/^[a-z]{3}$/.test(data.currency)) throw new NotificationDataError(template, 'currency must be a currency code');
+  return { cents, currency: data.currency };
+}
+
+/** "billing.payment-received" (ADR 0106): one payment, with its amount and the period it pays for. */
+const billingPaymentReceived: NotificationTemplate<BillingNotice & { amountCents: number; currency: string; periodStart: string; periodEnd: string }> = {
+  name: 'billing.payment-received',
+  parse(payload) {
+    const { data, ...base } = billingNotice('billing.payment-received', payload);
+    const amount = amountOf('billing.payment-received', data, 'amountCents');
+    return {
+      ...base,
+      amountCents: amount.cents,
+      currency: amount.currency,
+      periodStart: requiredDate('billing.payment-received', 'periodStart', data.periodStart),
+      periodEnd: requiredDate('billing.payment-received', 'periodEnd', data.periodEnd),
+    };
+  },
+  render: ({ planCode, organizationId, live, amountCents, currency, periodStart, periodEnd }) => ({
+    title: `Payment received: ${formatAmount(amountCents, currency)} for ${PLANS[planCode].name}`,
+    body: [{ text: `We received ${formatAmount(amountCents, currency)} for ${PLANS[planCode].name}, ${formatDay(periodStart)} to ${formatDay(periodEnd)}. Your payments are listed on the billing page.${testNote(live)}` }],
+    action: billingAction(organizationId),
+  }),
+  sample: { subscriptionId: '0190a5c0-0000-7000-8000-0000000000e1', planCode: 'pro_sifu', amountCents: 1900, currency: 'usd', periodStart: '2026-12-15T10:00:00.000Z', periodEnd: '2027-01-15T10:00:00.000Z' },
+};
+
+/** "billing.refunded" (ADR 0106): money of one payment was given back; the plan itself is not changed by it. */
+const billingRefunded: NotificationTemplate<BillingNotice & { refundedCents: number; currency: string; issuedAt: string }> = {
+  name: 'billing.refunded',
+  parse(payload) {
+    const { data, ...base } = billingNotice('billing.refunded', payload);
+    const amount = amountOf('billing.refunded', data, 'refundedCents');
+    return { ...base, refundedCents: amount.cents, currency: amount.currency, issuedAt: requiredDate('billing.refunded', 'issuedAt', data.issuedAt) };
+  },
+  render: ({ planCode, organizationId, live, refundedCents, currency, issuedAt }) => ({
+    title: `Refund: ${formatAmount(refundedCents, currency)} for ${PLANS[planCode].name}`,
+    body: [
+      {
+        text: `${formatAmount(refundedCents, currency)} of your payment of ${formatDay(issuedAt)} for ${PLANS[planCode].name} was refunded to the card you paid with. It can take a few days to show on your statement.${testNote(live)}`,
+      },
+    ],
+    action: billingAction(organizationId),
+  }),
+  sample: { subscriptionId: '0190a5c0-0000-7000-8000-0000000000e1', planCode: 'pro_sifu', refundedCents: 1900, currency: 'usd', issuedAt: '2026-12-15T10:00:00.000Z' },
 };
 
 // --- Federation trials (M23; specification §10.2; docs/adr/0026-federation-billing.md) -------------
@@ -1998,18 +2052,18 @@ const federationTrialStarted: NotificationTemplate<TrialNoticeData> = {
 };
 
 /** "federation.trial-ending" (M23; specification §10.2): 14 and 7 days before the trial ends. */
-const federationTrialEnding: NotificationTemplate<TrialNoticeData & { daysBefore: 14 | 7 }> = {
+const federationTrialEnding: NotificationTemplate<TrialNoticeData & { daysBefore: 14 | 7; live?: true }> = {
   name: 'federation.trial-ending',
   parse(payload) {
     const { data, ...base } = federationTrialNotice('federation.trial-ending', payload);
     if (data.daysBefore !== 14 && data.daysBefore !== 7) throw new NotificationDataError('federation.trial-ending', 'daysBefore must be 14 or 7');
-    return { ...base, daysBefore: data.daysBefore };
+    return { ...base, daysBefore: data.daysBefore, ...(data.live === true ? { live: true as const } : {}) };
   },
-  render: ({ organizationId, endsAt }) => ({
+  render: ({ organizationId, endsAt, live }) => ({
     title: `Your organization’s Federation trial ends on ${formatDay(endsAt)}`,
     body: [
       {
-        text: `The Federation trial of your organization ends on ${formatDay(endsAt)}. To continue, an owner can choose monthly or yearly billing on the billing page; the first payment would be due on that date. If you do nothing, the trial simply ends. ${TRIAL_KEEPS} ${NO_CHARGE}`,
+        text: `The Federation trial of your organization ends on ${formatDay(endsAt)}. To continue, an owner can choose monthly or yearly billing on the billing page; the first payment would be due on that date. If you do nothing, the trial simply ends. ${TRIAL_KEEPS}${testNote(live)}`,
       },
     ],
     action: ORGANIZATION_BILLING(organizationId),
@@ -2356,6 +2410,8 @@ export const NOTIFICATION_TEMPLATES = {
   // M23.
   'billing.plan-changed': billingPlanChanged,
   'billing.change-scheduled': billingChangeScheduled,
+  'billing.payment-received': billingPaymentReceived,
+  'billing.refunded': billingRefunded,
   'federation.trial-started': federationTrialStarted,
   'federation.trial-ending': federationTrialEnding,
   'federation.trial-ended': federationTrialEnded,
