@@ -62,7 +62,8 @@ export function CityField({
       />
       <Hint id={hintId} hint={hint} />
       <FieldError id={errorId} error={error} />
-      <p>
+      {/* A grid, so the line is exactly the link's 44 px, as under the select (LazyCityField). */}
+      <p className="grid justify-items-start">
         <MissingCityLink next={next} countryCode={countryCode} />
       </p>
     </div>

@@ -59,6 +59,7 @@ const EDITOR_HINTS = {
     'A private profile is seen only by the people involved in your links and by the reviewers. A public profile appears in search and on its own page. A confirmed link is shown publicly only when both people in it have chosen this; until then you still see it on your dashboard. You can change this at any time; unticking it also withdraws your consent to publication.',
   schoolHint:
     'Your school’s page can list its members. You appear there only if you tick this and your profile is public, at the schools where a confirmed teacher of yours teaches or that your training names.',
+  cityHint: 'Type a few letters, in any spelling: Plovdiv, Пловдив.',
 };
 
 export default async function ProfilePage({ searchParams }: { searchParams: Search }) {

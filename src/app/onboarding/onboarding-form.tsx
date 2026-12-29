@@ -24,7 +24,6 @@ import {
   useHydrated,
 } from '@/components/account/fields';
 import { LazyCityField } from '@/components/account/lazy-city-field';
-import { MissingCityLink } from '@/components/account/missing-city-link';
 import type { CityChoice } from '@/components/account/city-combobox';
 import { NameLine, NameText } from '@/components/account/person-names';
 import { cx } from '@/lib/cx';
@@ -421,21 +420,15 @@ export function OnboardingForm({
               next={here}
               state={state}
               autoFocus={first === 'placeId'}
-            fallback={
+            listed={filtered && places.length === 0 ? 'No large cities are listed for this country.' : 'The large cities are listed.'}
+            fallback={(hint) => (
               <SelectField
                 form={FORM}
                 name="placeId"
                 label="City"
                 optional
                 autoComplete="off"
-                hint={
-                  <>
-                    {filtered && places.length === 0
-                      ? 'No large cities are listed for this country. Leave it empty, or tell us yours: '
-                      : 'The large cities are listed. Leave it empty if yours is not there, or tell us: '}
-                    <MissingCityLink next={here} countryCode={countryCode || null} />
-                  </>
-                }
+                hint={hint}
                 value={placeId}
                 onValue={choosePlace}
                 state={state}
@@ -458,7 +451,7 @@ export function OnboardingForm({
                       </optgroup>
                     ))}
               </SelectField>
-            }
+            )}
           />
         </div>
         <TextField

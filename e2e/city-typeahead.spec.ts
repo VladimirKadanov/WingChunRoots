@@ -3,11 +3,11 @@
  * extract (a town of about 9,000 people, not in the old list of large cities), and "My city is
  * missing" tells the admins a place's name and country. Fictional demo data only (D20).
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 
 import { getDb } from '../src/server/db';
-import { closeHelpers, loadTestEnv } from './helpers/auth';
+import { closeHelpers, createConfirmedAccount, loadTestEnv, signInAsForPages } from './helpers/auth';
 import { freshAccount } from './helpers/plans';
 import { chooseCity, expectNoAxeViolations } from './helpers/ui';
 
@@ -74,4 +74,84 @@ test('@nav "My city is missing" tells the admins and leads back to the form (P2-
 
   await page.getByTestId('missing-place-back').click();
   await expect(page).toHaveURL(/\/dashboard\/profile$/);
+});
+
+/**
+ * Opens a form with the type-ahead's module held, so the select of the large cities still stands
+ * there on the hydrated page; `release` lets the type-ahead take its place.
+ */
+async function openWithSelect(page: Page, path: string) {
+  let release!: () => void;
+  const typeAheadHeld = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let held = 0;
+  await page.route('**/_next/static/**/*.js', async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    // The name of the list of options, which only the type-ahead's module holds.
+    if (body.includes('Cities and towns')) {
+      held++;
+      await typeAheadHeld;
+    }
+    await route.fulfill({ response, body });
+  });
+  await page.goto(path);
+  await expect.poll(() => held, 'the module of the type-ahead was held').toBeGreaterThan(0);
+  const select = page.locator('select[name="placeId"]').filter({ visible: true });
+  await expect(select).toBeVisible();
+  // Hydrated: React has given the select its event handlers.
+  await expect.poll(() => select.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactProps$')))).toBe(true);
+  // As in Safari, nothing moves the page back when its content moves.
+  await page.evaluate(() => {
+    document.documentElement.style.overflowAnchor = 'none';
+    document.body.style.overflowAnchor = 'none';
+  });
+  return release;
+}
+
+/** From the top of the city field to the button that sends its form, in CSS px. */
+const cityToSubmit = (page: Page) =>
+  page.evaluate(() => {
+    const city = [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name="placeId"]')].find((el) => el.closest('[data-field]')?.checkVisibility())!;
+    const field = city.closest('[data-field]')!;
+    const submit = [...city.form!.querySelectorAll('button[type="submit"]')].at(-1)!;
+    return Math.round(submit.getBoundingClientRect().top - field.getBoundingClientRect().top);
+  });
+
+const typeAhead = (page: Page) => page.locator('[data-city-field]').filter({ visible: true });
+
+for (const { path, signIn } of [
+  { path: '/dashboard/profile', signIn: (page: Page) => freshAccount(page, { name: 'Demo Townsfolk Linden' }) },
+  { path: '/onboarding', signIn: (page: Page) => createConfirmedAccount(page) },
+  { path: '/dashboard/schools/new', signIn: (page: Page) => signInAsForPages(page, 'demo-free-sifu-5') },
+  { path: '/dashboard/events/new', signIn: (page: Page) => signInAsForPages(page, 'demo-pro-sifu-8') },
+]) {
+  test(`@nav nothing below the city field of ${path} moves when the type-ahead takes the place of the select`, async ({ page }) => {
+    await signIn(page);
+    const release = await openWithSelect(page, path);
+    const before = await cityToSubmit(page);
+    release();
+    await expect(typeAhead(page)).toBeVisible();
+    expect(await cityToSubmit(page)).toBe(before);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+}
+
+test('@nav a press on Save that the type-ahead arrives in the middle of still saves the profile', async ({ page }) => {
+  // The iPhone runs of m07-search.spec.ts (2026-12-28 and 29): the button moved from under the
+  // finger between the press and its release, so there was no click and nothing was sent.
+  await freshAccount(page, { name: 'Demo Townsfolk Maple' });
+  const release = await openWithSelect(page, '/dashboard/profile');
+  const save = page.getByRole('button', { name: 'Save my profile' });
+  await save.scrollIntoViewIfNeeded();
+  const box = (await save.boundingBox())!;
+  // Near the top edge, where a move of a few px is enough to lose the button.
+  await page.mouse.move(box.x + box.width / 2, box.y + 6);
+  await page.mouse.down();
+  release();
+  await expect(typeAhead(page)).toBeVisible();
+  await page.mouse.up();
+  await expect(page.getByRole('status').filter({ hasText: 'Your profile is saved.' })).toBeVisible();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });

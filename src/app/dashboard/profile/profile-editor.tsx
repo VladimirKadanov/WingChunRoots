@@ -26,7 +26,6 @@ import { type ReactNode, startTransition, useActionState, useEffectEvent, useLay
 
 import { FormMessage, SelectField, SubmitButton, fieldClassName, useFocusOnError, useFormId, useHydrated } from '@/components/account/fields';
 import { LazyCityField } from '@/components/account/lazy-city-field';
-import { MissingCityLink } from '@/components/account/missing-city-link';
 import type { CityChoice } from '@/components/account/city-combobox';
 import { NameLine, NameText } from '@/components/account/person-names';
 import { AlertIcon, CheckIcon, ChevronDownIcon, CloseIcon } from '@/components/icons';
@@ -196,7 +195,7 @@ export function ProfileEditor({
   /** The slug of the public profile, when it is public. */
   publicSlug: string | null;
   /** Long fixed texts, given by the Server Component so that they add nothing to the route's JavaScript. */
-  hints: { namesHint: string; visibilityHint: string; schoolHint: string };
+  hints: { namesHint: string; visibilityHint: string; schoolHint: string; cityHint: string };
   initial?: FormState | null;
 }) {
   const [state, action, pending] = useActionState(saveProfileAction, initial ?? IDLE);
@@ -729,7 +728,7 @@ export function ProfileEditor({
               name="placeId"
               label="City or town"
               optional
-              hint="Type a few letters, in any spelling: Plovdiv, Пловдив."
+              hint={hints.cityHint}
               value={cityChoice}
               onValue={(choice) => {
                 setCity(choice);
@@ -740,36 +739,32 @@ export function ProfileEditor({
               next="/dashboard/profile"
               disabled={pending}
               state={selectState}
-            fallback={
-            <SelectField
-              form={FORM}
-              name="placeId"
-              label="City"
-              optional
-              autoComplete="off"
-              hint={
-                <>
-                  {filtered && places.length === 0 ? 'No large cities are listed for this country. ' : 'The large cities are listed. '}
-                  <MissingCityLink next="/dashboard/profile" countryCode={values.countryCode || null} />
-                </>
-              }
-              value={values.placeId}
-              onValue={(id) => {
-                form.setFieldValue('placeId', id);
-                const place = options.places.find((p) => p.id === id);
-                if (place) form.setFieldValue('countryCode', place.countryCode);
-              }}
-              disabled={pending}
-              state={selectState}
-            >
-              <option value="">Not given</option>
-              {places.map((place) => (
-                <option key={place.id} value={place.id}>
-                  {filtered ? place.name : `${place.name}, ${countryName.get(place.countryCode) ?? place.countryCode}`}
-                </option>
-              ))}
-            </SelectField>
-            }
+            listed={filtered && places.length === 0 ? 'No large cities are listed for this country.' : 'The large cities are listed.'}
+            fallback={(hint) => (
+              <SelectField
+                form={FORM}
+                name="placeId"
+                label="City"
+                optional
+                autoComplete="off"
+                hint={hint}
+                value={values.placeId}
+                onValue={(id) => {
+                  form.setFieldValue('placeId', id);
+                  const place = options.places.find((p) => p.id === id);
+                  if (place) form.setFieldValue('countryCode', place.countryCode);
+                }}
+                disabled={pending}
+                state={selectState}
+              >
+                <option value="">Not given</option>
+                {places.map((place) => (
+                  <option key={place.id} value={place.id}>
+                    {filtered ? place.name : `${place.name}, ${countryName.get(place.countryCode) ?? place.countryCode}`}
+                  </option>
+                ))}
+              </SelectField>
+            )}
           />
         </div>
         <div data-field="" className="grid grid-cols-[minmax(0,1fr)] content-start gap-1.5">

@@ -8,6 +8,7 @@
 import { type ComponentProps, lazy, type ReactNode, Suspense } from 'react';
 
 import { useHydrated } from './fields';
+import { MissingCityLink } from './missing-city-link';
 
 // Fetched as soon as this module runs in the browser (before the form hydrates), so the swap from
 // the select comes as early as it can.
@@ -15,12 +16,38 @@ const load = () => import('./city-field').then((m) => ({ default: m.CityField })
 const early = typeof window === 'undefined' ? null : load();
 const CityField = lazy(() => early ?? load());
 
-export function LazyCityField({ fallback, ...props }: ComponentProps<typeof CityField> & { fallback: ReactNode }) {
+/** One hint, with the room of the longer of the two: see LazyCityField. */
+const sized = (shown: ReactNode, other: ReactNode) => (
+  <span className="grid *:[grid-area:1/1]">
+    <span>{shown}</span>
+    <span className="invisible">{other}</span>
+  </span>
+);
+
+/**
+ * The swap must not change the field's height: it comes just as the page looks ready, and a button
+ * below that moves between a finger's press and its release gets no click, so nothing is sent (the
+ * iPhone runs of e2e/m07-search.spec.ts, 2026-12-28 and 29). So both fields draw the same lines: the
+ * label, the 48 px control, a hint with the room of both hints, and "My city is missing" on a line of
+ * its own. `fallback` draws the select with the hint it is given; `listed` is that hint's text.
+ */
+export function LazyCityField({
+  fallback,
+  listed,
+  hint,
+  ...props
+}: ComponentProps<typeof CityField> & { listed: ReactNode; fallback: (hint: ReactNode) => ReactNode }) {
   const hydrated = useHydrated();
-  if (!hydrated) return fallback;
+  const select = fallback(
+    <span className="grid justify-items-start gap-1.5">
+      {sized(listed, hint)}
+      <MissingCityLink next={props.next} countryCode={props.countryCode} />
+    </span>,
+  );
+  if (!hydrated) return select;
   return (
-    <Suspense fallback={fallback}>
-      <CityField {...props} />
+    <Suspense fallback={select}>
+      <CityField {...props} hint={sized(hint, listed)} />
     </Suspense>
   );
 }
