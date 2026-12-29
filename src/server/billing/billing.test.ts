@@ -280,10 +280,20 @@ describe('the Stripe adapter', () => {
     const post = new URLSearchParams(String(calls.at(-1)!.init.body));
     expect(calls.at(-1)!.url).toBe('https://api.stripe.com/v1/subscriptions/sub_Demo0002');
     expect(post.get('proration_behavior')).toBe('always_invoice');
-    expect(post.get('billing_cycle_anchor')).toBe('now');
+    // An object since Stripe's API of 2026-09-30: the plain word was refused on staging (2026-12-29).
+    expect(post.get('billing_cycle_anchor[type]')).toBe('now');
+    expect(post.has('billing_cycle_anchor')).toBe(false);
     expect(post.get('items[0][id]')).toBe('si_Demo0002');
     expect(post.get('items[0][price_data][unit_amount]')).toBe('99000');
     expect(post.get('metadata[plan_code]')).toBe('federation');
+  });
+
+  it('a refusal of Stripe names the kind and the parameter, never its text', async () => {
+    const stripe = createStripeProvider({
+      env: { STRIPE_SECRET_KEY: fakeKey('sk_test'), STRIPE_WEBHOOK_SECRET: fakeKey('whsec') },
+      fetch: async () => new Response(JSON.stringify({ error: { type: 'invalid_request_error', param: 'billing_cycle_anchor', message: 'A text that may quote a value' } }), { status: 400 }),
+    });
+    await expect(stripe.cancelAtPeriodEnd('sub_Demo0002')).rejects.toMatchObject({ code: 'refused', message: 'Stripe refused the request (400, type invalid_request_error, param billing_cycle_anchor).' });
   });
 
   it('M23: a change at the period end is a subscription schedule of two phases, and taking it back releases it', async () => {

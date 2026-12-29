@@ -873,6 +873,7 @@ async function changeAtProvider(
     snapshot = action === 'billing.cancel' ? await provider.cancelAtPeriodEnd(sub.providerSubscriptionId) : await provider.resume(sub.providerSubscriptionId);
   } catch (error) {
     if (!(error instanceof BillingProviderError)) throw error;
+    if (error.code === 'refused') logger().warn(`[billing] a change was not made at the provider: ${error.message}`);
     throw new ServiceError('CONFLICT', error.code === 'refused' ? 'The payment provider refused the change.' : 'The payment provider did not answer; nothing changed. Try again in a moment.');
   }
   return applyAnswer(p, sub, provider.name, snapshot, meta, now, {
@@ -1006,8 +1007,10 @@ export const changePlanInput = z.object({
   interval: z.enum(BILLING_INTERVALS, { error: 'Choose monthly or yearly billing.' }),
 });
 
-const providerRefusal = (error: BillingProviderError) =>
-  new ServiceError(
+const providerRefusal = (error: BillingProviderError) => {
+  // The page says only that it was refused; the log says which parameter, so a fault of ours is found.
+  if (error.code !== 'unavailable') logger().warn(`[billing] a change was not made at the provider: ${error.message}`);
+  return new ServiceError(
     'CONFLICT',
     error.code === 'unsupported'
       ? 'The payment provider cannot make this change. Nothing changed.'
@@ -1015,6 +1018,7 @@ const providerRefusal = (error: BillingProviderError) =>
         ? 'The payment provider refused the change. Nothing changed.'
         : 'The payment provider did not answer; nothing changed. Try again in a moment.',
   );
+};
 
 /**
  * Changes the plan or the billing period of the principal's own subscription (POST

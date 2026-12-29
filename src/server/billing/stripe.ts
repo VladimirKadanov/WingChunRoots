@@ -285,6 +285,15 @@ export function normalizeStripeEvent(raw: unknown, live = false): { id: string; 
 
 // --- the adapter -------------------------------------------------------------------------------------
 
+/** Why Stripe refused a request: its own names of the kind, the code and the parameter, never its text (which may quote a value). */
+async function refusalOf(response: Response): Promise<string[]> {
+  const body = (await response.json().catch(() => null)) as { error?: Record<string, unknown> } | null;
+  return ['type', 'code', 'decline_code', 'param'].flatMap((key) => {
+    const value = body?.error?.[key];
+    return typeof value === 'string' && /^[a-z0-9_[\]]{1,80}$/.test(value) ? [`${key} ${value}`] : [];
+  });
+}
+
 export interface StripeOptions {
   fetch?: Fetch;
   env?: Env;
@@ -320,7 +329,7 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
     }
     if (response.status === 404) throw new BillingProviderError('not_found', 'Stripe does not know this object.');
     if (response.status >= 500 || response.status === 429) throw new BillingProviderError('unavailable', `Stripe answered ${response.status}.`);
-    if (!response.ok) throw new BillingProviderError('refused', `Stripe refused the request (${response.status}).`);
+    if (!response.ok) throw new BillingProviderError('refused', `Stripe refused the request (${[response.status, ...(await refusalOf(response))].join(', ')}).`);
     const json = (await response.json().catch(() => null)) as Record<string, unknown> | null;
     if (!json || typeof json !== 'object') throw new BillingProviderError('unavailable', 'Stripe answered without JSON.');
     if (typeof json.livemode === 'boolean' && json.livemode !== live) {
@@ -485,7 +494,8 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
             items: [{ id: item.id, price_data: newPrice }],
             // An upgrade now: a new period from now, the unused part of the old one credited and invoiced at once.
             proration_behavior: 'always_invoice',
-            billing_cycle_anchor: 'now',
+            // An object since Stripe's API of 2026-09-30 (a plain 'now' is refused); a phase of a schedule still takes a word.
+            billing_cycle_anchor: { type: 'now' },
             metadata: { ...metadata, plan_code: change.planCode, ...(released || metadata.scheduled_plan_code !== undefined ? NO_SCHEDULE : {}) },
           }),
         );
