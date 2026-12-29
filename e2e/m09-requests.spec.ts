@@ -607,7 +607,10 @@ test("@M09 on a phone each change's note has the focus on screen, and the rows' 
   // On the student's side: the teacher's name, then "Mark training as ended" and "Withdraw".
   const own = student.page;
   await own.goto('/dashboard/teachers');
-  await expectTouchTarget(own.getByTestId('dashboard-menu').locator(':scope > summary'), 'Dashboard menu');
+  // The menu streams in here too: wait for the one shown, as above.
+  const ownMenuButton = own.getByTestId('dashboard-menu').filter({ visible: true }).locator(':scope > summary');
+  await expect(ownMenuButton).toBeVisible();
+  await expectTouchTarget(ownMenuButton, 'Dashboard menu');
   const teacherRow = visible(own.locator(`li[data-testid="teacher"][data-relationship="${confirmed}"]`));
   await expectTouchTarget(teacherRow.getByRole('link', { name: approving.name }), 'teacher name');
   await teacherRow.getByText('Mark training as ended…').click();

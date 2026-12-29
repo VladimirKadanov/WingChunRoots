@@ -72,6 +72,8 @@ test('@M13 each pick leads to its record, the odds are written under the panel, 
     await panel.getByRole('button', { name: tab, exact: true }).click();
     await expect(panel.getByTestId(link)).toBeVisible();
     await expect(panel.getByTestId(link)).toHaveAttribute('href', href);
+    // The two panels cross-fade: scanned once both are at rest, or the scan sees a half-hidden name.
+    await panel.evaluate((el) => Promise.allSettled(el.getAnimations({ subtree: true }).map((x) => x.finished)));
     await expectNoAxeViolations(page, `/ with the ${tab} of the day`);
   }
   await page.getByTestId('home-daily-rule').locator('summary').click();

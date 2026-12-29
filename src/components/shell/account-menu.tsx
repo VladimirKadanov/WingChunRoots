@@ -1,5 +1,5 @@
 // The account menu of the app shell (owner request 2026-11-17, docs/adr/0035-control-panel.md):
-// the round mark with the account's initials (and, in the side rail, its name and role) opens a
+// the round mark with the account's profile photo, or its initials without one (and, in the side rail, its name and role) opens a
 // list of the account's own pages, the control panel for staff, and signing out.
 //
 // Rendered on the server with the browser's Popover API, so it adds no script to any page (plan
@@ -20,6 +20,8 @@ export interface AccountMenuView {
   displayName: string | null;
   lang: string;
   initials: string;
+  /** The 96 px rendition of the account's own profile photo; null shows the initials. */
+  photo: string | null;
   email: string;
   roleLabel: string;
   staff: boolean;
@@ -42,7 +44,25 @@ function Separator() {
   return <li aria-hidden="true" className="mx-2 my-1 h-px bg-border-subtle" />;
 }
 
-function Initials({ initials, size }: { initials: string; size: 'sm' | 'md' }) {
+function Mark({ initials, photo, size }: { initials: string; photo: string | null; size: 'sm' | 'md' }) {
+  if (photo) {
+    const px = size === 'sm' ? 32 : 36;
+    return (
+      // Decorative (the name is next to it) and lazy: the bar and the rail are both in the page and
+      // CSS shows one. A plain <img>, as in ../lineage/person-avatar.tsx.
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={photo}
+        alt=""
+        width={px}
+        height={px}
+        loading="lazy"
+        decoding="async"
+        data-account-photo=""
+        className={cx('shrink-0 rounded-full border border-border-strong bg-surface-2 object-cover', size === 'sm' ? 'size-8' : 'size-9')}
+      />
+    );
+  }
   return (
     <span
       aria-hidden="true"
@@ -72,9 +92,9 @@ export function AccountMenu({ variant, menu, signOut }: { variant: 'bar' | 'rail
             : 'flex min-h-[3.25rem] w-full min-w-0 items-center gap-3 rounded-sm px-2 text-left hover:bg-surface-3'
         }
       >
-        <Initials initials={menu.initials} size={variant === 'bar' ? 'sm' : 'md'} />
+        <Mark initials={menu.initials} photo={menu.photo} size={variant === 'bar' ? 'sm' : 'md'} />
         {variant === 'bar' ? (
-          // The name in words for assistive technology; the initials are a picture of it.
+          // The name in words for assistive technology; the photo or the initials are a picture of it.
           <span className="sr-only">
             Your account: {name}
             {unread > 0 ? `, ${unread} unread` : ''}

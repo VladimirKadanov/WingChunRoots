@@ -11,6 +11,10 @@ Date: 2026-11-17. Status: accepted (owner request 2026-11-17: "a modern control 
 5. **Accounts table.** `accounts.list` (administrators): every account but erased ones, searchable by address and profile name, filters by role and state (suspended, unconfirmed, staff), four orders, 25 a page, GET parameters only.
 6. **iPhone run.** Staff work on desktop, so the CI's mobile-webkit project leaves out tests tagged `@admin` or naming an `/admin` address in their title (`ADMIN_GREP`, e2e/projects.ts). Desktop and Pixel still run them; member pages keep the iPhone run (owner request 2026-11-17).
 
+## Amendment 2026-12-29 (owner request)
+
+The round mark shows the account's own profile photo (its 96 px rendition); the initials stay for an account without one. `account.menu` returns `photo` for the account's own profile only, whatever its visibility. It adds no client script; `router.refresh()` after a photo change updates the mark with the page.
+
 ## Consequences
 
 - New admin sections are added to `src/app/admin/nav-sections.tsx` with a route policy.

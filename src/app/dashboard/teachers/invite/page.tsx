@@ -18,6 +18,7 @@ import { headers } from 'next/headers';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { ChecklistLink, loadChecklist } from '@/components/account/checklist-return';
 import { LoadError } from '@/components/account/load-error';
 import { REVIEW_LOAD_ERRORS } from '@/components/account/review-load-error-text';
 import { PageRedirect } from '@/components/account/page-redirect';
@@ -59,11 +60,14 @@ function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto max-w-content px-page pt-6 pb-10 md:pt-11 md:pb-14">
       <div className="max-w-[46rem]">
-        <p className="eyebrow">
-          <Link href="/dashboard/teachers" className="link inline-flex min-h-11 items-center">
-            Your teachers
-          </Link>
-        </p>
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-6">
+          <p className="eyebrow">
+            <Link href="/dashboard/teachers" className="link inline-flex min-h-11 items-center">
+              Your teachers
+            </Link>
+          </p>
+          <ChecklistLink />
+        </div>
         <h1 className="mt-2 font-display text-feature">Invite your teacher to claim this profile</h1>
         <div className="mt-3 max-w-[60ch] text-ui text-fg-muted">
           For a living teacher who is not on WingChunRoots yet. You start their profile and your request; your teacher claims the profile from the
@@ -87,6 +91,8 @@ export default async function InviteTeacherPage({ searchParams }: { searchParams
   if (guard.redirectTo) return <PageRedirect to={guard.redirectTo} />;
   if (guard.forbidden) return <PageRedirect to="/sign-in" />;
   const client = serverClient(await headers(), guard.principal);
+  // Started beside the page's own reads: the heading's ChecklistLink then comes with the page, never after it.
+  void loadChecklist();
 
   if (relationshipId) {
     const read = await pageRead(orMissing(client.relationships.get({ id: relationshipId })));
