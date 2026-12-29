@@ -4,6 +4,7 @@
 // Staff with a verified second factor get "Remove a link" with a reason, which is kept in the
 // audit log and sent to the owner. A Server Component: no JavaScript for anyone.
 
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { AlertIcon } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { cx } from '@/lib/cx';
@@ -72,7 +73,13 @@ export function ProfileLinks({
           <h3 id="links-moderation" className="font-display text-lg">
             Moderation
           </h3>
-          <RemoveLinkForm slug={slug} links={links} initial={initial} />
+          <ConfirmFirst
+            title="Remove this link?"
+            text="It leaves the profile and cannot be put back here. The owner reads your reason."
+            yes="Remove the link"
+          >
+            <RemoveLinkForm slug={slug} links={links} initial={initial} />
+          </ConfirmFirst>
         </section>
       ) : null}
     </section>

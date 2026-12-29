@@ -8,6 +8,7 @@
 // "Remove a video" with a reason, which is kept in the audit log and sent to the owner. A Server
 // Component: no JavaScript for anyone.
 
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { AlertIcon } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { cx } from '@/lib/cx';
@@ -133,7 +134,13 @@ export function ProfileVideos({
           <h3 id="videos-moderation" className="font-display text-lg">
             Moderation
           </h3>
-          <RemoveVideoForm slug={slug} videos={videos} initial={initial} />
+          <ConfirmFirst
+            title="Remove this video?"
+            text="It leaves the profile and cannot be put back here. The owner reads your reason."
+            yes="Remove the video"
+          >
+            <RemoveVideoForm slug={slug} videos={videos} initial={initial} />
+          </ConfirmFirst>
         </section>
       ) : null}
     </section>

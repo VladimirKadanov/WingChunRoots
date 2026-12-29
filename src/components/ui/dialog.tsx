@@ -5,7 +5,7 @@
 // prefers-reduced-motion.
 
 import { Dialog as BaseDialog } from '@base-ui/react/dialog';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { CloseIcon } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import { useBackToClose } from './use-back-to-close';
@@ -24,9 +24,11 @@ export interface DialogProps {
   /** The corner button's name, where the page is not in English (the control panel). */
   closeLabel?: string;
   className?: string;
+  /** What takes the focus when it opens; the first control by default. */
+  initialFocus?: RefObject<HTMLElement | null>;
 }
 
-export function Dialog({ trigger, open: openProp, onOpenChange, title, description, children, footer, closeLabel = 'Close', className }: DialogProps) {
+export function Dialog({ trigger, open: openProp, onOpenChange, title, description, children, footer, closeLabel = 'Close', className, initialFocus }: DialogProps) {
   const [openState, setOpenState] = useState(false);
   const open = openProp ?? openState;
   const setOpen = (next: boolean) => {
@@ -43,6 +45,7 @@ export function Dialog({ trigger, open: openProp, onOpenChange, title, descripti
             phone, 200 % text), and keeps clear of the safe area on every side. */}
         <BaseDialog.Viewport className="fixed inset-0 z-50 flex flex-col items-center overflow-y-auto overscroll-contain pt-[max(1rem,env(safe-area-inset-top,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] pl-[max(1rem,env(safe-area-inset-left,0px))]">
           <BaseDialog.Popup
+            initialFocus={initialFocus}
             className={cn(
               // mt-auto: at the bottom on phones; my-auto from 640 px: centred. Either way it
               // overflows downwards, where the viewport scrolls.

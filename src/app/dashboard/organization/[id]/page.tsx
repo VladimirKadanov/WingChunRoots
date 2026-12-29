@@ -18,6 +18,7 @@ import type { ReactNode } from 'react';
 import { LoadError } from '@/components/account/load-error';
 import { ORGANIZATION_LOAD_ERRORS } from '@/components/account/organization-load-error-text';
 import { PageRedirect } from '@/components/account/page-redirect';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { OutcomeNote, PersonName } from '@/components/relationships/parts';
 import { formatDay } from '@/lib/dates';
 import { formatSize } from '@/lib/file-size';
@@ -253,16 +254,22 @@ export default async function ManageOrganizationPage({ params, searchParams }: P
                         </span>
                       </span>
                       {a.role !== 'owner' && (org.can.manageAdmins || a.you) ? (
-                        <RowAction
-                          kind="admin"
-                          formId={rowForm('admin', a.id)}
-                          hidden={{ organizationId: org.id, adminId: a.id, ...(a.you ? { self: '1' } : {}) }}
-                          label={a.you ? 'Leave' : 'Remove'}
-                          pendingLabel={a.you ? 'Leaving…' : 'Removing…'}
-                          initial={a.initial}
-                          testId="organization-admin-remove"
-                          context={a.you ? 'stop being an admin' : a.label}
-                        />
+                        <ConfirmFirst
+                          title={a.you ? 'Stop being an admin?' : `Remove ${a.label} as an admin?`}
+                          text={a.you ? 'You can no longer manage this organization. Only an owner can invite you again.' : 'They can no longer manage this organization. To bring them back you invite them again.'}
+                          yes={a.you ? 'Leave' : 'Remove the admin'}
+                        >
+                          <RowAction
+                            kind="admin"
+                            formId={rowForm('admin', a.id)}
+                            hidden={{ organizationId: org.id, adminId: a.id, ...(a.you ? { self: '1' } : {}) }}
+                            label={a.you ? 'Leave' : 'Remove'}
+                            pendingLabel={a.you ? 'Leaving…' : 'Removing…'}
+                            initial={a.initial}
+                            testId="organization-admin-remove"
+                            context={a.you ? 'stop being an admin' : a.label}
+                          />
+                        </ConfirmFirst>
                       ) : null}
                     </li>
                   ))}
@@ -279,16 +286,22 @@ export default async function ManageOrganizationPage({ params, searchParams }: P
                             </span>
                             <span className="text-sm text-fg-muted">Invited · open until {formatDay(r.expiresAt)}</span>
                           </span>
-                          <RowAction
-                            kind="request"
-                            formId={rowForm('request', r.requestId)}
-                            hidden={{ organizationId: org.id, requestId: r.requestId }}
-                            label="Withdraw"
-                            pendingLabel="Withdrawing…"
-                            initial={r.initial}
-                            testId="organization-request-withdraw"
-                            context={r.email}
-                          />
+                          <ConfirmFirst
+                            title="Withdraw this request?"
+                            text="Whoever got it can no longer accept it. To ask again you send a new one."
+                            yes="Withdraw the request"
+                          >
+                            <RowAction
+                              kind="request"
+                              formId={rowForm('request', r.requestId)}
+                              hidden={{ organizationId: org.id, requestId: r.requestId }}
+                              label="Withdraw"
+                              pendingLabel="Withdrawing…"
+                              initial={r.initial}
+                              testId="organization-request-withdraw"
+                              context={r.email}
+                            />
+                          </ConfirmFirst>
                         </li>
                       ))}
                     </ul>
@@ -345,16 +358,22 @@ export default async function ManageOrganizationPage({ params, searchParams }: P
                           </span>
                         </span>
                         {m.current && org.can.administration ? (
-                          <RowAction
-                            kind="member"
-                            formId={rowForm('member', m.id)}
-                            hidden={{ organizationId: org.id, membershipId: m.id }}
-                            label="End membership"
-                            pendingLabel="Ending…"
-                            initial={m.initial}
-                            testId="organization-member-end"
-                            context={m.person.name.value}
-                          />
+                          <ConfirmFirst
+                            title={`End the membership of ${m.person.name.value}?`}
+                            text="Your organization’s rank and city for the person are removed, its teacher claims about them are withdrawn, and their account is told. This cannot be undone."
+                            yes="End the membership"
+                          >
+                            <RowAction
+                              kind="member"
+                              formId={rowForm('member', m.id)}
+                              hidden={{ organizationId: org.id, membershipId: m.id }}
+                              label="End membership"
+                              pendingLabel="Ending…"
+                              initial={m.initial}
+                              testId="organization-member-end"
+                              context={m.person.name.value}
+                            />
+                          </ConfirmFirst>
                         ) : null}
                       </li>
                     ))}
@@ -374,16 +393,22 @@ export default async function ManageOrganizationPage({ params, searchParams }: P
                               {r.roleLabel} · {r.waiting}
                             </span>
                           </span>
-                          <RowAction
-                            kind="request"
-                            formId={rowForm('request', r.requestId)}
-                            hidden={{ organizationId: org.id, requestId: r.requestId }}
-                            label="Withdraw"
-                            pendingLabel="Withdrawing…"
-                            initial={r.initial}
-                            testId="organization-request-withdraw"
-                            context={r.name}
-                          />
+                          <ConfirmFirst
+                            title="Withdraw this request?"
+                            text="Whoever got it can no longer accept it. To ask again you send a new one."
+                            yes="Withdraw the request"
+                          >
+                            <RowAction
+                              kind="request"
+                              formId={rowForm('request', r.requestId)}
+                              hidden={{ organizationId: org.id, requestId: r.requestId }}
+                              label="Withdraw"
+                              pendingLabel="Withdrawing…"
+                              initial={r.initial}
+                              testId="organization-request-withdraw"
+                              context={r.name}
+                            />
+                          </ConfirmFirst>
                         </li>
                       ))}
                     </ul>
@@ -407,16 +432,22 @@ export default async function ManageOrganizationPage({ params, searchParams }: P
                           </span>
                         </span>
                         {org.can.administration ? (
-                          <RowAction
-                            kind="school"
-                            formId={rowForm('school', s.id)}
-                            hidden={{ organizationId: org.id, linkId: s.id }}
-                            label={s.status === 'pending' ? 'Withdraw' : 'End link'}
-                            pendingLabel="Ending…"
-                            initial={s.initial}
-                            testId="organization-school-end"
-                            context={s.name}
-                          />
+                          <ConfirmFirst
+                            title={s.status === 'pending' ? `Withdraw the request to ${s.name}?` : `End the link with ${s.name}?`}
+                            text="The school is no longer listed here. To link it again you send a new request, and the school decides."
+                            yes={s.status === 'pending' ? 'Withdraw the request' : 'End the link'}
+                          >
+                            <RowAction
+                              kind="school"
+                              formId={rowForm('school', s.id)}
+                              hidden={{ organizationId: org.id, linkId: s.id }}
+                              label={s.status === 'pending' ? 'Withdraw' : 'End link'}
+                              pendingLabel="Ending…"
+                              initial={s.initial}
+                              testId="organization-school-end"
+                              context={s.name}
+                            />
+                          </ConfirmFirst>
                         ) : null}
                       </li>
                     ))}

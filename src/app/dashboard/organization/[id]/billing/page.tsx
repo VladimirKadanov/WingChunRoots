@@ -18,6 +18,7 @@ import { LoadError } from '@/components/account/load-error';
 import { ORGANIZATION_BILLING_LOAD_ERROR } from '@/components/account/load-errors/organization-billing';
 import { PageRedirect } from '@/components/account/page-redirect';
 import { SubscriptionStatusTag, TrialStatusTag } from '@/components/billing/status';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { CheckIcon } from '@/components/icons';
 import { formatDay } from '@/lib/dates';
 import { guardRoute } from '@/server/auth/web';
@@ -225,7 +226,13 @@ export default async function OrganizationBillingPage({ params, searchParams }: 
               </dl>
               {sub.canReplaceCard ? <ReplaceCardForm subscriptionId={sub.id} unpaid={sub.status === 'past_due'} initial={replaceCardState} organizationId={orgId} /> : null}
               {sub.canCancel ? (
-                <CancelForm subscriptionId={sub.id} planName={sub.planName} until={formatDay(sub.accessUntil ?? sub.currentPeriodEnd)} initial={cancelState} organizationId={orgId} />
+                <ConfirmFirst
+                  title={`Cancel ${sub.planName}?`}
+                  text={`The organization keeps ${sub.planName} until ${formatDay(sub.accessUntil ?? sub.currentPeriodEnd)}. After that member and school administration closes. Until that day you can resume the plan on this page.`}
+                  yes="Cancel the plan"
+                >
+                  <CancelForm subscriptionId={sub.id} planName={sub.planName} until={formatDay(sub.accessUntil ?? sub.currentPeriodEnd)} initial={cancelState} organizationId={orgId} />
+                </ConfirmFirst>
               ) : null}
               {sub.canResume ? <ResumeForm subscriptionId={sub.id} initial={resumeState} organizationId={orgId} /> : null}
               {view.you.canManage ? <SubscriptionChanges sub={sub} results={changeResults} cancelChangeResult={cancelChangeState} organizationId={orgId} /> : null}

@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { LoadError } from '@/components/account/load-error';
 import { ORGANIZATION_LOAD_ERRORS } from '@/components/account/organization-load-error-text';
 import { PageRedirect } from '@/components/account/page-redirect';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { OutcomeNote } from '@/components/relationships/parts';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { formatDay } from '@/lib/dates';
@@ -133,16 +134,22 @@ export default async function OrganizationsDashboardPage({ searchParams }: { sea
                       </p>
                     ))}
                     {m.current ? (
-                      <ToolButton
-                        kind="leave"
-                        formId={leaveForm(m.id)}
-                        hidden={{ membershipId: m.id }}
-                        label="Leave this organization"
-                        pendingLabel="Leaving…"
-                        initial={m.initial}
-                        testId="my-membership-leave"
-                        context={m.organization.name}
-                      />
+                      <ConfirmFirst
+                        title={`Leave ${m.organization.name}?`}
+                        text="The organization’s rank and city for you are removed, and its teacher claims about you are withdrawn. Only the organization can list you again."
+                        yes="Leave the organization"
+                      >
+                        <ToolButton
+                          kind="leave"
+                          formId={leaveForm(m.id)}
+                          hidden={{ membershipId: m.id }}
+                          label="Leave this organization"
+                          pendingLabel="Leaving…"
+                          initial={m.initial}
+                          testId="my-membership-leave"
+                          context={m.organization.name}
+                        />
+                      </ConfirmFirst>
                     ) : null}
                   </li>
                 ))}

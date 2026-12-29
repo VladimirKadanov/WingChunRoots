@@ -16,6 +16,7 @@ import { sql } from 'drizzle-orm';
 import { getDb } from '../src/server/db';
 import { jpegWithGps, plainImage } from '../src/server/storage/test-images';
 import { closeHelpers, giveOwnAddress, loadTestEnv, signInAs } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { freshContext } from './helpers/schools';
 import { expectNoAxeViolations, switchColorScheme } from './helpers/ui';
 import { THEMES } from './routes';
@@ -78,8 +79,10 @@ test('@redesign an organization owner adds a logo and a banner; the public page 
 
     // Removed again: the page draws its banner and initials.
     await page.getByTestId('organization-banner-remove').click();
+    await confirmYes(page);
     await expect(page.getByTestId('organization-photos-status')).toHaveText('Banner removed.');
     await page.getByTestId('organization-logo-remove').click();
+    await confirmYes(page);
     await expect(page.getByTestId('organization-photos-status')).toHaveText('Logo removed.');
     await expect(page.getByTestId('organization-logo-input')).toBeFocused();
     await visitor.page.goto('/organizations/demo-federation-north');

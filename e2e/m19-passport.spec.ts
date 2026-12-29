@@ -19,6 +19,7 @@ import { getDb } from '../src/server/db';
 import { teachingRelationship } from '../src/server/db/schema';
 import { plainImage } from '../src/server/storage/test-images';
 import { closeHelpers, giveOwnAddress, loadTestEnv } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { apiPost, freshAccount } from './helpers/plans';
 import { freshContext, sifuAccount, signedIn } from './helpers/schools';
 import { expectNoAxeViolations, switchColorScheme } from './helpers/ui';
@@ -129,6 +130,7 @@ test('@M19 a teacher records a rank and an examination; the student is told and 
     await expect(admin.page.getByTestId('passport-remove-form').locator('#passport-remove-reason-error')).toBeVisible();
     await admin.page.getByTestId('passport-remove-form').getByLabel('Reason').fill('Demo moderation test: the entry is not about this person.');
     await admin.page.getByTestId('passport-remove-form').getByRole('button', { name: 'Remove the entry' }).click();
+    await confirmYes(admin.page);
     await expect(admin.page.getByTestId('passport-removed')).toHaveText('The entry was removed. Its owner was told why.');
     await expect(admin.page.getByTestId('passport-current-rank')).not.toContainText('Demo first level');
     await axeBothThemes(admin.page, 'profile passport, staff moderation');

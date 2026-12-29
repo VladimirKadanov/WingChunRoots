@@ -82,17 +82,16 @@ export function OrganizationPhotosManager({ view, organizationName }: { view: Or
         />
         {view.logo ? (
           <div>
-            <button
-              type="button"
-              aria-disabled={busy || undefined}
-              className={buttonVariants({ variant: 'ghost' })}
-              data-testid="organization-logo-remove"
-              onClick={() =>
-                void run('Removing the logo…', 'Logo removed.', () => callRpc('/api/rpc/organizationPhotos/remove', { photoId: view.logo!.id }), () => logoPicker.current?.focus())
-              }
-            >
-              Remove logo
-            </button>
+            <form data-confirm="Remove the logo?" action={() => void run('Removing the logo…', 'Logo removed.', () => callRpc('/api/rpc/organizationPhotos/remove', { photoId: view.logo!.id }), () => logoPicker.current?.focus())}>
+              <button
+                type="submit"
+                aria-disabled={busy || undefined}
+                className={buttonVariants({ variant: 'ghost' })}
+                data-testid="organization-logo-remove"
+              >
+                Remove logo
+              </button>
+            </form>
           </div>
         ) : null}
       </section>
@@ -125,17 +124,16 @@ export function OrganizationPhotosManager({ view, organizationName }: { view: Or
         />
         {view.banner ? (
           <div>
-            <button
-              type="button"
-              aria-disabled={busy || undefined}
-              className={buttonVariants({ variant: 'ghost' })}
-              data-testid="organization-banner-remove"
-              onClick={() =>
-                void run('Removing the banner…', 'Banner removed.', () => callRpc('/api/rpc/organizationPhotos/remove', { photoId: view.banner!.id }), () => bannerPicker.current?.focus())
-              }
-            >
-              Remove banner
-            </button>
+            <form data-confirm="Remove the banner?" action={() => void run('Removing the banner…', 'Banner removed.', () => callRpc('/api/rpc/organizationPhotos/remove', { photoId: view.banner!.id }), () => bannerPicker.current?.focus())}>
+              <button
+                type="submit"
+                aria-disabled={busy || undefined}
+                className={buttonVariants({ variant: 'ghost' })}
+                data-testid="organization-banner-remove"
+              >
+                Remove banner
+              </button>
+            </form>
           </div>
         ) : null}
       </section>

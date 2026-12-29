@@ -20,6 +20,7 @@ import { sql } from 'drizzle-orm';
 
 import { getDb } from '../src/server/db';
 import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { apiPost, freshAccount } from './helpers/plans';
 import { approveListing, createSchool, freshContext, grantProSifu, sifuAccount, signedIn, visible } from './helpers/schools';
 import { expectNoAxeViolations, switchColorScheme } from './helpers/ui';
@@ -202,6 +203,7 @@ test('@M21 a student withdraws an open request: the words go at once, the school
 
     // The student withdraws it: one press, and the words are gone.
     await own.getByTestId('trial-withdraw').click();
+    await confirmYes(own.page());
     await student.page.waitForURL(/\/dashboard\/trial-lessons\?withdrawn=1/);
     await expect(visible(student.page.getByTestId('trial-withdrawn'))).toBeVisible();
     const withdrawn = visible(student.page.getByTestId('own-trial-request'));

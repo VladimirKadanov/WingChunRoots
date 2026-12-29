@@ -2,10 +2,15 @@
 // period scheduled for the end of the period, and the changes a subscription may make, on the
 // account's and on an organization's billing page. Plain words and a date; no urgency (CLAUDE.md §11).
 
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { formatDay } from '@/lib/dates';
 import type { FormState } from '@/lib/form-state';
-import type { SubscriptionView } from '@/server/services/billing';
+import type { ChangeOption, SubscriptionView } from '@/server/services/billing';
 import { CancelChangeForm, ChangePlanForm } from './forms';
+
+/** What a change does, for the window that asks first; a change at once is also a payment at once. */
+const changeWords = (option: ChangeOption, testMode: boolean) =>
+  [option.note, option.when === 'now' ? 'Your card is charged now.' : '', testMode ? 'Test mode, no real charge.' : ''].filter(Boolean).join(' ');
 
 export function SubscriptionChanges({
   sub,
@@ -39,7 +44,9 @@ export function SubscriptionChanges({
         <div className="grid gap-4">
           <h3 className="font-display text-xl">Change the billing</h3>
           {sub.changeOptions.map((option) => (
-            <ChangePlanForm key={`${option.planCode}-${option.interval}`} subscriptionId={sub.id} option={option} initial={results[`${option.planCode}-${option.interval}`] ?? null} organizationId={organizationId} />
+            <ConfirmFirst key={`${option.planCode}-${option.interval}`} title={`${option.label}?`} text={changeWords(option, sub.provider !== 'stripe_live')} yes={option.label}>
+              <ChangePlanForm subscriptionId={sub.id} option={option} initial={results[`${option.planCode}-${option.interval}`] ?? null} organizationId={organizationId} />
+            </ConfirmFirst>
           ))}
         </div>
       ) : null}

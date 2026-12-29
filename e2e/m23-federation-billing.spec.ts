@@ -23,6 +23,7 @@ import { sql } from 'drizzle-orm';
 
 import { getDb } from '../src/server/db';
 import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv, userIdOf } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { letters } from './helpers/evidence';
 import { apiPost, freshAccount } from './helpers/plans';
 import { freshContext, signedIn, visible } from './helpers/schools';
@@ -206,6 +207,7 @@ test('@M23 monthly to yearly now, monthly again at the period end and taken back
   const toYear = visible(page.getByTestId('change-plan-year'));
   await expect(toYear).toHaveAttribute('data-when', 'now');
   await toYear.getByRole('button', { name: 'Switch to yearly billing' }).click();
+  await confirmYes(toYear.page());
   await expect(visible(page.getByTestId('billing-subscription'))).toContainText('$900.00 a year', { timeout: 30_000 });
   // The prorated invoice arrives with the provider's event, which the worker applies.
   await expect
@@ -222,6 +224,7 @@ test('@M23 monthly to yearly now, monthly again at the period end and taken back
   const toMonth = visible(page.getByTestId('change-plan-month'));
   await expect(toMonth).toHaveAttribute('data-when', 'period_end');
   await toMonth.getByRole('button', { name: 'Switch to monthly billing' }).click();
+  await confirmYes(toMonth.page());
   await expect(visible(page.getByTestId('scheduled-change'))).toContainText('billed monthly at $99.00');
   await expect(visible(page.getByTestId('billing-subscription'))).toContainText('$900.00 a year');
   await axeBothThemes(page, '/dashboard/organization/[id]/billing (change scheduled)');
@@ -288,6 +291,7 @@ test('@M23 downstream independence: a member student keeps Premium Student when 
       const end = visible(admin.page.getByTestId('organization-trial-end-form'));
       await end.getByLabel('Reason to end the trial').fill('Demo: ended early');
       await end.getByRole('button', { name: 'End the trial now' }).click();
+      await confirmYes(end.page());
       await expect(visible(admin.page.getByTestId('admin-organization-trial')).getByTestId('organization-trial')).toHaveAttribute('data-status', 'revoked');
     } finally {
       await admin.context.close();
@@ -305,6 +309,7 @@ test('@M23 downstream independence: a member student keeps Premium Student when 
     await pay(page, 'Test card that succeeds', 'Pay $99.00 in test mode');
     await expect(visible(page.getByTestId('checkout-done'))).toContainText('The organization’s plan is now Federation', { timeout: 30_000 });
     await visible(page.getByTestId('billing-subscription')).getByRole('button', { name: 'Cancel at the end of the period' }).click();
+    await confirmYes(page);
     await expect(visible(page.getByTestId('subscription-status')).first()).toContainText('Cancels at the period end');
     const subscriptionId = await organizationSubscriptionOf(organizationId);
     const clock = await signedIn(browser, 'admin');

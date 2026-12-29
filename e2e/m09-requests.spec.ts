@@ -17,6 +17,7 @@ import { sql } from 'drizzle-orm';
 
 import { getDb } from '../src/server/db';
 import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv, signInAs, userIdOf, type SignInTarget } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { openMailbox } from './helpers/mailbox';
 import { apiPost } from './helpers/plans';
 
@@ -471,6 +472,7 @@ test('@M09 a rejection notifies the student with the neutral reason and a resubm
   await row.getByText('Decline…').click();
   await row.getByLabel('Reason').selectOption({ label: 'The training dates need correcting.' });
   await row.getByRole('button', { name: /^Decline the request/ }).click();
+  await confirmYes(row.page());
   await teacher.page.waitForURL(/[?&]declined=/);
   await expectOutcome(teacher.page, 'request-declined');
   expect(await relationshipRow(id)).toEqual({ status: 'rejected', visibility: 'involved_only' });
@@ -554,6 +556,7 @@ test('@M09 a teacher marks training as ended and the relationship stays visible 
   await row.getByText('Mark training as ended…').click();
   await row.getByLabel('Year ended').fill('2024');
   await row.getByRole('button', { name: /^Mark as ended/ }).click();
+  await confirmYes(row.page());
   await page.waitForURL(/[?&]ended=/);
   await expect(await expectOutcome(page, 'training-ended')).toContainText(student.name);
   await expect(visible(page.locator(`li[data-testid="student"][data-relationship="${id}"]`))).toContainText('Verified · training ended');
@@ -596,6 +599,7 @@ test("@M09 on a phone each change's note has the focus on screen, and the rows' 
   await row.getByText('Decline…').click();
   await row.getByLabel('Reason').selectOption({ label: 'The training dates need correcting.' });
   await row.getByRole('button', { name: /^Decline the request/ }).click();
+  await confirmYes(row.page());
   await queue.waitForURL(/[?&]declined=/);
   await expectOutcome(queue, 'request-declined');
 
@@ -627,10 +631,12 @@ test("@M09 on a phone each change's note has the focus on screen, and the rows' 
   await teacherRow.getByText('Mark training as ended…').click();
   await teacherRow.getByLabel('Year ended').fill('2024');
   await teacherRow.getByRole('button', { name: /^Mark as ended/ }).click();
+  await confirmYes(teacherRow.page());
   await own.waitForURL(/[?&]ended=/);
   await expect(await expectOutcome(own, 'training-ended')).toContainText(approving.name);
 
   await visible(own.locator(`li[data-testid="request"][data-relationship="${declined}"]`)).getByRole('button', { name: /^Withdraw request/ }).click();
+  await confirmYes(own);
   await own.waitForURL(/[?&]withdrawn=/);
   await expectOutcome(own, 'request-withdrawn');
   await Promise.all([declining.context.close(), approving.context.close(), student.context.close()]);

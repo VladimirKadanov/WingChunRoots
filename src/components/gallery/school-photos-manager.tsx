@@ -180,17 +180,16 @@ export function SchoolPhotosManager({ view, schoolName }: { view: SchoolPhotosVi
         />
         {view.logo ? (
           <div>
-            <button
-              type="button"
-              aria-disabled={busy || undefined}
-              className={buttonVariants({ variant: 'ghost' })}
-              data-testid="school-logo-remove"
-              onClick={() =>
-                void run('Removing the logo…', 'Logo removed.', () => callRpc('/api/rpc/schoolPhotos/remove', { photoId: view.logo!.id }), () => logoPicker.current?.focus())
-              }
-            >
-              Remove logo
-            </button>
+            <form data-confirm="Remove the logo?" action={() => void run('Removing the logo…', 'Logo removed.', () => callRpc('/api/rpc/schoolPhotos/remove', { photoId: view.logo!.id }), () => logoPicker.current?.focus())}>
+              <button
+                type="submit"
+                aria-disabled={busy || undefined}
+                className={buttonVariants({ variant: 'ghost' })}
+                data-testid="school-logo-remove"
+              >
+                Remove logo
+              </button>
+            </form>
           </div>
         ) : null}
       </section>
@@ -223,17 +222,16 @@ export function SchoolPhotosManager({ view, schoolName }: { view: SchoolPhotosVi
         />
         {view.banner ? (
           <div>
-            <button
-              type="button"
-              aria-disabled={busy || undefined}
-              className={buttonVariants({ variant: 'ghost' })}
-              data-testid="school-banner-remove"
-              onClick={() =>
-                void run('Removing the banner…', 'Banner removed.', () => callRpc('/api/rpc/schoolPhotos/remove', { photoId: view.banner!.id }), () => bannerPicker.current?.focus())
-              }
-            >
-              Remove banner
-            </button>
+            <form data-confirm="Remove the banner?" action={() => void run('Removing the banner…', 'Banner removed.', () => callRpc('/api/rpc/schoolPhotos/remove', { photoId: view.banner!.id }), () => bannerPicker.current?.focus())}>
+              <button
+                type="submit"
+                aria-disabled={busy || undefined}
+                className={buttonVariants({ variant: 'ghost' })}
+                data-testid="school-banner-remove"
+              >
+                Remove banner
+              </button>
+            </form>
           </div>
         ) : null}
       </section>
@@ -288,15 +286,16 @@ export function SchoolPhotosManager({ view, schoolName }: { view: SchoolPhotosVi
                         Move down
                       </button>
                     ) : null}
-                    <button
-                      type="button"
-                      aria-disabled={busy || undefined}
-                      className={buttonVariants({ variant: 'ghost' })}
-                      data-testid="school-room-remove"
-                      onClick={() => void run('Removing the photo…', 'Photo removed.', () => callRpc('/api/rpc/schoolPhotos/remove', { photoId: photo.id }), () => roomPicker.current?.focus())}
-                    >
-                      Remove
-                    </button>
+                    <form data-confirm="Remove the photo?" action={() => void run('Removing the photo…', 'Photo removed.', () => callRpc('/api/rpc/schoolPhotos/remove', { photoId: photo.id }), () => roomPicker.current?.focus())}>
+                      <button
+                        type="submit"
+                        aria-disabled={busy || undefined}
+                        className={buttonVariants({ variant: 'ghost' })}
+                        data-testid="school-room-remove"
+                      >
+                        Remove
+                      </button>
+                    </form>
                   </div>
                 </div>
               </li>

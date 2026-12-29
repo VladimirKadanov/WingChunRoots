@@ -13,6 +13,7 @@ import { sql } from 'drizzle-orm';
 import { getDb } from '../src/server/db';
 import { MISSING_PRIMARY } from '../src/lib/profile-form';
 import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { apiPost, freshAccount } from './helpers/plans';
 import { openPalette, option, palette, paletteQuery, personIdOf, search, searchInput, waitForSearchKeys } from './helpers/search';
 import { expectNoAxeViolations, noClickAfterCancelledTouchPress, openInTheme, switchColorScheme } from './helpers/ui';
@@ -880,6 +881,7 @@ test('@M07 a deletion request creates a review case and notifies admins', async 
   await expect(page.getByText('Tick this box to confirm that you want your account deleted.')).toBeVisible();
   await page.getByLabel(/I want my account deleted/).check();
   await button.click();
+  await confirmYes(page, 'Ask for your account to be deleted?');
   await expect(page.getByRole('status').filter({ hasText: 'Your request is sent.' })).toBeVisible();
 
   const cases = await getDb().execute<{ id: string; status: string }>(sql`

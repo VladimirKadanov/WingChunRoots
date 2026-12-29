@@ -188,12 +188,15 @@ export function ProfileEditor({
   initialValues,
   options,
   publicSlug,
+  hints,
   initial,
 }: {
   initialValues: ProfileFormValues;
   options: ProfileEditorOptions;
   /** The slug of the public profile, when it is public. */
   publicSlug: string | null;
+  /** Long fixed texts, given by the Server Component so that they add nothing to the route's JavaScript. */
+  hints: { namesHint: string; visibilityHint: string; schoolHint: string };
   initial?: FormState | null;
 }) {
   const [state, action, pending] = useActionState(saveProfileAction, initial ?? IDLE);
@@ -408,8 +411,7 @@ export function ProfileEditor({
       <fieldset className="grid gap-5" aria-describedby={describedBy(`${FORM}-names-hint`, error('names') && `${FORM}-names-error`)}>
         <legend className="mb-1 font-display text-2xl">Your names</legend>
         <p id={`${FORM}-names-hint`} className="max-w-[62ch] text-sm text-fg-muted">
-          Add your name in every script people may search for. One name in Latin letters is your display name; the others, such as
-          Chinese characters, Jyutping, pinyin or Cyrillic, are optional and help people find you.
+          {hints.namesHint}
         </p>
         <FieldError id={`${FORM}-names-error`} error={error('names')} />
         {manyNames ? (
@@ -799,9 +801,7 @@ export function ProfileEditor({
       <fieldset className="grid gap-2">
         <legend className="mb-1 font-display text-2xl">Who can see it</legend>
         <p id={`${publicId}-hint`} className="max-w-[62ch] text-sm text-fg-muted">
-          A private profile is seen only by the people involved in your links and by the reviewers. A public profile appears in search
-          and on its own page. A confirmed link is shown publicly only when both people in it have chosen this; until then you still see it on
-          your dashboard. You can change this at any time; unticking it also withdraws your consent to publication.
+          {hints.visibilityHint}
         </p>
         <label htmlFor={publicId} className="flex min-h-11 cursor-pointer items-start gap-3 py-2.5 text-ui">
           <span className="relative grid size-6 shrink-0 place-items-center">
@@ -820,8 +820,7 @@ export function ProfileEditor({
           <span className="min-w-0 pt-px">Show my profile publicly</span>
         </label>
         <p id={`${schoolListingId}-hint`} className="mt-2 max-w-[62ch] text-sm text-fg-muted">
-          Your school’s page can list its members. You appear there only if you tick this and your profile is public, at the schools where a
-          confirmed teacher of yours teaches or that your training names.
+          {hints.schoolHint}
         </p>
         <label htmlFor={schoolListingId} className="flex min-h-11 cursor-pointer items-start gap-3 py-2.5 text-ui">
           <span className="relative grid size-6 shrink-0 place-items-center">

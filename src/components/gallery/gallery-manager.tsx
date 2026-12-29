@@ -229,30 +229,25 @@ export function GalleryManager({ view }: { view: GalleryView }) {
                     >
                       {photo.isProfile ? 'Adjust photo' : 'Use as profile photo'}
                     </button>
-                  </div>
-                  {/* Asked before it is done: a removed photo does not come back (walkthrough 2026-12-27). */}
-                  <details>
-                    <summary className={cx(buttonVariants({ variant: 'ghost' }), 'cursor-pointer')} data-testid="gallery-remove">
-                      Remove…
-                    </summary>
-                    <p className="my-2 text-sm">The photo is deleted for good.</p>
-                    <button
-                      type="button"
-                      aria-disabled={busy || undefined}
-                      className={buttonVariants({ variant: 'danger' })}
-                      data-testid="gallery-remove-confirm"
-                      onClick={() =>
+                    {/* Asked before it is done: a removed photo does not come back (walkthrough 2026-12-27; ADR 0108). */}
+                    <form data-confirm="Remove the photo?" action={() =>
                         void run(
                           'Removing the photo…',
                           photo.isProfile ? 'Photo removed. You have no profile photo now.' : 'Photo removed.',
                           () => callRpc('/api/rpc/gallery/remove', { photoId: photo.id }),
                           () => picker.current?.focus(),
                         )
-                      }
-                    >
-                      Remove photo
-                    </button>
-                  </details>
+                      }>
+                      <button
+                        type="submit"
+                        aria-disabled={busy || undefined}
+                        className={buttonVariants({ variant: 'ghost' })}
+                        data-testid="gallery-remove"
+                      >
+                        Remove photo
+                      </button>
+                    </form>
+                  </div>
                 </div>
               </li>
             ))}

@@ -8,6 +8,7 @@
 import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
 import { BrandMark } from '@/components/brand/brand-mark';
+import { ConfirmHost } from '@/components/confirm/confirm-host';
 import { AccountEntry, AccountSlot } from './account-entry';
 import { FocusInView } from './focus-in-view';
 import { RAIL_ICONS, TAB_ICONS } from './nav-icons';
@@ -97,6 +98,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </main>
         <SearchHost />
+        <ConfirmHost />
       </div>
     </div>
   );

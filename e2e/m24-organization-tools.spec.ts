@@ -21,6 +21,7 @@ import { sql } from 'drizzle-orm';
 
 import { getDb } from '../src/server/db';
 import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv, signInAs } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { apiPost, freshAccount } from './helpers/plans';
 import { expectNoAxeViolations, switchColorScheme } from './helpers/ui';
 import { THEMES } from './routes';
@@ -155,6 +156,7 @@ test.describe('@M24 organization tools', () => {
     const claim = page.getByTestId('organization-claim').filter({ hasText: `Demo ${name}` });
     await expect(claim).toContainText('Claimed by the organization, not verified');
     await claim.getByRole('button', { name: 'Withdraw' }).click();
+    await confirmYes(claim.page());
     await expect(page.getByTestId('organization-import-done')).toContainText('The claim was withdrawn');
     await expect(page.getByTestId('organization-claim').filter({ hasText: `Demo ${name}` })).toHaveAttribute('data-status', 'withdrawn');
     await expect(page.getByTestId('organization-imports').getByTestId('organization-import-item').first()).toHaveAttribute('data-status', 'committed');
@@ -173,6 +175,7 @@ test.describe('@M24 organization tools', () => {
     const { id } = (await preview.json()) as { id: string };
     await page.goto(`/dashboard/organization/${organizationId}/import/${id}`);
     await page.getByRole('button', { name: /Discard/ }).click();
+    await confirmYes(page);
     await expect(page.getByTestId('organization-import-done')).toContainText('Nothing was imported');
     await expect(page.getByTestId('organization-import-status')).toHaveAttribute('data-status', 'discarded');
     const people = await getDb().execute(sql`SELECT 1 FROM person_name WHERE value = ${`Demo ${name}`}`);
@@ -249,6 +252,7 @@ test.describe('@M24 organization tools', () => {
     await expect(membership).toHaveAttribute('data-current', 'true');
     await axeInBothThemes(page, '/dashboard/organization (memberships)');
     await membership.getByRole('button', { name: /Leave/ }).click();
+    await confirmYes(page, 'Leave Demo Federation North?');
     await expect(page.getByTestId('organization-membership-left')).toContainText('its admins were told');
     const ended = await getDb().execute<{ ends_on: string | null }>(sql`SELECT ends_on::text FROM organization_membership WHERE organization_id = ${organizationId}::uuid AND person_id = ${personId}::uuid`);
     expect(ended.rows[0]!.ends_on).not.toBeNull();

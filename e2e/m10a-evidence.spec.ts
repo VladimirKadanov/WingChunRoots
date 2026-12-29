@@ -21,6 +21,7 @@ import { getDb } from '../src/server/db';
 import { getEvidenceStore } from '../src/server/storage';
 import { jpegWithGps, plainImage } from '../src/server/storage/test-images';
 import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv, signInAs, userIdOf, type SignInTarget } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { caseOf, CLAIM_LINEAGE, claimThroughApi, fictionalPdf, letters as token, uploadEvidence as uploadRequest } from './helpers/evidence';
 import { apiPost } from './helpers/plans';
 import { runPaths } from './projects';
@@ -216,6 +217,7 @@ test('@M10a a student claims a fictional historical teacher with a PDF; an archi
 
   await visible(page.getByText('Verify the claim…')).click();
   await visible(page.getByRole('button', { name: 'Verify the claim', exact: true })).click();
+  await confirmYes(page);
   await page.waitForURL(/[?&]done=verified/);
   await expect(visible(page.getByTestId('case-outcome'))).toContainText('The claim is verified');
   await expect(visible(page.getByTestId('case-status'))).toHaveAttribute('data-status', 'resolved');
@@ -281,6 +283,7 @@ test('@M10a a claim about a teacher whose life status is not known: the form say
   // "I cannot establish this": the claim is verified, the record stays hidden, the student is told.
   await first.getByLabel('I cannot establish this').check();
   await first.getByRole('button', { name: 'Verify the claim', exact: true }).click();
+  await confirmYes(first.page());
   await page.waitForURL(/[?&]done=verified/);
   expect(await relationshipRow(unsettledId)).toMatchObject({ status: 'verified', visibility: 'public' });
   expect((await request.get(`${BASE_URL}/people/${unsettled.slug}`)).status()).toBe(404);
@@ -296,6 +299,7 @@ test('@M10a a claim about a teacher whose life status is not known: the form say
   expect(await relationshipRow(diedId)).toMatchObject({ status: 'under_review' });
   await second.getByLabel('Note on the decision').fill('The fictional register of the demo hall gives the year of death.');
   await second.getByRole('button', { name: 'Verify the claim', exact: true }).click();
+  await confirmYes(second.page());
   await page.waitForURL(/[?&]done=verified/);
   expect(await relationshipRow(diedId)).toMatchObject({ status: 'verified', visibility: 'public' });
   const shown = await getDb().execute<{ life_status: string; visibility: string }>(sql`SELECT life_status, visibility FROM person WHERE id = ${died.teacher}::uuid`);

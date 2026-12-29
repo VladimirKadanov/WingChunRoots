@@ -9,6 +9,7 @@
 import Link from 'next/link';
 
 import { Citation, english } from '@/components/bibliography/citation';
+import { ConfirmFirst } from '@/components/confirm/confirm-first';
 import { AlertIcon } from '@/components/icons';
 import { LatinName } from '@/components/lineage/person-name';
 import { buttonVariants } from '@/components/ui/button-variants';
@@ -105,7 +106,13 @@ export function ProfileBibliography({
           <h3 id="works-moderation" className="font-display text-lg">
             Moderation
           </h3>
-          <RemoveWorkForm slug={slug} works={works} initial={initial} />
+          <ConfirmFirst
+            title="Remove this work?"
+            text="It leaves the Library and every profile and cannot be put back here. The account that entered it reads your reason."
+            yes="Remove the work"
+          >
+            <RemoveWorkForm slug={slug} works={works} initial={initial} />
+          </ConfirmFirst>
         </section>
       ) : null}
     </section>

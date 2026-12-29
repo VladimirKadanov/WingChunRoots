@@ -18,6 +18,7 @@ import { notification } from '../src/server/db/schema';
 import { FEATURES, formatPrice, PLANS, upgradeBenefits } from '../src/server/entitlements/plans';
 import { UNEXPECTED_FAILURE_MESSAGE } from '../src/server/rpc/form';
 import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv, signInAs, submitStaffCode, userIdOf, type SignInTarget } from './helpers/auth';
+import { confirmYes } from './helpers/confirm';
 import { openDashboardMenu } from './helpers/phone-layout';
 import { apiPost, freshAccount, giveStudents, signInSeededAdmin } from './helpers/plans';
 
@@ -142,6 +143,7 @@ test('@M08 admin grants a Pro Sifu test plan with a reason; the grant and an aud
     await row.locator('summary').click();
     await field(row, 'Reason for revoking').fill('Demo pilot test finished');
     await row.getByRole('button', { name: `Revoke Professional Sifu of ${sifu.email}` }).click();
+    await confirmYes(row.page());
     await expect(doneText(a, `Professional Sifu of ${sifu.email} revoked. Confirmed links stay confirmed.`)).toBeVisible();
     await expect(a.getByTestId('grant-row').filter({ hasText: sifu.email })).toHaveAttribute('data-state', 'revoked');
     const revoked = await auditRows('grant.revoke', grants.rows[0]!.id);
