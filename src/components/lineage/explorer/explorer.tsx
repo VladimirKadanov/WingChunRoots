@@ -137,7 +137,7 @@ const VIEW_LABELS: Record<ViewKind, string> = { person: 'Person', generations: '
  * rather than from key.tsx, whose routes of descent would come into this island's first load
  * (about 10 kB). This legend shows no descriptions.
  */
-const LEGEND_WORDING: Partial<Record<LinkKind, LegendWording>> = { verified: { label: 'Verified or documented', description: '' }, unconfirmed: { label: relationStatus('pending_teacher').label, description: '' } };
+const LEGEND_WORDING: Partial<Record<LinkKind, LegendWording>> = { unconfirmed: { label: relationStatus('pending_teacher').label, description: '' } };
 
 /**
  * React Flow's nodes and edges as drawn with nobody selected, built from the scene alone (plan
@@ -320,6 +320,17 @@ function drawnKinds(graph: LineageGraphDto, edges: readonly LineageEdge[]): Link
     if (isHistoricalRelation(e.periods) && state !== 'traditional' && state !== 'contested') kinds.add('historical');
   }
   return legendKinds(kinds);
+}
+
+/**
+ * "Verified" and "Documented" share one stroke and seal, so the legend names the ones the drawn links
+ * use (staging test 2026-12-29, ADR 0109): both only where both are drawn, as a phone's legend is short of room.
+ */
+function legendWording(graph: LineageGraphDto, edges: readonly LineageEdge[]): typeof LEGEND_WORDING {
+  const visible = new Set(edges.filter((e) => !e.hidden).map((e) => e.id));
+  const words = new Set(graph.edges.filter((e) => visible.has(e.id)).map((e) => relationStatus(e.status, e.certainty)).filter((s) => s.kind === 'verified').map((s) => s.label));
+  if (!words.has('Documented')) return LEGEND_WORDING;
+  return { ...LEGEND_WORDING, verified: { label: words.size > 1 ? 'Verified or documented' : 'Documented', description: '' } };
 }
 
 /**
@@ -803,7 +814,7 @@ function ExplorerBody({ initial, starts, list }: ExplorerProps) {
                   >
                     {/* Always shown (plan M05: the legend is permanently visible); compact under md
                         (ADR 0053): smaller words and gaps, so it takes less of a phone's graph. */}
-                    <Legend kinds={drawnKinds(laidOut.graph, flow.edges)} labels={LEGEND_WORDING} layout="wrap" strokes="canvas" className="max-md:gap-x-2.5 max-md:gap-y-0 max-md:[&_.text-sm]:text-xs" />
+                    <Legend kinds={drawnKinds(laidOut.graph, flow.edges)} labels={legendWording(laidOut.graph, flow.edges)} layout="wrap" strokes="canvas" className="max-md:gap-x-2.5 max-md:gap-y-0 max-md:[&_.text-sm]:text-xs" />
                     {/* The marks on the cards (not on the dots: globals.css, Ink restyle). */}
                     <MarkKey
                       marks={markKinds(flow.nodes.filter((n) => !n.hidden).map((n) => n.data.mark))}
