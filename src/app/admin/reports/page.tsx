@@ -22,6 +22,7 @@ import { countryName } from '@/lib/regions';
 import { guardRoute } from '@/server/auth/web';
 import { pageRead } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
+import { billingIsLive } from '@/server/services/billing';
 import type { ReportTable } from '@/server/services/admin-reports-csv';
 import {
   type ArchiveReport,
@@ -62,7 +63,7 @@ function reportText(t: AdminT, key: ReportKey): { label: string; note: string } 
     case 'review': return { label: t('Review throughput'), note: t('Requests opened and decided, time to decide') };
     case 'archive': return { label: t('Archive completeness'), note: t('People and sourced links per lineage') };
     case 'schools': return { label: t('Schools'), note: t('By stage, country and city') };
-    case 'billing': return { label: t('Billing'), note: t('Plans and their monthly value (test mode)') };
+    case 'billing': return { label: t('Billing'), note: billingIsLive() ? t('Plans and their monthly value') : t('Plans and their monthly value (test mode)') };
   }
 }
 
@@ -447,7 +448,7 @@ function Billing({ r, period, t }: { r: BillingReport; period: ReportPeriod; t: 
   return (
     <>
       <p className="text-ui" data-testid="billing-monthly">
-        {t('Test mode, no real charge. Monthly value now at the proposed prices:')} <strong>{usd.format(r.monthlyCents / 100)}</strong> {t('(a yearly plan counts a twelfth).')}
+        {billingIsLive() ? t('Monthly value now:') : t('Test mode, no real charge. Monthly value now at the proposed prices:')} <strong>{usd.format(r.monthlyCents / 100)}</strong> {t('(a yearly plan counts a twelfth).')}
       </p>
       <ReportCard title={t('Subscriptions started and ended, {unit}', { unit: perUnit(t, unit) })} id="billing-chart" action={<ChartLegend series={series} />}>
         <BarChart

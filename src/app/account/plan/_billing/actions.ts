@@ -21,7 +21,7 @@ import type { PlanCode } from '@/server/entitlements/plans';
 import { formResult } from '@/server/forms/flash';
 import { formStateFromFailure, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
-import { CANCEL_CHANGE_FORM, CANCEL_FORM, changePlanFormId, checkoutFormId, RESUME_FORM } from './form-ids';
+import { CANCEL_CHANGE_FORM, CANCEL_FORM, changePlanFormId, checkoutFormId, RECEIPT_FORM, REPLACE_CARD_FORM, RESUME_FORM } from './form-ids';
 
 const ACCOUNT_PAGE = '/account/plan';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,10 +51,40 @@ export async function startCheckoutAction(_previous: FormState, form: FormData):
     const formId = checkoutFormId(interval, Boolean(organizationId));
     return formResult({ form: formId, page, anchor: outcomeTarget(formId, state, false) }, state);
   }
-  // The test checkout page of the app, or the provider's own page (Stripe test mode): only an
-  // address the procedure gave, which is a path of this app or an https page of the provider.
+  // The test checkout page of the app, or the provider's own page (Stripe): only an address the
+  // procedure gave, which is a path of this app or an https page of the provider.
   const safe = (url.startsWith('/') && !url.startsWith('//')) || url.startsWith('https://checkout.stripe.com/');
   redirect(safe ? url : page);
+}
+
+/** ADR 0106: "Use another card" (billing.replaceCard): sends the browser to the provider's page for it. */
+export async function replaceCardAction(_previous: FormState, form: FormData): Promise<FormState> {
+  const page = pageOf(organizationOf(form));
+  let url: string;
+  try {
+    url = (await serverClient(await headers(), await getRequestPrincipal()).billing.replaceCard({ subscriptionId: textValue(form, 'subscriptionId', 64) })).url;
+  } catch (error) {
+    unstable_rethrow(error);
+    if (rpcErrorCode(error) === 'UNAUTHORIZED') redirect(signInFor(page));
+    const state = formStateFromFailure(error);
+    return formResult({ form: REPLACE_CARD_FORM, page, anchor: outcomeTarget(REPLACE_CARD_FORM, state, false) }, state);
+  }
+  // Stripe's page; the test provider has none and answers with this billing page.
+  redirect(url.startsWith('https://checkout.stripe.com/') ? url : `${page}?card=received#outcome`);
+}
+
+/** ADR 0106: "Receipt" (billing.receipt): opens the provider's page of one paid invoice. */
+export async function openReceiptAction(_previous: FormState, form: FormData): Promise<FormState> {
+  const page = pageOf(organizationOf(form));
+  let url: string;
+  try {
+    url = (await serverClient(await headers(), await getRequestPrincipal()).billing.receipt({ invoiceId: textValue(form, 'invoiceId', 64) })).url;
+  } catch (error) {
+    unstable_rethrow(error);
+    if (rpcErrorCode(error) === 'UNAUTHORIZED') redirect(signInFor(page));
+    return formResult({ form: RECEIPT_FORM, page, anchor: RECEIPT_FORM }, formStateFromFailure(error));
+  }
+  redirect(url.startsWith('https://invoice.stripe.com/') ? url : page);
 }
 
 export async function cancelSubscriptionAction(_previous: FormState, form: FormData): Promise<FormState> {

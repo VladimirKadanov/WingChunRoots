@@ -470,10 +470,11 @@ export const PILOT_REQUEST_STATUSES = ['open', 'closed'] as const;
 // --- Billing (milestone M22; docs/adr/0025-billing.md) ----------------------------------------------
 /**
  * M22: who takes the payments. `test` is the local test provider (the default, and the only one CI
- * uses: a test checkout page inside the app, no real charge); `stripe` is the Stripe adapter, with
- * test keys (sk_test_) only (src/server/billing/config.ts).
+ * uses: a test checkout page inside the app, no real charge); `stripe` is the Stripe adapter with test
+ * keys (sk_test_, rk_test_), and `stripe_live` the same adapter with live keys, only while
+ * BILLING_LIVE is on (src/server/billing/config.ts; ADR 0106).
  */
-export const BILLING_PROVIDERS = ['test', 'stripe'] as const;
+export const BILLING_PROVIDERS = ['test', 'stripe', 'stripe_live'] as const;
 export const BILLING_INTERVALS = ['month', 'year'] as const;
 /**
  * M22: a subscription as the app knows it from the provider's events. `incomplete`: started, not

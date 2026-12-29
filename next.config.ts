@@ -5,7 +5,7 @@ import type { NextConfig } from 'next';
  * 2026-11-27, docs/adr/0088-review-1113-leftovers.md): a baseline now, a nonce policy at go-live.
  * Scripts, styles, fonts, frames, workers and connections come from this site only, apart from the
  * map tiles (OpenFreeMap) and the two video players; no plugins, no <base>, forms post here (or to
- * the payment page). Inline scripts stay allowed: Next.js's own bootstrap and the theme script are
+ * the payment provider's pages: checkout and receipt). Inline scripts stay allowed: Next.js's own bootstrap and the theme script are
  * inline, and a per-request nonce would make every cached page dynamic (Cache Components).
  * DEFAULT review-1113: 'unsafe-inline' for scripts until the go-live nonce policy.
  */
@@ -24,7 +24,7 @@ function contentSecurityPolicy(dev = process.env.NODE_ENV !== 'production', http
     'frame-src https://www.youtube-nocookie.com https://player.vimeo.com',
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self' https://checkout.stripe.com https://billing.stripe.com",
+    "form-action 'self' https://checkout.stripe.com https://billing.stripe.com https://invoice.stripe.com",
     "frame-ancestors 'none'",
     ...(https ? ['upgrade-insecure-requests'] : []),
   ];

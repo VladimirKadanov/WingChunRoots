@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { BillingConfigError, billingProviderName, checkBillingSettings, stripeSecretKey, testWebhookSecret } from './config';
 import { redactEvent } from './redact';
 import { signPayload, verifySignature, WEBHOOK_TOLERANCE_SECONDS } from './signature';
-import { addStripeInterval, createStripeProvider, formEncode, normalizeStripeEvent, stripeStatus, subscriptionFromStripe } from './stripe';
+import { addStripeInterval, createStripeProvider, formEncode, normalizeStripeEvent, stripeStatus, STRIPE_API_VERSION, subscriptionFromStripe } from './stripe';
 import { addInterval, normalizeTestEvent, prorate } from './test-provider';
 import { WebhookSignatureError } from './types';
 
@@ -39,10 +39,13 @@ describe('settings', () => {
         expect((error as Error).message).not.toContain(key);
       }
     }
-    for (const prefix of ['rk_test', 'pk_test', 'pk_live', 'whsec']) expect(() => stripeSecretKey({ STRIPE_SECRET_KEY: fakeKey(prefix) })).toThrow(/test secret key/);
+    for (const prefix of ['pk_test', 'pk_live', 'whsec']) expect(() => stripeSecretKey({ STRIPE_SECRET_KEY: fakeKey(prefix) })).toThrow(/test secret key/);
     expect(() => stripeSecretKey({})).toThrow(/not set/);
     const test = fakeKey('sk_test');
     expect(stripeSecretKey({ STRIPE_SECRET_KEY: ` ${test} ` })).toBe(test);
+    // ADR 0106: a restricted test key, as Stripe recommends for a server.
+    const restricted = fakeKey('rk_test');
+    expect(stripeSecretKey({ STRIPE_SECRET_KEY: restricted })).toBe(restricted);
   });
 
   it('refuses a live key at start even with the test provider, and Stripe without its webhook secret', () => {
@@ -50,6 +53,21 @@ describe('settings', () => {
     expect(() => checkBillingSettings({ BILLING_PROVIDER: 'stripe', STRIPE_SECRET_KEY: fakeKey('sk_test') })).toThrow(/STRIPE_WEBHOOK_SECRET/);
     expect(checkBillingSettings({ BILLING_PROVIDER: 'stripe', STRIPE_SECRET_KEY: fakeKey('sk_test'), STRIPE_WEBHOOK_SECRET: fakeKey('whsec') })).toBe('stripe');
     expect(checkBillingSettings({ STRIPE_SECRET_KEY: fakeKey('sk_test') })).toBe('test');
+  });
+
+  it('ADR 0106: takes live keys only with BILLING_LIVE, and then nothing of test mode', () => {
+    const live = { BILLING_LIVE: 'true', BILLING_PROVIDER: 'stripe', STRIPE_SECRET_KEY: fakeKey('rk_live'), STRIPE_WEBHOOK_SECRET: fakeKey('whsec') };
+    expect(checkBillingSettings(live)).toBe('stripe_live');
+    expect(checkBillingSettings({ ...live, STRIPE_SECRET_KEY: fakeKey('sk_live') })).toBe('stripe_live');
+    for (const value of ['', 'false', '0', 'live']) expect(() => checkBillingSettings({ ...live, BILLING_LIVE: value })).toThrow(/live key/);
+    for (const prefix of ['sk_test', 'rk_test', 'pk_live']) expect(() => checkBillingSettings({ ...live, STRIPE_SECRET_KEY: fakeKey(prefix) })).toThrow(/must be a Stripe live key/);
+    expect(() => checkBillingSettings({ ...live, STRIPE_SECRET_KEY: '' })).toThrow(/must be a Stripe live key/);
+    expect(() => checkBillingSettings({ ...live, STRIPE_WEBHOOK_SECRET: '' })).toThrow(/STRIPE_WEBHOOK_SECRET/);
+    expect(() => checkBillingSettings({ ...live, BILLING_PROVIDER: '' })).toThrow(/BILLING_PROVIDER=stripe/);
+    expect(() => checkBillingSettings({ ...live, STRIPE_TEST_CLOCKS: 'true' })).toThrow(/STRIPE_TEST_CLOCKS/);
+    expect(() => checkBillingSettings({ ...live, WCR_DEMO_SIGN_IN: '1' })).toThrow(/WCR_DEMO_SIGN_IN/);
+    // The live provider's name is never a setting of its own.
+    expect(() => billingProviderName({ BILLING_PROVIDER: 'stripe_live' })).toThrow(BillingConfigError);
   });
 
   it('derives the test provider key from MAIL_SEAL_KEY unless it has its own', () => {
@@ -262,10 +280,20 @@ describe('the Stripe adapter', () => {
     const post = new URLSearchParams(String(calls.at(-1)!.init.body));
     expect(calls.at(-1)!.url).toBe('https://api.stripe.com/v1/subscriptions/sub_Demo0002');
     expect(post.get('proration_behavior')).toBe('always_invoice');
-    expect(post.get('billing_cycle_anchor')).toBe('now');
+    // An object since Stripe's API of 2026-09-30: the plain word was refused on staging (2026-12-29).
+    expect(post.get('billing_cycle_anchor[type]')).toBe('now');
+    expect(post.has('billing_cycle_anchor')).toBe(false);
     expect(post.get('items[0][id]')).toBe('si_Demo0002');
     expect(post.get('items[0][price_data][unit_amount]')).toBe('99000');
     expect(post.get('metadata[plan_code]')).toBe('federation');
+  });
+
+  it('a refusal of Stripe names the kind and the parameter, never its text', async () => {
+    const stripe = createStripeProvider({
+      env: { STRIPE_SECRET_KEY: fakeKey('sk_test'), STRIPE_WEBHOOK_SECRET: fakeKey('whsec') },
+      fetch: async () => new Response(JSON.stringify({ error: { type: 'invalid_request_error', param: 'billing_cycle_anchor', message: 'A text that may quote a value' } }), { status: 400 }),
+    });
+    await expect(stripe.cancelAtPeriodEnd('sub_Demo0002')).rejects.toMatchObject({ code: 'refused', message: 'Stripe refused the request (400, type invalid_request_error, param billing_cycle_anchor).' });
   });
 
   it('M23: a change at the period end is a subscription schedule of two phases, and taking it back releases it', async () => {
@@ -398,6 +426,122 @@ describe('the Stripe adapter', () => {
 
     // Without the setting there is no test clock, and Checkout makes the customer.
     expect(createStripeProvider({ env: { ...env, STRIPE_TEST_CLOCKS: '' } }).advanceClock).toBeUndefined();
+  });
+
+  /** A Stripe that answers from `routes` ("GET /path" without its query) and keeps what it was asked. */
+  function fakeStripe(live: boolean, routes: Record<string, unknown>) {
+    const calls: { route: string; url: string; body: URLSearchParams; headers: Record<string, string> }[] = [];
+    const adapter = createStripeProvider({
+      env: live
+        ? { BILLING_LIVE: 'true', BILLING_PROVIDER: 'stripe', STRIPE_SECRET_KEY: fakeKey('rk_live'), STRIPE_WEBHOOK_SECRET: fakeKey('whsec') }
+        : { STRIPE_SECRET_KEY: fakeKey('sk_test'), STRIPE_WEBHOOK_SECRET: fakeKey('whsec') },
+      fetch: async (url, init) => {
+        const route = `${init.method} ${url.replace('https://api.stripe.com/v1', '').split('?')[0]}`;
+        calls.push({ route, url, body: new URLSearchParams(String(init.body ?? '')), headers: init.headers as Record<string, string> });
+        const answer = routes[route];
+        return typeof answer === 'number' ? new Response('{}', { status: answer }) : new Response(JSON.stringify(answer ?? {}), { status: answer ? 200 : 404 });
+      },
+    });
+    return { adapter, calls };
+  }
+
+  it('ADR 0106: in live mode takes live events and answers only, and names no test mode at the checkout', async () => {
+    const event = { id: 'evt_Demo0009', object: 'event', type: 'customer.created', created: 1_800_000_000, data: { object: {} } };
+    expect(normalizeStripeEvent({ ...event, livemode: true }, true).normalized.kind).toBe('ignored');
+    expect(() => normalizeStripeEvent({ ...event, livemode: false }, true)).toThrow(/Test billing events are refused/);
+
+    const session = { id: 'cs_live_Demo', url: 'https://checkout.stripe.com/c/pay/demo', livemode: true };
+    const request = {
+      checkoutId: '0190a5c0-0000-7000-8000-00000000c0de',
+      planCode: 'pro_sifu' as const,
+      planName: 'Professional Sifu',
+      interval: 'month' as const,
+      amountCents: 1900,
+      currency: 'usd',
+      customerId: null,
+      successUrl: 'http://localhost:3000/account/plan',
+      cancelUrl: 'http://localhost:3000/account/plan',
+      expiresAt: new Date(Date.now() + 60 * 60_000),
+    };
+    const { adapter, calls } = fakeStripe(true, { 'POST /checkout/sessions': session });
+    expect(adapter.name).toBe('stripe_live');
+    await adapter.createCheckout(request);
+    expect(calls[0]!.body.get('line_items[0][price_data][product_data][name]')).toBe('WingChunRoots Professional Sifu');
+    expect(calls[0]!.headers['stripe-version']).toBe(STRIPE_API_VERSION);
+    await expect(fakeStripe(true, { 'POST /checkout/sessions': { ...session, livemode: false } }).adapter.createCheckout(request)).rejects.toThrow(/test mode/);
+    await expect(fakeStripe(false, { 'POST /checkout/sessions': session }).adapter.createCheckout(request)).rejects.toThrow(/live mode/);
+  });
+
+  it('ADR 0106: asks for another card in a setup checkout, then sets it and pays the open renewal', async () => {
+    const asked = fakeStripe(false, { 'POST /checkout/sessions': { id: 'cs_test_Demo', url: 'https://checkout.stripe.com/c/setup/demo', livemode: false } });
+    const card = { subscriptionId: 'sub_Demo1', customerId: 'cus_Demo1', currency: 'usd', successUrl: 'http://localhost:3000/a', cancelUrl: 'http://localhost:3000/b' };
+    expect((await asked.adapter.replaceCard(card)).url).toBe('https://checkout.stripe.com/c/setup/demo');
+    expect(Object.fromEntries(asked.calls[0]!.body)).toEqual({
+      mode: 'setup',
+      currency: 'usd',
+      customer: 'cus_Demo1',
+      success_url: 'http://localhost:3000/a',
+      cancel_url: 'http://localhost:3000/b',
+      'metadata[subscription_id]': 'sub_Demo1',
+      'setup_intent_data[metadata][subscription_id]': 'sub_Demo1',
+    });
+    await expect(fakeStripe(false, { 'POST /checkout/sessions': { id: 'x', url: 'https://example.test/' } }).adapter.replaceCard(card)).rejects.toThrow(/page for the card/);
+
+    const setup = { id: 'seti_Demo1', status: 'succeeded', customer: 'cus_Demo1', payment_method: 'pm_Demo1', metadata: { subscription_id: 'sub_Demo1' }, livemode: false };
+    const routes = {
+      'GET /setup_intents/seti_Demo1': setup,
+      'GET /subscriptions/sub_Demo1': { id: 'sub_Demo1', status: 'past_due', customer: 'cus_Demo1', latest_invoice: 'in_Demo1' },
+      'POST /customers/cus_Demo1': { id: 'cus_Demo1' },
+      'POST /subscriptions/sub_Demo1': { id: 'sub_Demo1' },
+      'GET /invoices/in_Demo1': { id: 'in_Demo1', status: 'open' },
+      'POST /invoices/in_Demo1/pay': { id: 'in_Demo1', status: 'paid' },
+    };
+    const paid = fakeStripe(false, routes);
+    expect(await paid.adapter.useNewCard!('sub_Demo1', 'cus_Demo1', 'seti_Demo1')).toBe('done');
+    const sent = Object.fromEntries(paid.calls.filter((c) => c.route.startsWith('POST')).map((c) => [c.route, c.body.toString()]));
+    expect(sent).toEqual({
+      'POST /customers/cus_Demo1': 'invoice_settings%5Bdefault_payment_method%5D=pm_Demo1',
+      'POST /subscriptions/sub_Demo1': 'default_payment_method=pm_Demo1',
+      'POST /invoices/in_Demo1/pay': 'payment_method=pm_Demo1',
+    });
+    // A declined card stays set; Stripe not answering is an error, so the job tries again.
+    expect(await fakeStripe(false, { ...routes, 'POST /invoices/in_Demo1/pay': 402 }).adapter.useNewCard!('sub_Demo1', 'cus_Demo1', 'seti_Demo1')).toBe('declined');
+    await expect(fakeStripe(false, { ...routes, 'POST /invoices/in_Demo1/pay': 503 }).adapter.useNewCard!('sub_Demo1', 'cus_Demo1', 'seti_Demo1')).rejects.toMatchObject({ code: 'unavailable' });
+    // An active subscription has nothing to pay now.
+    const active = fakeStripe(false, { ...routes, 'GET /subscriptions/sub_Demo1': { id: 'sub_Demo1', status: 'active', customer: 'cus_Demo1', latest_invoice: 'in_Demo1' } });
+    expect(await active.adapter.useNewCard!('sub_Demo1', 'cus_Demo1', 'seti_Demo1')).toBe('done');
+    expect(active.calls.some((c) => c.route.includes('/invoices/'))).toBe(false);
+    // A setup of another customer or subscription, or an unfinished one, changes nothing.
+    for (const other of [{ customer: 'cus_Demo2' }, { metadata: { subscription_id: 'sub_Demo2' } }, { status: 'requires_action' }]) {
+      const wrong = fakeStripe(false, { ...routes, 'GET /setup_intents/seti_Demo1': { ...setup, ...other } });
+      expect(await wrong.adapter.useNewCard!('sub_Demo1', 'cus_Demo1', 'seti_Demo1')).toBe('mismatch');
+      expect(wrong.calls.some((c) => c.route.startsWith('POST'))).toBe(false);
+    }
+  });
+
+  it('ADR 0106: reads a new card and a refund from their events, and the receipt and the refunded amount from Stripe', async () => {
+    const read = (type: string, object: Record<string, unknown>) => normalizeStripeEvent({ id: 'evt_Demo0010', object: 'event', type, created: 1_800_000_000, livemode: false, data: { object } }).normalized;
+    expect(read('checkout.session.completed', { mode: 'setup', customer: 'cus_Demo1', setup_intent: 'seti_Demo1', metadata: { subscription_id: 'sub_Demo1' } })).toEqual({
+      kind: 'card',
+      subscriptionId: 'sub_Demo1',
+      customerId: 'cus_Demo1',
+      setupId: 'seti_Demo1',
+    });
+    expect(read('checkout.session.completed', { mode: 'setup', customer: 'cus_Demo1', setup_intent: 'seti_Demo1' }).kind).toBe('ignored');
+    for (const type of ['charge.refunded', 'refund.created', 'refund.updated', 'refund.failed']) expect(read(type, { payment_intent: 'pi_Demo1' })).toEqual({ kind: 'refund', paymentId: 'pi_Demo1' });
+    expect(read('refund.created', { payment_intent: null }).kind).toBe('ignored');
+
+    const { adapter, calls } = fakeStripe(false, {
+      'GET /invoice_payments': { object: 'list', data: [{ id: 'inpay_Demo1', invoice: 'in_Demo1' }] },
+      'GET /payment_intents/pi_Demo1': { id: 'pi_Demo1', latest_charge: { id: 'ch_Demo1', amount_refunded: 500 } },
+      'GET /invoices/in_Demo1': { id: 'in_Demo1', hosted_invoice_url: 'https://invoice.stripe.com/i/demo' },
+      'GET /invoices/in_Demo2': { id: 'in_Demo2', hosted_invoice_url: 'https://invoice.stripe.com.example.test/i/demo' },
+    });
+    expect(await adapter.refundedInvoice!('pi_Demo1')).toEqual({ invoiceId: 'in_Demo1', refundedCents: 500 });
+    expect(decodeURIComponent(calls[0]!.url)).toContain('payment[type]=payment_intent&payment[payment_intent]=pi_Demo1');
+    expect(await fakeStripe(false, { 'GET /invoice_payments': { object: 'list', data: [] } }).adapter.refundedInvoice!('pi_Demo1')).toBeNull();
+    expect(await adapter.invoicePage!('in_Demo1')).toBe('https://invoice.stripe.com/i/demo');
+    await expect(adapter.invoicePage!('in_Demo2')).rejects.toMatchObject({ code: 'not_found' });
   });
 
   it('cannot be made with a live key', () => {

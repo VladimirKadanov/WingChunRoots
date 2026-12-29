@@ -1,5 +1,5 @@
 // POST /api/billing/webhook (milestone M22; docs/adr/0025-billing.md; plan §"Фаза 2"): where the
-// provider's events arrive, from Stripe (test mode) or from the test provider of this process.
+// provider's events arrive, from Stripe or from the test provider of this process.
 //
 // The handler only records: it verifies the signature over the raw body (signature.ts), reads the
 // event, stores it in billing_event (unique per provider and event id; a redacted copy of the raw
@@ -54,7 +54,7 @@ function objectIdOf(event: ReturnType<BillingProvider['verifyWebhook']>): string
   const n = event.normalized;
   if (n.kind === 'subscription') return n.subscription.id;
   if (n.kind === 'invoice') return n.invoice.subscriptionId;
-  if (n.kind === 'checkout') return n.subscriptionId;
+  if (n.kind === 'checkout' || n.kind === 'card') return n.subscriptionId;
   return null;
 }
 

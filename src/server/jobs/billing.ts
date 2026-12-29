@@ -6,7 +6,8 @@
 //   a subscription the app does not know yet (its creating event is still on the way) is retried;
 //   on the last attempt it is recorded as "unknown".
 // - billing.grace: hourly, ends the subscriptions whose failed renewal stayed unpaid past the grace
-//   period (DEFAULT M22, question 5).
+//   period (DEFAULT M22, question 5); and, once real payments are on (BILLING_LIVE; ADR 0106), the
+//   subscriptions left from test mode.
 //
 // When a change touches a Sifu plan (a public pin depends on it), the public cache of schools is
 // dropped through the web process's internal route. Logs carry ids, outcomes and counts only (plan §6.4).
@@ -15,7 +16,7 @@ import type { JobWithMetadata, PgBoss } from 'pg-boss';
 
 import type { Database } from '../db';
 import { SCHOOLS_TAG } from '../cache-tags';
-import { applyStoredEvent, BillingEventNotReady, endExpiredGrace } from '../services/billing';
+import { applyStoredEvent, BillingEventNotReady, endExpiredGrace, endTestSubscriptions } from '../services/billing';
 import { failureCode, postRevalidate, type RevalidateCall } from './lineage-recompute';
 import { type BillingEventJob, QUEUE } from './queues';
 
@@ -47,7 +48,9 @@ export function billingGraceHandler(_db: Database, log: (line: string) => void, 
     try {
       const result = await endExpiredGrace({ boss });
       log(`${QUEUE.billingGrace}: job ${job.id}: ${result.ended} subscription(s) ended after the grace period`);
-      if (result.touchesSchools || job.retryCount > 0) await revalidate([SCHOOLS_TAG]);
+      const test = await endTestSubscriptions({ boss });
+      if (test.ended > 0) log(`${QUEUE.billingGrace}: job ${job.id}: ${test.ended} subscription(s) of test mode ended: real payments are on`);
+      if (result.touchesSchools || test.touchesSchools || job.retryCount > 0) await revalidate([SCHOOLS_TAG]);
     } catch (error) {
       const code = failureCode(error);
       const last = job.retryCount >= job.retryLimit;

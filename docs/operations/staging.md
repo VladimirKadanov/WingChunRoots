@@ -155,22 +155,22 @@ BACKUP_AGE_IDENTITY=~/wcr-age-key.txt scripts/restore-drill.sh backups/<име>.
 1. В таблото на Stripe, в sandbox: **Developers → Webhooks → Add destination** (екранът „Create an event destination“):
    - **Event destination scope:** Your account;
    - **Payload style:** Snapshot;
-   - **API version:** версията по подразбиране на акаунта (приложението не праща своя версия, така че отговорите на API и събитията са в една и съща версия);
-   - **Events:** `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid`, `invoice.payment_failed`;
+   - **API version:** `2026-11-18.endive`, същата, която приложението праща със заявките си;
+   - **Events:** `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid`, `invoice.payment_failed`, `refund.created`, `refund.updated`, `refund.failed`, `charge.refunded` (последните четири са за върнати пари);
    - **Destination type:** Webhook endpoint;
    - **Endpoint URL:** `https://<STAGING_HOST>/api/billing/webhook`.
 2. В `.env` на сървъра (`nano ~/wingchunroots/.env` като `deploy`), никога в чат или в git:
    - `BILLING_PROVIDER=stripe`;
-   - `STRIPE_SECRET_KEY=sk_test_…` (**Developers → API keys → Secret key**);
+   - `STRIPE_SECRET_KEY=sk_test_…` (**Developers → API keys → Secret key**) или ограничен `rk_test_…` с правата от [`stripe-live.md`](stripe-live.md);
    - `STRIPE_WEBHOOK_SECRET=whsec_…` (**Signing secret** на създадения endpoint);
    - по желание `STRIPE_TEST_CLOCKS=true`: всеки нов клиент получава свой тестов часовник на Stripe и **Test clock** в `/admin/billing/<id>` работи и за Stripe. Такъв абонамент се подновява само когато часовникът се мести ([ADR 0090](../adr/0090-stripe-schedules-clocks-yearly.md)).
 
    Публичният ключ (`pk_test_…`) не трябва: приложението праща купувача към страницата на Stripe, без Stripe.js в браузъра.
 3. `deploy/staging/staging.sh deploy`: Compose пресъздава `web` и `worker` с новите стойности.
 
-Caddy пуска без паролата на сайта само `POST /api/billing/webhook`: Stripe не може да прати паролата, а маршрутът сам проверява подписа `Stripe-Signature` на всяко събитие (400 без валиден подпис) и отказва събития с `livemode: true`. `staging.sh deploy` рестартира Caddy, когато `Caddyfile` се е променил.
+Caddy пуска без паролата на сайта само `POST /api/billing/webhook`: Stripe не може да прати паролата, а маршрутът сам проверява подписа `Stripe-Signature` на всяко събитие (400 без валиден подпис) и отказва събития с `livemode: true`, докато `BILLING_LIVE` е изключено. Истинските плащания са отделна стъпка: [`stripe-live.md`](stripe-live.md). `staging.sh deploy` рестартира Caddy, когато `Caddyfile` се е променил.
 
-Плаща се с тестовите карти на Stripe, например `4242 4242 4242 4242`, произволна бъдеща дата и произволен CVC. Карта, която се приема и после отказва при подновяване: `4000 0000 0000 0341`. Смяна в края на периода (например федерация от годишно към месечно) е subscription schedule в Stripe. За връщане към тестовия доставчик махнете `BILLING_PROVIDER=stripe` и пуснете `deploy` пак.
+Плаща се с тестовите карти на Stripe, например `4242 4242 4242 4242`, произволна бъдеща дата и произволен CVC. Карта, която се приема и после отказва при подновяване: `4000 0000 0000 0341`; след отказа **Use another card** в **Plan and billing** приема нова карта и опитва плащането пак. Пари се връщат от таблото на Stripe (**Payments → Refund**), а сумата се появява в историята на плащанията. Смяна в края на периода (например федерация от годишно към месечно) е subscription schedule в Stripe. За връщане към тестовия доставчик махнете `BILLING_PROVIDER=stripe` и пуснете `deploy` пак.
 
 ## Ежедневни команди
 

@@ -413,6 +413,24 @@ export function createTestProvider(options: TestProviderOptions = {}): TestBilli
       return snapshotOf(row);
     },
 
+    async replaceCard(request) {
+      // ADR 0106: no page and no card number here either: the subscription takes the test card that
+      // succeeds, and a failed renewal is tried again with it, as Stripe's new card is.
+      const now = new Date();
+      let invoice: WireInvoice | undefined;
+      const row = await change(request.subscriptionId, (r) => {
+        if (!live(r)) throw new BillingProviderError('refused', 'This subscription has ended.');
+        if (r.status !== 'past_due') return { card: 'succeeds' };
+        const period = { start: now, end: addInterval(now, r.interval) };
+        invoice = invoiceOf(r, 'paid', now, period);
+        return { card: 'succeeds', status: 'active', currentPeriodStart: period.start, currentPeriodEnd: period.end };
+      });
+      const snap = snapshotOf(row);
+      if (invoice) await emit('invoice.paid', snap, now, invoice);
+      await emit('subscription.updated', snap, now);
+      return { url: request.successUrl };
+    },
+
     async changePlan(subscriptionId, next) {
       const now = new Date();
       let invoice: WireInvoice | undefined;

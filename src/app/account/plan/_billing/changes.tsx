@@ -28,7 +28,8 @@ export function SubscriptionChanges({
             <span className="font-semibold">Scheduled:</span>{' '}
             <span data-visual-date="">
               from {formatDay(sub.scheduledChange.startsOn)}, {sub.scheduledChange.planName} billed {sub.scheduledChange.interval === 'year' ? 'yearly' : 'monthly'} at{' '}
-              {sub.scheduledChange.price} (proposed, test mode).
+              {sub.scheduledChange.price}
+              {sub.provider === 'stripe_live' ? '' : ' (proposed, test mode)'}.
             </span>
           </p>
           <CancelChangeForm subscriptionId={sub.id} initial={cancelChangeResult} organizationId={organizationId} />
