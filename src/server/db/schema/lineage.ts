@@ -45,7 +45,10 @@ export const lineage = pgTable(
     // DEFAULT D22: the root may be unknown or disputed, so it can be empty.
     rootPersonId: uuid('root_person_id').references(() => person.id, { onDelete: 'set null' }),
     description: text('description'),
-    /** Journey review 2026-11-26 (P1-4, ADR 0078): the lineage the home page draws; at most one. */
+    /**
+     * Journey review 2026-11-26 (P1-4, ADR 0078): the lineage the home page drew. Unused since ADR 0107
+     * (daily_pick decides, a different lineage each day); kept, because v_public_edge carries it.
+     */
     featuredOnHome: boolean('featured_on_home').notNull().default(false),
     /**
      * Journey review P2-10 (ADR 0086): the shared teachers before the branches split, kept once; at

@@ -102,11 +102,12 @@ function clear(a: { x: number; y: number; width: number; height: number }, b: { 
 }
 
 const tabBar = (page: Page) => page.getByRole('navigation', { name: 'Main' });
-/** The living line's rows, once the line (a real public lineage, P1-4) has streamed in. */
-async function lineRows(page: Page) {
-  const rows = page.locator('[data-row]');
-  await expect(rows.first()).toBeVisible();
-  return rows;
+/** The home page's panel of the day (ADR 0107), once it has streamed in over its fallback. */
+async function dailyPanel(page: Page) {
+  const panel = page.getByTestId('home-daily');
+  await expect(panel).toBeVisible();
+  await expect(page.getByTestId('home-daily-loading')).toHaveCount(0);
+  return panel;
 }
 
 test.describe('@M00b phone', () => {
@@ -123,19 +124,16 @@ test.describe('@M00b phone', () => {
     await expect(skip).toBeInViewport();
   });
 
-  test('@M00b the first screen shows the search and Find a school, then the line of a real lineage (P1-4)', async ({ page }) => {
+  test('@M00b the first screen shows the search, the way to the schools and the photo of the day (P1-4, ADR 0107)', async ({ page }) => {
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const limit = (await tabBar(page).boundingBox())!.y;
-    for (const target of [page.locator('[data-home-search]'), page.getByTestId('home-hero-schools')]) {
-      const box = (await target.boundingBox())!;
-      expect(box.y + box.height, 'above the tab bar').toBeLessThanOrEqual(limit);
-    }
-    // The line follows them, from the lineage's recorded root, and each name opens the profile.
-    const rows = await lineRows(page);
-    expect((await page.locator('[data-home-search]').boundingBox())!.y).toBeLessThan((await rows.first().boundingBox())!.y);
-    await expect(rows.first().locator('[data-profile-link]')).toHaveAttribute('href', /^\/people\/demo-/);
-    await expect(page.getByTestId('home-line-explore')).toHaveAttribute('href', /^\/explore\?focus=.+&lineage=/);
+    const search = (await page.locator('[data-home-search]').boundingBox())!;
+    expect(search.y + search.height, 'above the tab bar').toBeLessThanOrEqual(limit);
+    await expect(tabBar(page).getByRole('link', { name: 'Schools' }).filter({ visible: true })).toHaveAttribute('href', '/schools');
+    const photo = (await (await dailyPanel(page)).locator('[data-person-photo]').filter({ visible: true }).first().boundingBox())!;
+    expect(photo.y, 'the photo follows the search').toBeGreaterThan(search.y);
+    expect(photo.y + 100, 'and shows on the first screen').toBeLessThanOrEqual(limit);
   });
 
   test('@M00b a modal sheet opens at half height over a scrim; Expand and Collapse move it', async ({ page }) => {
@@ -502,33 +500,20 @@ test.describe('@M00b phone', () => {
       }
     }
 
-    // The living line: rows do not overlap, and each node sits level with its name.
+    // The panel of the day: every part keeps inside it, and its faces and seals do not overlap.
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    await lineRows(page);
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const rows = [...document.querySelectorAll<HTMLElement>('[data-row]')];
-          const problems: string[] = [];
-          rows.forEach((row, i) => {
-            const box = row.getBoundingClientRect();
-            const next = rows[i + 1]?.getBoundingClientRect();
-            if (next && box.bottom > next.top + 0.5) problems.push(`row ${i} overlaps row ${i + 1}`);
-            const name = row.querySelector('[data-name]')!.getBoundingClientRect();
-            const node = document.querySelector(`[data-node="${i}"]`)!.getBoundingClientRect();
-            const y = node.top + node.height / 2;
-            if (y < name.top - 1 || y > name.bottom + 1) problems.push(`node ${i} at ${y.toFixed(0)}, name ${name.top.toFixed(0)}-${name.bottom.toFixed(0)}`);
-            // The spine keeps to its column, between the year and the name, as the text grows.
-            const year = document.createRange();
-            year.selectNodeContents(row.querySelector('[data-year]')!);
-            if (node.right > name.left - 1) problems.push(`node ${i} (to x ${node.right.toFixed(0)}) runs into the name at x ${name.left.toFixed(0)}`);
-            if (year.getBoundingClientRect().right > node.left + 1) problems.push(`year ${i} runs into node ${i}`);
-          });
-          return problems;
-        }),
-      )
-      .toEqual([]);
+    await dailyPanel(page);
+    const chain = await page.getByTestId('home-daily-chain').filter({ visible: true }).evaluate((ol) => {
+      const outer = ol.getBoundingClientRect();
+      // The parts of the chain: each face, and the seals between them.
+      const boxes = [...ol.querySelectorAll('a, li > [aria-hidden] svg')].map((el) => el.getBoundingClientRect());
+      return {
+        inside: boxes.every((b) => b.left >= outer.left - 1 && b.right <= outer.right + 1),
+        apart: boxes.every((b, i) => boxes.slice(0, i).every((a) => b.left >= a.right - 0.5 || b.top >= a.bottom - 0.5)),
+      };
+    });
+    expect(chain).toEqual({ inside: true, apart: true });
 
     // The tab bar grows with the text, and a peeking sheet rests on it, wherever its top is now:
     // nothing of the sheet covers the tabs, and the top of every icon still hits its tab.
@@ -773,22 +758,17 @@ test('@M00b no text on the home page renders under 11 px, the hall tree included
   }
 });
 
-/** Names broken inside a word, and nodes that do not sit level with their name. */
-function lineProblems(page: Page) {
+/** Names in the home page's daily parts that are broken inside a word. */
+function brokenNames(page: Page) {
   return page.evaluate(() => {
     const out: string[] = [];
-    document.querySelectorAll('[data-row]').forEach((row, i) => {
-      const name = row.querySelector('[data-name]')!;
+    for (const name of document.querySelectorAll('[data-testid="home-daily"] [translate="no"], [data-testid="home-earlier"] [translate="no"]')) {
       const range = document.createRange();
       range.selectNodeContents(name);
       const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
       const words = (name.textContent ?? '').trim().split(/\s+/).length;
       if (lines > words) out.push(`${name.textContent}: ${lines} lines for ${words} words`);
-      const box = name.getBoundingClientRect();
-      const node = document.querySelector(`[data-node="${i}"]`)!.getBoundingClientRect();
-      const y = node.top + node.height / 2;
-      if (y < box.top - 1 || y > box.bottom + 1) out.push(`node ${i} at ${Math.round(y)}, name at ${Math.round(box.top)}-${Math.round(box.bottom)}`);
-    });
+    }
     return out;
   });
 }
@@ -801,43 +781,13 @@ const TABLET_TO_DESKTOP = [
   { width: 1440, height: 900 },
 ];
 
-test('@M00b from tablets to desktop no name in the line breaks inside a word', async ({ page }) => {
+test('@M00b from tablets to desktop no name in the daily parts breaks inside a word', async ({ page }) => {
   for (const viewport of TABLET_TO_DESKTOP) {
     await page.setViewportSize(viewport);
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    await lineRows(page);
-    expect(await lineProblems(page), `${viewport.width}x${viewport.height}`).toEqual([]);
-  }
-});
-
-test('@M00b every row of the line has the same height and its year on the name\'s baseline, from 320 px to desktop', async ({ page }) => {
-  for (const width of [320, 360, 375, 390, 400, 640, 768, 1280, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/');
-    await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    await lineRows(page);
-    const rows = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('[data-row]')].map((row) => {
-        // The first baseline of an element: where a zero-size inline-block at its start sits.
-        const baseline = (el: Element) => {
-          const mark = document.createElement('span');
-          mark.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
-          el.prepend(mark);
-          const y = mark.getBoundingClientRect().top;
-          mark.remove();
-          return y;
-        };
-        return {
-          name: row.querySelector('[data-name]')!.textContent,
-          height: row.getBoundingClientRect().height,
-          shift: baseline(row.querySelector('[data-year]')!) - baseline(row.querySelector('[data-name]')!),
-        };
-      }),
-    );
-    const heights = new Set(rows.map((r) => Math.round(r.height)));
-    expect([...heights], `${width} px: one row height (the server draws the spine for it)`).toEqual([64]);
-    for (const r of rows) expect(Math.abs(r.shift), `${width} px: ${r.name}: year on the name's baseline`).toBeLessThanOrEqual(1);
+    await dailyPanel(page);
+    expect(await brokenNames(page), `${viewport.width}x${viewport.height}`).toEqual([]);
   }
 });
 
@@ -901,13 +851,12 @@ test('@M00b nothing in <main> overflows its box on / and /styleguide, from 320 t
 test.describe('@M00b without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('@M00b the server-drawn spine sits level with every name, from 320 px phones to desktop', async ({ page }) => {
-    for (const viewport of [{ width: 320, height: 640 }, { width: 360, height: 800 }, { width: 390, height: 844 }, ...TABLET_TO_DESKTOP]) {
-      await page.setViewportSize(viewport);
-      await page.goto('/');
-      await page.evaluate(() => document.fonts.ready.then(() => undefined));
-      expect(await lineProblems(page), `${viewport.width}x${viewport.height}`).toEqual([]);
-    }
+  test('@M00b the Sifu of the day is drawn by the server, with a way to the profile and to the lineage', async ({ page }) => {
+    await page.goto('/');
+    const panel = page.getByTestId('home-daily');
+    await expect(panel).toHaveAttribute('data-shown', 'sifu');
+    await expect(panel.getByTestId('home-daily-sifu')).toHaveAttribute('href', /^\/people\/demo-/);
+    await expect(panel.locator('[data-daily="sifu"] [data-person-photo]').first()).toHaveAttribute('src', /^\/api\/photos\//);
   });
 });
 
@@ -933,33 +882,4 @@ test('@M00b the Schools tab is current on the school finder once the page has hy
   for (const other of ['Home', 'Lineage', '(?:Orgs|Organizations)', 'Events']) {
     await expect(links.filter({ hasText: new RegExp(`^\s*${other}\s*$`) })).not.toHaveAttribute('aria-current', 'page');
   }
-});
-
-test('@M00b tracing inks the line in its states over the pencil draft, also under reduced motion', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  const rows = await lineRows(page);
-  const count = await rows.count();
-  expect(count, 'a line of at least three people').toBeGreaterThanOrEqual(3);
-  const ink = page.locator('[data-layer="ink"] [data-state]');
-  await expect(ink).toHaveCount(0);
-  await expect(page.locator('[data-layer="draft"] > *')).toHaveCount(count - 1);
-
-  const third = (await rows.nth(2).locator('[data-name]').textContent())!;
-  // P1-4 (ADR 0078): the name is a link to the profile now, so the row is traced beside it, on its year.
-  await rows.nth(2).getByRole('button').click({ position: { x: 24, y: 16 } });
-  await expect(ink).toHaveCount(2);
-  await expect(page.locator('[data-row] [aria-current="true"]')).toHaveAccessibleName(new RegExp(`^${third}`));
-
-  // Tracing to the newest person inks every link.
-  const last = (await rows.nth(count - 1).locator('[data-name]').textContent())!;
-  await rows.nth(count - 1).getByRole('button').click({ position: { x: 24, y: 16 } });
-  await expect(ink).toHaveCount(count - 1);
-  await expect(page.locator('[data-row] [aria-current="true"]')).toHaveAccessibleName(new RegExp(`^${last}`));
-  await expect(page.locator('#demo-line')).toBeInViewport();
-  const colours = await ink.evaluateAll((els) => els.map((el) => getComputedStyle(el).color));
-  const draft = await page.locator('[data-layer="draft"]').evaluate((el) => getComputedStyle(el).color);
-  for (const colour of colours) expect(colour, 'inked, not the draft tone').not.toBe(draft);
-  // The animations end at full opacity (reduced motion: at once).
-  await expect.poll(() => ink.evaluateAll((els) => els.every((el) => getComputedStyle(el).opacity === '1'))).toBe(true);
 });

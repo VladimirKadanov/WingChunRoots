@@ -1,6 +1,6 @@
 // lineage.home (journey review 2026-11-26, P1-4; ADR 0078): the home page's line of a real public
-// lineage. The chosen lineage wins; without one the rotation takes a different public lineage each
-// day; every step is a public link of that lineage, from its root down, at most eight people; the
+// lineage. The lineage of the day (daily_pick, ADR 0107) wins, or the newest one before it; before
+// any pick the rotation takes a different public lineage each day; every step is a public link of that lineage, from its root down, at most eight people; the
 // read goes through the public views only and carries the tags that drop it.
 // Runs against a throwaway database, seeded with the demo data.
 
@@ -49,7 +49,7 @@ async function publicEdge(teacherId: string, studentId: string, lineageId: strin
 }
 
 describe('lineage.home', () => {
-  it('draws the chosen lineage from its public root down, along public links, at most eight people', async () => {
+  it('draws the lineage of the day from its public root down, along public links, at most eight people', async () => {
     const line = await homeLine();
     expect(line.lineage?.slug).toBe('demo-lineage-a');
     expect(line.people.length).toBeGreaterThanOrEqual(2);
@@ -63,23 +63,23 @@ describe('lineage.home', () => {
     }
     expect(new Set(line.people.map((p) => p.id)).size).toBe(line.people.length);
     expect(cache.tags).toContain('explore-start');
+    expect(cache.tags).toContain('home-picks');
+    const members = await getDb().execute<{ n: number; deep: number }>(sql`
+      SELECT count(*)::int AS n, max(depth)::int + 1 AS deep FROM lineage_membership WHERE lineage_id = ${line.lineage!.id}::uuid`);
+    expect(line.lineage).toMatchObject({ people: members.rows[0]!.n, generations: members.rows[0]!.deep });
     expect(cache.tags).toContain(`lineage:${line.lineage!.id}`);
     for (const p of line.people) expect(cache.tags).toContain(`person:${p.id}`);
   });
 
-  it('without a chosen lineage, rotates through the public lineages by the day', async () => {
-    await getDb().execute(sql`UPDATE lineage SET featured_on_home = false`);
-    try {
-      const day = rotationDay(new Date('2026-11-27T12:00:00Z'));
-      const seen = new Set<string>();
-      for (let d = 0; d < 3; d += 1) seen.add((await homeLine(new Date((day + d) * 86_400_000 + 3_600_000))).lineage!.slug);
-      expect(seen.size).toBeGreaterThan(1);
-    } finally {
-      await getDb().execute(sql`UPDATE lineage SET featured_on_home = true WHERE slug = 'demo-lineage-a'`);
-    }
-  });
+  it('shows the newest pick up to the day, and before any pick rotates through the public lineages', async () => {
+    const tomorrow = new Date(Date.now() + 86_400_000);
+    const yesterday = new Date(Date.now() - 86_400_000);
+    expect((await homeLine(tomorrow)).lineage?.slug).toBe('demo-lineage-a');
+    expect((await homeLine(yesterday)).lineage?.slug).toBe('demo-lineage-b');
 
-  it('allows one chosen lineage at most', async () => {
-    await expect(getDb().execute(sql`UPDATE lineage SET featured_on_home = true WHERE slug = 'demo-lineage-b'`)).rejects.toThrow();
+    const day = rotationDay(new Date('2026-01-27T12:00:00Z'));
+    const seen = new Set<string>();
+    for (let d = 0; d < 3; d += 1) seen.add((await homeLine(new Date((day + d) * 86_400_000 + 3_600_000))).lineage!.slug);
+    expect(seen.size).toBe(3);
   });
 });

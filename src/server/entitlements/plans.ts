@@ -20,7 +20,7 @@ export type AccountType = 'student' | 'sifu';
  * Bump on every change of a plan, a price, a value or an availability, and say what changed in
  * docs/entitlements.md. Returned by the API (plans.catalog.version); /plans does not show it.
  */
-export const PLAN_MATRIX_VERSION = '2026-12-11.1';
+export const PLAN_MATRIX_VERSION = '2026-12-29.1';
 export const PLAN_MATRIX_SOURCE = 'Project specification §3.1, consolidated source matrix';
 
 export interface PlanPrice {
@@ -139,6 +139,7 @@ export const FEATURE_KEYS = [
   'featured_profile',
   'kung_fu_family',
   'supporter_badge',
+  'home_picks',
   'school_business',
   'passport',
   'successor',
@@ -465,6 +466,28 @@ export const FEATURES: readonly FeatureDefinition[] = [
       premium_student: text('Optional badge on your profile', 'Optional badge on your profile'),
       free_sifu: no(),
       pro_sifu: text('Optional badge on your profile', 'Optional badge on your profile'),
+      federation: { source: 'Not applicable', label: 'Not applicable', included: false, neutral: true },
+    },
+  },
+  {
+    key: 'home_picks',
+    source: 'Home page picks',
+    label: 'Sifu and student of the day',
+    // Owner decision 2026-12-29 (docs/adr/0107-home-daily-picks.md): every day the home page features
+    // a Sifu and a student drawn among the public profiles with a photo and a verified link. A plan
+    // that includes this row has PAID_CHANCES chances for every one of a free member, and two days a
+    // week are kept for free members (src/server/services/home-draw.ts). Search order, the lineages
+    // and the reviews still never depend on a plan.
+    availability: 'now',
+    phase: null,
+    enforced: true,
+    upgradeHeading: 'More chances to be the pick of the day with {plan}',
+    note: 'The home page features one Sifu and one student every day, drawn among public profiles with a photo and a verified link. Two days a week are kept for free members. You can leave the draw.',
+    values: {
+      free_student: { source: 'One chance in the daily draw', label: 'One chance in the daily draw', included: false, neutral: true },
+      premium_student: text('Three chances in the daily draw', 'Three chances in the daily draw'),
+      free_sifu: { source: 'One chance in the daily draw', label: 'One chance in the daily draw', included: false, neutral: true },
+      pro_sifu: text('Three chances in the daily draw', 'Three chances in the daily draw'),
       federation: { source: 'Not applicable', label: 'Not applicable', included: false, neutral: true },
     },
   },

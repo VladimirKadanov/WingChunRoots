@@ -1,37 +1,35 @@
-// Home page (M00b, completed in M13; plan §5.5): the mission through a living lineage, the ways in
-// (the search palette, the explorer, the school finder, signing up and in), how verification works
+// Home page (M00b, completed in M13; redesigned 2026-12-29 at the owner's request, ADR 0107): the
+// claim, one search, and the lineage, the Sifu and the student of the day with their photos; then
+// the picks of the days before, the next events, the way in for a new member, how verification works
 // and the lineages on the record. Everything named here comes from the database (owner decision
 // 2026-12-11, ADR 0093): no demo people, halls or labels.
-// The page is prerendered and the same for everyone except its account line, which streams in per
-// request (src/components/home/home-account.tsx): a member gets "Open your dashboard" instead of
-// the sign-up buttons (owner request 2026-11-17).
+// The page is prerendered and the same for everyone; the parts that read stream in per request.
 
-import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
 import { BrandSeal } from '@/components/brand/brand-mark';
 import { HomeAccountLine, VisitorAccountLine } from '@/components/home/home-account';
-import { ArrowRightIcon, BookIcon, LineageIcon, LockIcon, PinIcon } from '@/components/icons';
+import { LockIcon } from '@/components/icons';
 import { ComingUpFallback, HomeComingUp } from '@/components/home/home-coming-up';
-import { HeroFallback, HomeHero } from '@/components/home/home-hero';
+import { DailyFallback, HomeDaily, HomeEarlier } from '@/components/home/daily-picks';
+import { HomeDoors, HomeHero } from '@/components/home/home-hero';
 import { HomeLineages } from '@/components/home/home-lineages';
 import { LegalLinks } from '@/components/legal/legal-links';
 import { LinkStroke, type LinkKind } from '@/components/ink/link-stroke';
 import { Seal } from '@/components/ink/seal';
-import { buttonVariants } from '@/components/ui/button';
 import { linkStyles, type VerificationState } from '@/design/tokens';
 
 const STEPS: { state: VerificationState; text: string }[] = [
   {
     state: 'unconfirmed',
-    text: 'A student names a teacher, or a family account mentions one. The line is drawn in dots until someone confirms it.',
+    text: 'A student names a teacher. The line is drawn in dots until someone confirms it.',
   },
   {
     state: 'under_review',
-    text: 'Certificates, photos or letters are submitted privately. An archivist checks them; the line is broken and carries an hourglass seal.',
+    text: 'An archivist reads certificates, photos or letters in private. The line is broken and carries an hourglass seal.',
   },
   {
     state: 'verified',
-    text: 'The teacher confirms, or the evidence holds up. The line is drawn in solid ink and stamped with a jade seal.',
+    text: 'The teacher confirms, or the evidence holds up. Solid ink, stamped with a jade seal.',
   },
 ];
 
@@ -93,118 +91,43 @@ const HERO = {
       carries its own evidence and its own seal.
     </p>
   ),
-  // P1-4 (ADR 0078): the other thing a visitor comes for, beside the search, on the first screen.
-  actions: (
-    <p className="mt-4">
-      <Link href="/schools" className={buttonVariants({ variant: 'secondary' })} data-testid="home-hero-schools">
-        <PinIcon size={18} />
-        Find a school near you
-      </Link>
-    </p>
-  ),
 };
 
 export default function HomePage() {
   return (
-    <div className="mx-auto max-w-content px-page pt-6 pb-10 md:pt-11 md:pb-14">
-      <Suspense fallback={<HeroFallback {...HERO} />}>
-        <HomeHero {...HERO} />
+    <div data-home-page="" className="mx-auto max-w-content px-page pt-6 pb-10 md:pt-11 md:pb-14">
+      <HomeHero
+        {...HERO}
+        panel={
+          <Suspense fallback={<DailyFallback />}>
+            <HomeDaily />
+          </Suspense>
+        }
+      />
+      <Suspense fallback={null}>
+        <HomeEarlier />
       </Suspense>
-
-      {/* The ways in (plan §5.5). The search is the hero's (LivingLine); this part adds what is on
-          next and a school near you (role replay 2026-11-25, P3-4): one search box on the page. */}
-      <section aria-labelledby="start-heading" className="border-t border-border-subtle py-section md:py-section-desktop">
-        <div className="mb-6 grid max-w-[62ch] gap-2.5">
-          <p className="eyebrow">Start here</p>
-          <h2 id="start-heading" className="font-display text-section">
-            Find a school, an event, your lineage
-          </h2>
-          <p className="text-base text-fg-muted">Only confirmed, public records are shown.</p>
-        </div>
-        <div className="grid max-w-[46rem] grid-cols-[minmax(0,1fr)] gap-8 lg:max-w-none lg:grid-cols-2 lg:gap-12">
-          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">
-            <form action="/schools" method="get" role="search" aria-labelledby="home-school-heading" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-sm border border-border-subtle p-4" data-testid="home-find-school">
-              <h3 id="home-school-heading" className="flex items-center gap-2 font-display text-xl">
-                <PinIcon size={20} className="shrink-0 text-fg-muted" />
-                Find a school
-              </h3>
-              <input type="hidden" name="view" value="list" />
-              <label htmlFor="home-school-near" className="text-sm font-semibold">
-                City or town
-              </label>
-              <div className="flex flex-wrap gap-3">
-                <input
-                  id="home-school-near"
-                  name="near"
-                  type="text"
-                  autoComplete="address-level2"
-                  placeholder="For example, Sofia"
-                  maxLength={100}
-                  className="min-h-12 min-w-0 flex-1 basis-40 rounded-sm border border-border-strong bg-surface-1 px-4 text-field text-fg placeholder:text-fg-subtle hover:border-fg-muted focus-visible:border-fg"
-                />
-                <button type="submit" className={buttonVariants({ variant: 'primary' })}>
-                  Show schools
-                </button>
-              </div>
-              <Link href="/schools" className="link inline-flex min-h-11 items-center gap-1.5 justify-self-start text-sm">
-                Find a school on the map
-                <ArrowRightIcon size={16} />
-              </Link>
-            </form>
-            <Link
-              href="/explore"
-              className="flex min-h-14 items-center gap-3 rounded-sm border border-border-subtle bg-surface-1 px-4 py-3 text-fg transition-colors duration-(--duration-fast) hover:border-fg-muted"
-            >
-              <LineageIcon size={22} className="shrink-0 text-fg-muted" />
-              <span className="grid min-w-0 flex-1">
-                <span className="font-medium">Explore the lineages</span>
-                <span className="text-sm text-fg-muted">The graph and the list of every verified line</span>
-              </span>
-              <ArrowRightIcon size={18} className="shrink-0 text-fg-subtle" />
-            </Link>
-            {/* Owner request 2026-12-27: the Library is a rail item only, so phones reach it from here. */}
-            <Link
-              href="/library"
-              data-testid="home-library"
-              className="flex min-h-14 items-center gap-3 rounded-sm border border-border-subtle bg-surface-1 px-4 py-3 text-fg transition-colors duration-(--duration-fast) hover:border-fg-muted"
-            >
-              <BookIcon size={22} className="shrink-0 text-fg-muted" />
-              <span className="grid min-w-0 flex-1">
-                <span className="font-medium">Library</span>
-                <span className="text-sm text-fg-muted">Books and articles about the people in the lineages</span>
-              </span>
-              <ArrowRightIcon size={18} className="shrink-0 text-fg-subtle" />
-            </Link>
-          </div>
-          <Suspense fallback={<ComingUpFallback />}>
-            <HomeComingUp />
-          </Suspense>
-        </div>
-        <div className="mt-8 max-w-[46rem]">
-          <Suspense fallback={<VisitorAccountLine />}>
-            <HomeAccountLine />
-          </Suspense>
-        </div>
+      <Suspense fallback={<ComingUpFallback />}>
+        <HomeComingUp />
+      </Suspense>
+      {/* From 1280 px the same ways in stand beside the panel (HomeHero). */}
+      <section aria-labelledby="around-heading" className="border-t border-border-subtle py-section md:py-section-desktop xl:hidden">
+        <h2 id="around-heading" className="mb-5 font-display text-section">
+          Look around
+        </h2>
+        <HomeDoors />
       </section>
+      <Suspense fallback={<VisitorAccountLine />}>
+        <HomeAccountLine />
+      </Suspense>
 
       {/* A size container: the marks lay out by the section's width, not the window's (the rail
           takes 232 px from 768 px), see Mark. */}
       <section aria-labelledby="how-heading" className="@container/how border-t border-border-subtle py-section md:py-section-desktop">
-        <div className="mb-6 grid max-w-[62ch] gap-2.5">
-          <p className="eyebrow">Verification</p>
-          <h2 id="how-heading" className="font-display text-section">
-            How a link earns its seal
-          </h2>
-          <p className="text-base text-fg-muted">
-            Every teacher–student link is checked on its own. Its state is drawn into the line, stamped with a seal and named in
-            words, so it never depends on colour.
-          </p>
-        </div>
-
-        <p id="how-path" className="eyebrow mb-2">
-          The path to a seal
-        </p>
-        <ol aria-labelledby="how-path" className="grid grid-cols-[minmax(0,1fr)] marks-cols:grid-cols-3 marks-cols:gap-x-8">
+        <h2 id="how-heading" className="mb-5 font-display text-section">
+          How a link earns its seal
+        </h2>
+        <ol className="grid grid-cols-[minmax(0,1fr)] marks-cols:grid-cols-3 marks-cols:gap-x-8">
           {STEPS.map((step, i) => {
             const style = linkStyles[step.state];
             return (
@@ -229,29 +152,29 @@ export default function HomePage() {
           })}
         </ol>
 
-        <p id="how-other" className="eyebrow mt-8 mb-2">
-          Other marks on the line
-        </p>
-        <ul aria-labelledby="how-other" className="grid grid-cols-[minmax(0,1fr)] marks-cols:grid-cols-3 marks-cols:gap-x-8">
-          {OTHER_MARKS.map((mark) => (
-            <Mark
-              key={mark.kind}
-              art={
-                mark.kind === 'private' ? (
-                  <LockIcon size={26} className="text-fg" />
-                ) : (
-                  <>
-                    <LinkStroke kind={mark.kind} />
-                    <Seal kind={linkStyles[mark.kind].seal} size={26} />
-                  </>
-                )
-              }
-              title={mark.title}
-            >
-              {mark.text}
-            </Mark>
-          ))}
-        </ul>
+        <details className="mt-4">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center text-ui font-semibold underline decoration-border-strong underline-offset-4 hover:decoration-current">Other marks on the line</summary>
+          <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] marks-cols:grid-cols-3 marks-cols:gap-x-8">
+            {OTHER_MARKS.map((mark) => (
+              <Mark
+                key={mark.kind}
+                art={
+                  mark.kind === 'private' ? (
+                    <LockIcon size={26} className="text-fg" />
+                  ) : (
+                    <>
+                      <LinkStroke kind={mark.kind} />
+                      <Seal kind={linkStyles[mark.kind].seal} size={26} />
+                    </>
+                  )
+                }
+                title={mark.title}
+              >
+                {mark.text}
+              </Mark>
+            ))}
+          </ul>
+        </details>
       </section>
 
       {/* Owner decision 2026-12-11 (ADR 0093): the lineages the database holds, no demo hall. */}

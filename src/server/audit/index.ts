@@ -40,6 +40,7 @@ export type AuditAction =
   | 'person.links'
   | 'person.link_remove'
   | 'person.supporter_badge'
+  | 'person.home_picks'
   | 'person.videos'
   | 'person.part_add'
   | 'person.part_end'

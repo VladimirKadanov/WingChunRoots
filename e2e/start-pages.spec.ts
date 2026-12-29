@@ -1,6 +1,6 @@
 /**
- * Role replay 2026-11-25, P3-4 and P3-6: the home page keeps one search box and adds "Coming up"
- * (the next three public events) and "Find a school" with a city field; the explorer's start page
+ * Role replay 2026-11-25, P3-4 and P3-6: the home page has one search box and "Coming up" (the
+ * next three public events), and from ADR 0107 one way each to the schools, lineages and library; the explorer's start page
  * has the search on top and its lineages as cards with the root and the size. Fictional demo data
  * only (D20).
  */
@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './helpers/ui';
 
-test('@nav the home page has one search box, the next three events and a school search by city (P3-4)', async ({ page }) => {
+test('@nav the home page has one search box, the next three events and the ways to the schools, the lineages and the library (P3-4, ADR 0107)', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('[data-home-search]').filter({ visible: true })).toHaveCount(1);
 
@@ -24,12 +24,9 @@ test('@nav the home page has one search box, the next three events and a school 
   for (const row of await rows.all()) await expect(row).not.toHaveAttribute('data-slug', 'demo-past-seminar-athens');
   await expect(comingUp.getByRole('link', { name: 'All events' })).toHaveAttribute('href', '/events');
 
-  const finder = page.getByTestId('home-find-school');
-  await expect(finder.getByRole('link', { name: 'Find a school on the map' })).toHaveAttribute('href', '/schools');
-  await finder.getByLabel('City or town').fill('Sofia');
-  await finder.getByRole('button', { name: 'Show schools' }).click();
-  await page.waitForURL((url) => url.pathname === '/schools' && url.searchParams.get('near') === 'Sofia' && url.searchParams.get('view') === 'list');
-  await expect(page.getByTestId('near-missing')).toHaveCount(0);
+  for (const [id, href] of [['home-hero-schools', '/schools'], ['home-explore', '/explore'], ['home-library', '/library']] as const) {
+    await expect(page.getByTestId(id).filter({ visible: true })).toHaveAttribute('href', href);
+  }
 });
 
 test('@nav the home page passes axe with the new start section', async ({ page }) => {

@@ -925,6 +925,10 @@ const ROWS: Row[] = [
     },
     expect: staffOnly({ moderator: 'ok', archivist: 'ok', admin: 'ok' }),
   },
+  // ADR 0107: the home page's picks of the day, and the member's own choice to be in the draw (any plan).
+  { path: 'home.picks', make: noInput, expect: everyone },
+  { path: 'profile.homePicks', make: async () => ({ owner: await actor('home-picks-own'), input: undefined }), expect: { ...signedInOnly, owner: 'ok', member: 'ok' } },
+  { path: 'profile.setHomePicks', make: async () => ({ owner: await actor('home-picks-set'), input: { join: false } }), expect: { ...signedInOnly, owner: 'ok', member: 'ok' } },
   // ADR 0049: the Supporter badge. The own choice for every account with a profile; showing it needs the plan.
   { path: 'profile.supporter', make: async () => ({ owner: await actor('supporter-own'), input: undefined }), expect: { ...signedInOnly, owner: 'ok', member: 'ok' } },
   {
@@ -3486,6 +3490,7 @@ const ACTIONS: { action: string; row: string; form: FormFrom; roles: Who[]; call
     form: (i) => ({ id: String(i.id), reason: String(i.reason), slug: 'demo-matrix' }),
     roles: ['anonymous', 'member', 'moderator', 'adminNo2fa', 'admin'],
   },
+  { action: 'src/app/dashboard/profile/actions.ts#saveHomePicksAction', row: 'profile.setHomePicks', form: () => ({ join: 'on' }), roles: ['anonymous', 'member', 'owner'] },
   { action: 'src/app/dashboard/profile/actions.ts#saveSupporterAction', row: 'profile.setSupporter', form: () => ({ show: 'on' }), roles: ['anonymous', 'member', 'owner'] },
   { action: 'src/app/dashboard/family/actions.ts#followAction', row: 'follows.add', form: (i) => ({ slug: String(i.slug) }), roles: ['anonymous', 'member', 'owner'] },
   { action: 'src/app/dashboard/family/actions.ts#unfollowAction', row: 'follows.remove', form: (i) => ({ slug: String(i.slug) }), roles: ['anonymous', 'member'] },

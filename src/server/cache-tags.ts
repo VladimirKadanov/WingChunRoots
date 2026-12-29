@@ -5,6 +5,8 @@ export const personTag = (personId: string) => `person:${personId}`;
 export const lineageTag = (id: string) => `lineage:${id}`;
 /** The derived lineage_membership rows of one lineage: the only tag the worker revalidates (M09). */
 export const lineageMembershipTag = (lineageId: string) => `lineage-membership:${lineageId}`;
+/** ADR 0107: the home page's picks of the day; dropped by the worker after a draw. */
+export const HOME_PICKS_TAG = 'home-picks';
 export const EXPLORE_START_TAG = 'explore-start';
 /**
  * Every public answer about schools (M11): the finder's list and the school pages. Dropped by any

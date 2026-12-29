@@ -831,6 +831,8 @@ async function eraseInTransaction(tx: Transaction, request: ErasureRequest, file
         // ADR 0044: the owner's choice to be listed on a school's page goes with the account.
         schoolListing: false,
         supporterBadge: false,
+        // ADR 0107: back to the default; without an account and a photo the record is never drawn.
+        homePicks: true,
         updatedAt: now,
       })
       .where(eq(person.id, own.id));

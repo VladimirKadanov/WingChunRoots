@@ -424,7 +424,8 @@ import { exploreStartSchema } from '../dto/explore';
 import { exploreStart } from '../services/explore-start';
 import { homeLine } from '../services/home-line';
 import { reportMissingLineage, reportMissingLineageInput } from '../services/lineage-missing';
-import { homeLineSchema } from '../dto/home';
+import { homeLineSchema, homePicksSchema } from '../dto/home';
+import { homePicks, myHomePicks, setHomePicks, setHomePicksInput } from '../services/home-picks';
 import {
   ancestorsInput,
   egoInput,
@@ -601,6 +602,14 @@ export const router = {
       .route({ method: 'POST', path: '/profile/videos/remove', summary: 'Remove one profile video with a reason its owner is sent (staff with a verified second factor); audited' })
       .input(removeProfileVideoInput)
       .handler(({ context, input }) => removeProfileVideo(context.principal, input, context.meta)),
+    // ADR 0107: whether the member may be picked as the home page's Sifu or student of the day.
+    homePicks: signedIn
+      .route({ method: 'GET', path: '/profile/home-picks', summary: "The account's own choice to be in the home page's daily draw, and whether the profile can be drawn now" })
+      .handler(({ context }) => myHomePicks(context.principal)),
+    setHomePicks: signedIn
+      .route({ method: 'POST', path: '/profile/home-picks/set', summary: "Join or leave the home page's daily draw, on any plan; audited" })
+      .input(setHomePicksInput)
+      .handler(({ context, input }) => setHomePicks(context.principal, input, context.meta)),
     // ADR 0049: the Supporter badge, off until the member switches it on.
     supporter: signedIn
       .route({ method: 'GET', path: '/profile/supporter', summary: "The account's own choice to show the Supporter badge, and whether its plan includes it" })
@@ -670,6 +679,13 @@ export const router = {
   },
   // M04: the public lineage reads (plan §6.3). Anonymous callers get the public graph; a signed-in
   // participant also gets their own involved_only relationships, marked (DEFAULT D03).
+  home: {
+    // ADR 0107: the people of the day on the home page; the lineage of the day is lineage.home.
+    picks: base
+      .route({ method: 'GET', path: '/home/picks', summary: 'The Sifu and the student of the day on the home page, and the picks of the days before' })
+      .output(homePicksSchema)
+      .handler(() => homePicks()),
+  },
   lineage: {
     ego: base
       .route({ method: 'GET', path: '/lineage/ego', summary: 'Ego network of a person: teachers up, students down, capped' })
@@ -698,7 +714,7 @@ export const router = {
       .handler(({ context }) => exploreStart(context.meta)),
     // Journey review 2026-11-26 (P1-4, ADR 0078): the home page's line of a real public lineage.
     home: base
-      .route({ method: 'GET', path: '/lineage/home', summary: "The home page's line: the chosen public lineage, or today's in the rotation, from its root down" })
+      .route({ method: 'GET', path: '/lineage/home', summary: "The lineage of the day on the home page, from its root down, with its public counts" })
       .output(homeLineSchema)
       .handler(() => homeLine()),
     // Journey review 2026-11-26 (P2-2): "My lineage is not listed" tells the archivists.

@@ -4,6 +4,7 @@
 // by a thin Server Action (./actions.ts). Records kept by the archive are corrected by archivists
 // (M10a). ADR 0047: the links of a featured profile (profile.links, profile.setLinks) below the
 // editor; ADR 0050: the videos (profile.videos, profile.setVideos); ADR 0049: the Supporter badge choice (profile.supporter, profile.setSupporter) below them;
+// ADR 0107: the home page's daily draw (profile.homePicks, profile.setHomePicks);
 // ADR 0100: the books and articles (profile.bibliography, bibliography.*), free for every account. Reads the session: rendered per request.
 
 import type { Metadata } from 'next';
@@ -25,10 +26,11 @@ import { readFormResult } from '@/server/forms/flash';
 import { pageRead } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
 import { addProfileWorkAction, saveProfileWorkAction, tieProfileWorkAction, untieProfileWorkAction } from './actions';
-import { PROFILE_LINKS_FORM, PROFILE_SUPPORTER_FORM, PROFILE_VIDEOS_FORM, PROFILE_WORKS_PREFIX } from './form-ids';
+import { PROFILE_HOME_PICKS_FORM, PROFILE_LINKS_FORM, PROFILE_SUPPORTER_FORM, PROFILE_VIDEOS_FORM, PROFILE_WORKS_PREFIX } from './form-ids';
 import { LinksForm } from './links-form';
 import { ProfileEditor } from './profile-editor';
 import { SupporterForm } from './supporter-form';
+import { HomePicksForm } from './home-picks-form';
 import { VideosForm } from './videos-form';
 
 export const instant = false;
@@ -87,7 +89,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
 
   const { profile, options } = view;
   const worksQuery = typeof query[SEARCH_PARAM] === 'string' ? query[SEARCH_PARAM].slice(0, 200) : '';
-  const [links, linksResult, supporter, supporterResult, videos, videosResult, works] = await Promise.all([
+  const [links, linksResult, supporter, supporterResult, videos, videosResult, works, homePicks, homePicksResult] = await Promise.all([
     pageRead(client.profile.links()),
     readFormResult(PROFILE_LINKS_FORM, query.outcome),
     pageRead(client.profile.supporter()),
@@ -95,6 +97,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
     pageRead(client.profile.videos()),
     readFormResult(PROFILE_VIDEOS_FORM, query.outcome),
     pageRead(client.profile.bibliography()),
+    pageRead(client.profile.homePicks()),
+    readFormResult(PROFILE_HOME_PICKS_FORM, query.outcome),
   ]);
   const worksHits = works && worksQuery.trim() ? ((await pageRead(client.bibliography.search({ q: worksQuery, personId: works.personId })))?.hits ?? []) : null;
   const worksStates = new Map<string, FormState>();
@@ -173,6 +177,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
               done={worksDone}
               headingClassName="font-display text-section"
             />
+          </div>
+        ) : null}
+        {homePicks ? (
+          <div className="mt-10 border-t border-border-subtle pt-8">
+            <HomePicksForm join={homePicks.join} ready={homePicks.ready} initial={homePicksResult} />
           </div>
         ) : null}
         {supporter && (supporter.allowed || supporter.show) ? (

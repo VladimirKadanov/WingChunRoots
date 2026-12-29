@@ -48,7 +48,7 @@ export const option = (page: Page, text: string | RegExp) => palette(page).getBy
 /** Opens the palette with Ctrl/⌘+K once the page's shell has hydrated. */
 export async function openPalette(page: Page): Promise<void> {
   // The field is drawn by the server; Ctrl/⌘+K works once its island has hydrated.
-  await expect(page.locator('[data-search-field]').filter({ visible: true })).toBeVisible();
+  await expect(page.locator('[data-search-field], [data-home-search]').filter({ visible: true })).toBeVisible();
   await expect(async () => {
     await page.keyboard.press('ControlOrMeta+k');
     await expect(searchInput(page)).toBeVisible({ timeout: 2_000 });

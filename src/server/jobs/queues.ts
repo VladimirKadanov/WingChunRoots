@@ -54,6 +54,11 @@ export const QUEUE = {
    * delete the unused ones (src/server/jobs/video-thumbnails.ts).
    */
   videosThumbnails: 'videos.thumbnails',
+  /**
+   * ADR 0107: on start and every hour, the home page's lineage, Sifu and student of the day
+   * (src/server/jobs/home-picks.ts): draws what is missing and replaces who may no longer be shown.
+   */
+  homePicks: 'home.picks',
 } as const;
 
 export type QueueName = (typeof QUEUE)[keyof typeof QUEUE];
@@ -106,6 +111,7 @@ export interface JobData {
   [QUEUE.billingGrace]: Record<string, never>;
   [QUEUE.familyDigest]: Record<string, never>;
   [QUEUE.videosThumbnails]: Record<string, never>;
+  [QUEUE.homePicks]: Record<string, never>;
 }
 
 /** Options of a queue; policy and partition stay at their defaults (standard, shared job table). */
@@ -156,6 +162,8 @@ export const QUEUE_OPTIONS: ReadonlyArray<readonly [QueueName, QueueOptions]> = 
   [QUEUE.familyDigest, { retryLimit: 3, retryDelay: 60, retryBackoff: true, retryDelayMax: 900, expireInSeconds: 600, deleteAfterSeconds: 7 * DAY }],
   // ADR 0102: at most 20 videos a pass, each request bounded to 8 s; idempotent by the stored rows.
   [QUEUE.videosThumbnails, { retryLimit: 3, retryDelay: 30, retryBackoff: true, retryDelayMax: 600, expireInSeconds: 600, deleteAfterSeconds: DAY }],
+  // ADR 0107: three rows a day; idempotent by the day and the slot.
+  [QUEUE.homePicks, { retryLimit: 3, retryDelay: 30, retryBackoff: true, retryDelayMax: 600, expireInSeconds: 300, deleteAfterSeconds: DAY }],
 ];
 
 /** Recurring jobs: cron in UTC. */
@@ -172,6 +180,8 @@ export const SCHEDULES: ReadonlyArray<{ queue: QueueName; cron: string }> = [
   { queue: QUEUE.familyDigest, cron: '13 7 * * 1' },
   // ADR 0102: hourly at :52, the thumbnails still missing or no longer used.
   { queue: QUEUE.videosThumbnails, cron: '52 * * * *' },
+  // ADR 0107: hourly at :01, so a new day's picks are there a minute after midnight UTC.
+  { queue: QUEUE.homePicks, cron: '1 * * * *' },
 ];
 
 /**

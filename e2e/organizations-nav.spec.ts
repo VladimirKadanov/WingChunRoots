@@ -50,7 +50,7 @@ test('@nav the Library is a rail item on computers and is reached from the home 
   const item = nav.getByRole('link', { name: 'Library', exact: true }).filter({ visible: true });
   if (phone) {
     await expect(item).toHaveCount(0);
-    await page.getByTestId('home-library').click();
+    await page.getByTestId('home-library').filter({ visible: true }).click();
   } else {
     await expect(item).toHaveAttribute('href', '/library');
     await item.click();
