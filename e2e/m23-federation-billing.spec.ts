@@ -315,8 +315,12 @@ test('@M23 downstream independence: a member student keeps Premium Student when 
     const clock = await signedIn(browser, 'admin');
     try {
       await clock.page.goto(`/admin/billing/${subscriptionId}`);
+      // The answer first, then the label gone: a move that ends the subscription also takes the whole
+      // clock off the page, so its text cannot be read from it.
+      const moved = clock.page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname.startsWith('/admin/billing/'));
       await visible(clock.page.getByTestId('test-clock')).getByRole('button', { name: 'Move to the end of the period' }).click();
-      await expect(visible(clock.page.getByTestId('test-clock'))).not.toContainText('Moving the test clock');
+      await moved;
+      await expect(clock.page.getByText('Moving the test clock')).toHaveCount(0);
     } finally {
       await clock.context.close();
     }
