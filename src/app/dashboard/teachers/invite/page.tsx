@@ -16,9 +16,9 @@ import { randomUUID } from 'node:crypto';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import Link from 'next/link';
-import { type ReactNode, Suspense } from 'react';
+import type { ReactNode } from 'react';
 
-import { ChecklistLink } from '@/components/account/checklist-return';
+import { ChecklistLink, loadChecklist } from '@/components/account/checklist-return';
 import { LoadError } from '@/components/account/load-error';
 import { REVIEW_LOAD_ERRORS } from '@/components/account/review-load-error-text';
 import { PageRedirect } from '@/components/account/page-redirect';
@@ -66,9 +66,7 @@ function Shell({ children }: { children: ReactNode }) {
               Your teachers
             </Link>
           </p>
-          <Suspense fallback={null}>
-            <ChecklistLink />
-          </Suspense>
+          <ChecklistLink />
         </div>
         <h1 className="mt-2 font-display text-feature">Invite your teacher to claim this profile</h1>
         <div className="mt-3 max-w-[60ch] text-ui text-fg-muted">
@@ -93,6 +91,8 @@ export default async function InviteTeacherPage({ searchParams }: { searchParams
   if (guard.redirectTo) return <PageRedirect to={guard.redirectTo} />;
   if (guard.forbidden) return <PageRedirect to="/sign-in" />;
   const client = serverClient(await headers(), guard.principal);
+  // Started beside the page's own reads: the heading's ChecklistLink then comes with the page, never after it.
+  void loadChecklist();
 
   if (relationshipId) {
     const read = await pageRead(orMissing(client.relationships.get({ id: relationshipId })));

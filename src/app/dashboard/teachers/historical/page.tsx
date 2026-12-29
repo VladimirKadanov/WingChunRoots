@@ -16,9 +16,9 @@ import { randomUUID } from 'node:crypto';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import Link from 'next/link';
-import { type ReactNode, Suspense } from 'react';
+import type { ReactNode } from 'react';
 
-import { ChecklistLink } from '@/components/account/checklist-return';
+import { ChecklistLink, loadChecklist } from '@/components/account/checklist-return';
 import { LoadError } from '@/components/account/load-error';
 import { REVIEW_LOAD_ERRORS } from '@/components/account/review-load-error-text';
 import { PageRedirect } from '@/components/account/page-redirect';
@@ -68,9 +68,7 @@ function Shell({ children }: { children: ReactNode }) {
               Your teachers
             </Link>
           </p>
-          <Suspense fallback={null}>
-            <ChecklistLink />
-          </Suspense>
+          <ChecklistLink />
         </div>
         <h1 className="mt-2 font-display text-feature">Name a historical teacher</h1>
         <div className="mt-3 max-w-[60ch] text-ui text-fg-muted">
@@ -99,6 +97,8 @@ export default async function HistoricalTeacherPage({ searchParams }: { searchPa
   const slug = SLUG.test(one(query.teacher)) ? one(query.teacher) : null;
   const q = one(query.q).trim().slice(0, 100);
   const client = serverClient(await headers(), guard.principal);
+  // Started beside the page's own reads: the heading's ChecklistLink then comes with the page, never after it.
+  void loadChecklist();
   const loaded = await pageRead(
     Promise.all([
       client.relationships.options(),

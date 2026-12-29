@@ -16,10 +16,10 @@ import { randomUUID } from 'node:crypto';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import Link from 'next/link';
-import { type ReactNode, Suspense } from 'react';
+import type { ReactNode } from 'react';
 
 import { HowThisWorks } from '@/components/account/how-this-works';
-import { ChecklistLink } from '@/components/account/checklist-return';
+import { ChecklistLink, loadChecklist } from '@/components/account/checklist-return';
 import { LoadError } from '@/components/account/load-error';
 import { NEW_TEACHER_LOAD_ERROR } from '@/components/account/load-errors/new-teacher';
 import { PageRedirect } from '@/components/account/page-redirect';
@@ -88,9 +88,7 @@ function Shell({ children, lead }: { children: ReactNode; lead: ReactNode }) {
               Your teachers
             </Link>
           </p>
-          <Suspense fallback={null}>
-            <ChecklistLink />
-          </Suspense>
+          <ChecklistLink />
         </div>
         <h1 className="mt-2 font-display text-feature">Name a teacher</h1>
         <div className="mt-3 max-w-[60ch] text-ui text-fg-muted">{lead}</div>
@@ -115,6 +113,8 @@ export default async function NewTeacherPage({ searchParams }: { searchParams: S
   const teacherSlug = !resubmitId && SLUG.test(one(query.teacher)) ? one(query.teacher) : null;
   const q = resubmitId ? '' : one(query.q).trim().slice(0, 100);
   const client = serverClient(await headers(), guard.principal);
+  // Started beside the page's own reads: the heading's ChecklistLink then comes with the page, never after it.
+  void loadChecklist();
   const retryHref = resubmitId ? `${PAGE}?resubmit=${resubmitId}` : PAGE;
   const loaded = await pageRead(
     Promise.all([
