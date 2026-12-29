@@ -1,6 +1,6 @@
 // Who is signed in, on every page (owner request 2026-11-17, docs/adr/0035-control-panel.md): a
 // visitor without a session sees "Sign in" and "Create account"; a signed-in account sees its
-// initials (and, in the side rail, its name) that open the account menu. It reads the session, so
+// profile photo or, without one, its initials (and, in the side rail, its name) that open the account menu. It reads the session, so
 // the shell renders it inside <Suspense> with AccountSlot as the fallback, which keeps the same
 // room so nothing moves when it streams in (CLS). Never cached: per request, own data only.
 
@@ -94,6 +94,7 @@ export async function AccountEntry({ variant }: { variant: AccountVariant }) {
           displayName: menu.displayName,
           lang: menu.lang,
           initials: menu.initials,
+          photo: menu.photo?.small ?? null,
           email: menu.email,
           roleLabel: menu.roleLabel,
           staff: menu.staff,
