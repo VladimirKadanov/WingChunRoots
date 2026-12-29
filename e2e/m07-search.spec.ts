@@ -74,31 +74,26 @@ test('@M07 Ctrl+K opens the palette and the query "Тестов" finds demo-lati
   await expect(option(page, 'Ivan Testov')).toBeVisible();
 });
 
-test('@M07 a "Try" name on the home page opens the palette with it searched over everyone', async ({ page }) => {
+test('@M07 the home page has one search, its own: it finds a person, and the next opening starts empty (ADR 0107)', async ({ page }) => {
   await page.goto('/');
-  // ADR 0093: the examples are names of the line on screen, read from the database (the fixed
-  // demo names are gone). Each one, in Latin letters or in its own script, finds its person.
-  const examples = page.getByTestId('home-try').getByRole('button');
-  await expect(examples.first()).toBeVisible();
-  const terms = (await examples.allTextContents()).map((term) => term.trim());
-  expect(terms.length).toBeGreaterThan(0);
-  for (const term of terms.slice(0, -1)) {
-    await page.getByTestId('home-try').getByRole('button', { name: term, exact: true }).click();
-    await expect(searchInput(page)).toHaveValue(term);
-    await expect(palette(page).getByRole('option').first()).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(palette(page)).toBeHidden();
-  }
-  const term = terms.at(-1)!;
-  await page.getByTestId('home-try').getByRole('button', { name: term, exact: true }).click();
-  await expect(palette(page)).toBeVisible();
-  await expect(searchInput(page)).toHaveValue(term);
-  await expect(option(page, term).first()).toBeVisible();
-  // The next opening starts empty again.
+  const home = page.locator('[data-home-search]').filter({ visible: true });
+  await expect(home).toHaveCount(1);
+  await expect(page.locator('[data-search-field]').filter({ visible: true })).toHaveCount(0);
+  await expect(async () => {
+    await home.click();
+    await expect(searchInput(page)).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await search(page, '蘇晴嵐');
+  await expect(option(page, 'So Ching Laam').first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(palette(page)).toBeHidden();
   await openPalette(page);
   await expect(searchInput(page)).toHaveValue('');
+  await page.keyboard.press('Escape');
+  // Every other page keeps the shell's field, also after leaving the home page without a reload.
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Schools' }).filter({ visible: true }).click();
+  await page.waitForURL((url) => url.pathname === '/schools');
+  await expect(page.locator('[data-search-field]').filter({ visible: true })).toHaveCount(1);
 });
 
 test('@M07 a Jyutping query finds demo-cjk-name and shows its stored name', async ({ page }) => {
@@ -268,7 +263,7 @@ test('@M07 search results contain only public persons and no private fields', as
 
 test('@M07 pressing "/" with focus outside the graph does not open the palette', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('[data-search-field]').filter({ visible: true })).toBeVisible();
+  await expect(page.locator('[data-search-field], [data-home-search]').filter({ visible: true })).toBeVisible();
   await page.getByRole('heading', { level: 1 }).click();
   await page.keyboard.press('/');
   await page.waitForTimeout(500);
@@ -280,7 +275,7 @@ test('@M07 pressing "/" with focus outside the graph does not open the palette',
 
 test('@M07 Ctrl+K opens the palette on a Cyrillic keyboard layout too (the physical K key)', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('[data-search-field]').filter({ visible: true })).toBeVisible();
+  await expect(page.locator('[data-search-field], [data-home-search]').filter({ visible: true })).toBeVisible();
   // With a Bulgarian layout the key reports its own letter; Playwright's keyboard has no layouts.
   await expect(async () => {
     const prevented = await page.evaluate(
@@ -900,7 +895,7 @@ test.describe('on a phone', () => {
 
   test('@M07 at 390x844 the palette opens full screen and a result can be chosen by touch', async ({ page }) => {
     await page.goto('/');
-    const field = page.locator('[data-search-field="bar"]');
+    const field = page.locator('[data-search-field], [data-home-search]').filter({ visible: true });
     await expect(field).toBeVisible();
     await expect(async () => {
       await field.tap();
@@ -925,7 +920,7 @@ test.describe('on a phone', () => {
     await noClickAfterCancelledTouchPress(page);
     await page.addInitScript(() => window.localStorage.setItem('wcr.recent-searches', JSON.stringify(['So Ching Laam'])));
     await page.goto('/');
-    const field = page.locator('[data-search-field="bar"]');
+    const field = page.locator('[data-search-field], [data-home-search]').filter({ visible: true });
     await expect(field).toBeVisible();
     await expect(async () => {
       await field.tap();
@@ -975,7 +970,7 @@ test.describe('on a phone in landscape', () => {
 
   test('@M07 at 844x390 the palette still fills the screen and shows no keyboard hints', async ({ page }) => {
     await page.goto('/');
-    const field = page.locator('[data-search-field]').filter({ visible: true });
+    const field = page.locator('[data-search-field], [data-home-search]').filter({ visible: true });
     await expect(field).toBeVisible();
     await expect(async () => {
       await field.tap();

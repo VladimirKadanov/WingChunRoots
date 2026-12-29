@@ -20,7 +20,7 @@ import { invalidatePublic, personTag } from '@/server/cache';
 import { formResult, keepFormResult } from '@/server/forms/flash';
 import { formStateFromFailure, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
-import { PROFILE_LINKS_FORM, PROFILE_SUPPORTER_FORM, PROFILE_VIDEOS_FORM, PROFILE_WORKS_PREFIX } from './form-ids';
+import { PROFILE_HOME_PICKS_FORM, PROFILE_LINKS_FORM, PROFILE_SUPPORTER_FORM, PROFILE_VIDEOS_FORM, PROFILE_WORKS_PREFIX } from './form-ids';
 
 const LINK_ROWS = 5;
 
@@ -115,6 +115,24 @@ export async function saveSupporterAction(_previous: FormState, form: FormData):
     if (rpcErrorCode(error) === 'UNAUTHORIZED') redirect('/sign-in?next=%2Fdashboard%2Fprofile');
     if (rpcErrorCode(error) === 'NOT_FOUND') redirect('/onboarding');
     state = formStateFromFailure(error, { show: show ? 'on' : '' });
+  }
+  await keepFormResult(place, state);
+}
+
+/** "Save" of the home page's daily draw (profile.setHomePicks; bound to IDLE by its Server Component form). ADR 0107. */
+export async function saveHomePicksAction(_previous: FormState, form: FormData): Promise<void> {
+  const join = form.get('join') === 'on';
+  const place = { form: PROFILE_HOME_PICKS_FORM, page: '/dashboard/profile', anchor: `${PROFILE_HOME_PICKS_FORM}-message` };
+  let state: FormState;
+  try {
+    const result = await serverClient(await headers(), await getRequestPrincipal()).profile.setHomePicks({ join });
+    refresh();
+    state = { status: 'done', message: result.join ? 'You are in the daily draw.' : 'You have left the daily draw. The home page does not show you.' };
+  } catch (error) {
+    unstable_rethrow(error);
+    if (rpcErrorCode(error) === 'UNAUTHORIZED') redirect('/sign-in?next=%2Fdashboard%2Fprofile');
+    if (rpcErrorCode(error) === 'NOT_FOUND') redirect('/onboarding');
+    state = formStateFromFailure(error, { join: join ? 'on' : '' });
   }
   await keepFormResult(place, state);
 }

@@ -317,8 +317,7 @@ class Builder {
       name: `Demo Lineage ${key.toUpperCase()}`,
       rootPersonId: null,
       description: `${FICTIONAL_MARK}: a made-up lineage for tests and the local pilot.`,
-      // P1-4 (ADR 0078): lineage A is the one the home page draws, so the page is the same every day.
-      featuredOnHome: key === 'a',
+      featuredOnHome: false,
       commonRoots: false,
       createdAt: at,
       updatedAt: at,
@@ -366,6 +365,7 @@ class Builder {
       identityHoldAt: null,
       schoolListing: false,
       supporterBadge: false,
+      homePicks: true,
       createdAt: at,
       updatedAt: at,
       deletedAt: null,

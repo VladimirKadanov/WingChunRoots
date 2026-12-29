@@ -15,6 +15,7 @@ import { getPublicDb } from '../db';
 import { type ExploreStartDto, toPublicExploreStart } from '../dto/explore';
 import { failOnce } from '../faults';
 import type { RequestMeta } from './context';
+import { photoDto } from './photo-refs';
 
 interface Row extends Record<string, unknown> {
   id: string;
@@ -23,6 +24,8 @@ interface Row extends Record<string, unknown> {
   root_id: string;
   root_slug: string;
   root_name: string;
+  photo_id: string | null;
+  photo_sha256: string | null;
   people: number;
   common_roots: boolean;
 }
@@ -32,7 +35,7 @@ async function cachedExploreStart(): Promise<ExploreStartDto> {
   cacheLife('hours');
   const result = await getPublicDb().execute<Row>(sql`
     SELECT l.lineage_id AS id, l.lineage_slug AS slug, l.lineage_name AS name, l.lineage_common_roots AS common_roots,
-           p.id AS root_id, p.slug AS root_slug, p.display_name AS root_name,
+           p.id AS root_id, p.slug AS root_slug, p.display_name AS root_name, p.photo_id::text AS photo_id, p.photo_sha256,
            (SELECT count(*)::int FROM (
               SELECT e2.student_person_id AS pid FROM v_public_edge e2 WHERE e2.lineage_id = l.lineage_id
               UNION SELECT e3.teacher_person_id FROM v_public_edge e3 WHERE e3.lineage_id = l.lineage_id) members) AS people
@@ -46,7 +49,7 @@ async function cachedExploreStart(): Promise<ExploreStartDto> {
     name: r.name,
     people: r.people,
     commonRoots: r.common_roots,
-    root: { id: r.root_id, slug: r.root_slug, displayName: r.root_name },
+    root: { id: r.root_id, slug: r.root_slug, displayName: r.root_name, photo: r.photo_id && r.photo_sha256 ? photoDto(r.photo_id, r.photo_sha256) : null },
   }));
   tagCacheEntry([EXPLORE_START_TAG, ...lineages.map((l) => lineageTag(l.id)), ...lineages.map((l) => personTag(l.root.id))]);
   return toPublicExploreStart({ lineages });

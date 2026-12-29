@@ -221,8 +221,6 @@ export const updateLineageInput = z
     name: oneLine(LINEAGE_NAME_MAX),
     description: text(LINEAGE_DESCRIPTION_MAX),
     rootSlug: slugRef,
-    /** Journey review 2026-11-26 (P1-4, ADR 0078): draw this lineage on the home page (at most one). Absent: unchanged. */
-    featuredOnHome: z.boolean().optional(),
     /** Journey review P2-10 (ADR 0086): this lineage holds the common roots (at most one). Absent: unchanged. */
     commonRoots: z.boolean().optional(),
     reason: text(ARCHIVE_REASON_MAX),
@@ -455,8 +453,6 @@ export interface ArchiveLineageView {
   description: string | null;
   root: ArchiveRecordRef | null;
   listed: boolean;
-  /** P1-4 (ADR 0078): the lineage the home page draws. */
-  featuredOnHome: boolean;
   /** P2-10 (ADR 0086): the shared teachers before the branches split. */
   commonRoots: boolean;
   links: ArchiveLinkView[];
@@ -688,7 +684,7 @@ export async function getArchiveLineage(principal: Principal | null, raw: z.inpu
   if (!parsed.success) throw new ServiceError('NOT_FOUND', NO_LINEAGE);
   const db = getDb();
   const [row] = await db
-    .select({ id: lineage.id, slug: lineage.slug, name: lineage.name, description: lineage.description, rootPersonId: lineage.rootPersonId, featuredOnHome: lineage.featuredOnHome, commonRoots: lineage.commonRoots })
+    .select({ id: lineage.id, slug: lineage.slug, name: lineage.name, description: lineage.description, rootPersonId: lineage.rootPersonId, commonRoots: lineage.commonRoots })
     .from(lineage)
     .where(and(eq(lineage.slug, parsed.data.slug), isNull(lineage.deletedAt)));
   if (!row) throw new ServiceError('NOT_FOUND', NO_LINEAGE);
@@ -718,7 +714,6 @@ export async function getArchiveLineage(principal: Principal | null, raw: z.inpu
     description: row.description,
     root: row.rootPersonId ? (refs.get(row.rootPersonId) ?? null) : null,
     listed: listed.has(row.id),
-    featuredOnHome: row.featuredOnHome,
     commonRoots: row.commonRoots,
     links: links
       .filter((l) => refs.has(l.teacher) && refs.has(l.student))
@@ -807,7 +802,7 @@ export async function updateArchiveLineage(principal: Principal | null, raw: Upd
   const outcome = await getDb().transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('lineage.create'))`);
     const [row] = await tx
-      .select({ id: lineage.id, slug: lineage.slug, name: lineage.name, description: lineage.description, rootPersonId: lineage.rootPersonId, featuredOnHome: lineage.featuredOnHome, commonRoots: lineage.commonRoots })
+      .select({ id: lineage.id, slug: lineage.slug, name: lineage.name, description: lineage.description, rootPersonId: lineage.rootPersonId, commonRoots: lineage.commonRoots })
       .from(lineage)
       .where(and(eq(lineage.id, input.lineageId), isNull(lineage.deletedAt)))
       .for('update');
@@ -817,29 +812,25 @@ export async function updateArchiveLineage(principal: Principal | null, raw: Upd
     if (root.error) fields.rootSlug = root.error;
     if (await nameTaken(tx, input.name!, row.id)) fields.name = 'Another lineage has this name.';
     if (Object.keys(fields).length > 0) throw new ServiceError('BAD_REQUEST', CHECK, fields);
-    const featured = input.featuredOnHome ?? row.featuredOnHome;
     const common = input.commonRoots ?? row.commonRoots;
     const changed = {
       name: row.name !== input.name,
       description: row.description !== input.description,
       root: row.rootPersonId !== root.id,
-      featuredOnHome: row.featuredOnHome !== featured,
       commonRoots: row.commonRoots !== common,
     };
-    if (!changed.name && !changed.description && !changed.root && !changed.featuredOnHome && !changed.commonRoots) return { slug: row.slug, changed: false, tags: [] as string[] };
-    // P1-4 (ADR 0078): one lineage on the home page; choosing this one takes it from any other.
-    if (changed.featuredOnHome && featured) await tx.update(lineage).set({ featuredOnHome: false }).where(eq(lineage.featuredOnHome, true));
+    if (!changed.name && !changed.description && !changed.root && !changed.commonRoots) return { slug: row.slug, changed: false, tags: [] as string[] };
     // P2-10 (ADR 0086): one lineage holds the common roots; choosing this one takes it from any other.
     const previousCommon = changed.commonRoots && common ? await tx.update(lineage).set({ commonRoots: false }).where(eq(lineage.commonRoots, true)).returning({ id: lineage.id }) : [];
-    await tx.update(lineage).set({ name: input.name!, description: input.description, rootPersonId: root.id, featuredOnHome: featured, commonRoots: common, updatedAt: new Date() }).where(eq(lineage.id, row.id));
+    await tx.update(lineage).set({ name: input.name!, description: input.description, rootPersonId: root.id, commonRoots: common, updatedAt: new Date() }).where(eq(lineage.id, row.id));
     await writeAudit(tx, {
       action: 'lineage.update',
       actorUserId: p.user.id,
       actorRole: p.user.role,
       subjectType: 'lineage',
       subjectId: row.id,
-      before: { rootPersonId: row.rootPersonId, featuredOnHome: row.featuredOnHome, commonRoots: row.commonRoots },
-      after: { changed, rootPersonId: root.id, featuredOnHome: featured, commonRoots: common, description: input.description ? { length: input.description.length } : null },
+      before: { rootPersonId: row.rootPersonId, commonRoots: row.commonRoots },
+      after: { changed, rootPersonId: root.id, commonRoots: common, description: input.description ? { length: input.description.length } : null },
       reason: input.reason,
       requestId: meta.requestId,
       ipHmac: meta.ipHmac,

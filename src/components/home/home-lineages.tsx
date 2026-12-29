@@ -9,6 +9,7 @@ import { headers } from 'next/headers';
 import { connection } from 'next/server';
 
 import { ArrowRightIcon } from '@/components/icons';
+import { PersonAvatar } from '@/components/lineage/person-avatar';
 import { getRequestPrincipal } from '@/server/auth/web';
 import type { ExploreStartDto } from '@/server/dto/explore';
 import { serverClient } from '@/server/rpc/server';
@@ -28,32 +29,30 @@ export async function HomeLineages() {
   const shown = starts.lineages.slice(0, HOME_LINEAGES);
   return (
     <section aria-labelledby="lineages-heading" className="border-t border-border-subtle py-section md:py-section-desktop" data-testid="home-lineages">
-      <div className="mb-6 grid max-w-[62ch] gap-2.5">
-        <p className="eyebrow">On the record</p>
-        <h2 id="lineages-heading" className="font-display text-section">
-          Lineages on the record
-        </h2>
-        <p className="text-base text-fg-muted">Each lineage starts from its earliest recorded teacher. Open one to see who taught whom.</p>
-      </div>
+      <h2 id="lineages-heading" className="mb-5 font-display text-section">
+        Lineages on the record
+      </h2>
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 xl:grid-cols-3">
         {shown.map((lineage) => (
-          <li key={lineage.id} className="grid min-w-0 content-start gap-2 rounded-sm border border-border-subtle bg-surface-1 p-4">
-            <h3 className="font-display text-xl [overflow-wrap:anywhere]" translate="no">
-              {lineage.name}
-            </h3>
-            <p className="text-sm text-fg-muted">
-              Root:{' '}
-              <Link href={`/people/${lineage.root.slug}`} className="link inline-flex min-h-11 items-center">
-                <span lang="und-Latn" translate="no">{lineage.root.displayName}</span>
-              </Link>
-              {' · '}
-              {lineage.people} {lineage.people === 1 ? 'person' : 'people'} on the public record
-            </p>
-            <Link href={`/explore?focus=${lineage.root.id}&lineage=${lineage.id}`} className="link inline-flex min-h-11 items-center gap-1.5 justify-self-start text-sm">
-              <span>
-                Explore <span translate="no">{lineage.name}</span>
+          <li key={lineage.id} className="min-w-0">
+            <Link
+              href={`/explore?focus=${lineage.root.id}&lineage=${lineage.id}`}
+              className="group flex h-full items-center gap-4 rounded-sm border border-border-subtle bg-surface-1 p-4 text-fg transition-colors duration-(--duration-fast) hover:border-fg-muted"
+            >
+              <PersonAvatar name={lineage.root.displayName} photo={lineage.root.photo} size="md" decorative />
+              <span className="grid min-w-0 gap-0.5">
+                <span className="font-display text-lg [overflow-wrap:anywhere] group-hover:underline" translate="no">
+                  {lineage.name}
+                </span>
+                <span className="text-sm text-fg-muted">
+                  From{' '}
+                  <span lang="und-Latn" translate="no">
+                    {lineage.root.displayName}
+                  </span>
+                  {' · '}
+                  {lineage.people} {lineage.people === 1 ? 'person' : 'people'}
+                </span>
               </span>
-              <ArrowRightIcon size={16} />
             </Link>
           </li>
         ))}

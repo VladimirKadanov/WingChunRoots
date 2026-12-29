@@ -17,11 +17,11 @@ export const COMING_UP = 3;
 
 function Frame({ children, state }: { children: React.ReactNode; state: 'loading' | 'shown' | 'none' | 'failed' }) {
   return (
-    <section aria-labelledby="coming-up-heading" data-testid="home-coming-up" data-state={state} className="grid gap-2">
+    <section aria-labelledby="coming-up-heading" data-testid="home-coming-up" data-state={state} className="grid gap-4 border-t border-border-subtle py-section md:py-section-desktop">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 id="coming-up-heading" className="font-display text-xl">
+        <h2 id="coming-up-heading" className="font-display text-section">
           Coming up
-        </h3>
+        </h2>
         <Link href="/events" className="link inline-flex min-h-11 items-center gap-1.5 text-sm">
           All events
           <ArrowRightIcon size={16} />
@@ -64,9 +64,9 @@ export async function HomeComingUp() {
   }
   return (
     <Frame state="shown">
-      <ul className="grid border-t border-border-subtle">
+      <ul className="grid border-t border-border-subtle lg:grid-cols-3 lg:gap-x-8">
         {list.items.map((event) => (
-          <EventRow key={event.slug} event={event} headingLevel={4} />
+          <EventRow key={event.slug} event={event} headingLevel={3} />
         ))}
       </ul>
     </Frame>

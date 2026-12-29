@@ -109,7 +109,7 @@ export async function exportAccountData(principal: Principal | null, meta: Reque
       const [own] = await q(sql`
         SELECT pe.id, pe.slug, pe.kind, pe.life_status, pe.stewardship, pe.visibility, pe.country_code, pe.birth_date,
                pl.name AS city, pe.training_start_year, pe.era_text, pe.new_to_wing_chun, pe.school_listing,
-               pe.supporter_badge, pe.taken_down_at, pe.created_at, pe.updated_at
+               pe.supporter_badge, pe.home_picks, pe.taken_down_at, pe.created_at, pe.updated_at
           FROM person pe LEFT JOIN place pl ON pl.id = pe.place_id
          WHERE pe.claimed_by_user_id = ${uid}::uuid AND pe.deleted_at IS NULL`);
       const personId = (own?.id as string | undefined) ?? null;

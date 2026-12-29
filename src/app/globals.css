@@ -139,6 +139,13 @@
     color: var(--fg-subtle);
   }
 
+  /* The home page has one search, its own (owner request 2026-12-29, ADR 0107): the shell's field gives
+     way there and keeps its place, so the navigation under it does not move from page to page. A page
+     Next.js keeps hidden after leaving it (display: none on its root) does not count. */
+  body:has([data-home-page]:not([style*='display'])) [data-search-field] {
+    visibility: hidden;
+  }
+
   /* Chinese names: system CJK fonts, a little tracking (plan §5.3). */
   .cjk {
     letter-spacing: 0.06em;

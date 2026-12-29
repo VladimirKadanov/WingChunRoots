@@ -3,6 +3,8 @@
 
 import * as z from 'zod';
 
+import { photoSchema } from './public';
+
 export const exploreStartSchema = z.object({
   lineages: z.array(
     z.object({
@@ -13,7 +15,7 @@ export const exploreStartSchema = z.object({
       people: z.number().int(),
       /** Journey review P2-10 (ADR 0086): the shared teachers before the branches split, listed first. */
       commonRoots: z.boolean(),
-      root: z.object({ id: z.uuid(), slug: z.string(), displayName: z.string() }),
+      root: z.object({ id: z.uuid(), slug: z.string(), displayName: z.string(), photo: photoSchema.nullable() }),
     }),
   ),
 });

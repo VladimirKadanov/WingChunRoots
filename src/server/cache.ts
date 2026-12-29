@@ -31,7 +31,7 @@
 
 import { cacheTag, revalidateTag, updateTag } from 'next/cache';
 
-export { EVENTS_TAG, EXPLORE_START_TAG, LIBRARY_TAG, lineageMembershipTag, lineageTag, ORGANIZATIONS_TAG, personTag, SCHOOLS_TAG } from './cache-tags';
+export { EVENTS_TAG, EXPLORE_START_TAG, HOME_PICKS_TAG, LIBRARY_TAG, lineageMembershipTag, lineageTag, ORGANIZATIONS_TAG, personTag, SCHOOLS_TAG } from './cache-tags';
 
 /** Next.js takes at most 128 tags per cacheTag() call (later calls append). */
 const MAX_TAGS_PER_CALL = 128;

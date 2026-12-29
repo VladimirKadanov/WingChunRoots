@@ -95,6 +95,8 @@ export const PERSON_LIVE_TIES: readonly (readonly [table: string, ...columns: st
 
 /** The tables whose rows about the person go with it (cascade) or are cleared with it: see purgeOne(). */
 export const PERSON_OWNED_TABLES: readonly string[] = [
+  // ADR 0107: the days the person was picked for the home page (cascade).
+  'daily_pick',
   'evidence_link',
   // ADR 0089: impersonation reports about the profile, and the questions to it as a voucher (cascade).
   'identity_report',

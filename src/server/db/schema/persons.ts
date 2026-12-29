@@ -7,7 +7,7 @@ import { type AnyPgColumn, boolean, check, date, doublePrecision, index, integer
 
 import { authUser } from './auth';
 import { reviewCase } from './evidence';
-import { teachingRelationship } from './lineage';
+import { lineage, teachingRelationship } from './lineage';
 import { place } from './schools';
 import {
   CLAIM_STATUSES,
@@ -103,6 +103,10 @@ export const person = pgTable(
     // Supporter badge on my profile", off by default (DEFAULT ADR 0049). Shown only while the
     // person is public and the account's plan includes supporter_badge.
     supporterBadge: boolean('supporter_badge').notNull().default(false),
+    // Owner decision 2026-12-29 (docs/adr/0107-home-daily-picks.md): whether the owner may be picked as
+    // the home page's Sifu or student of the day. On by default: only a public profile with a photo
+    // and a verified link is ever drawn, and what is shown is already public.
+    homePicks: boolean('home_picks').notNull().default(true),
     ...timestamps(),
     deletedAt: deletedAt(),
   },
@@ -563,5 +567,33 @@ export const livingRecordConsent = pgTable(
     index('living_record_consent_recorded_by_user_id_idx').on(t.recordedByUserId),
     check('living_record_consent_consent_from_check', inList(t.consentFrom.name, LIVING_CONSENT_GIVERS)),
     check('living_record_consent_note_length', sql`char_length(${t.note}) BETWEEN 1 AND ${sql.raw(String(LIVING_CONSENT_NOTE_MAX))}`),
+  ],
+);
+
+/** ADR 0107: what the home page features each day: a lineage, a Sifu and a student. */
+export const DAILY_PICK_SLOTS = ['lineage', 'sifu', 'student'] as const;
+export type DailyPickSlot = (typeof DAILY_PICK_SLOTS)[number];
+
+/**
+ * ADR 0107: the picks of a day (UTC), drawn by the worker (src/server/services/home-draw.ts): one
+ * row per day and slot. The rows also say who was shown lately, so nobody is repeated too soon.
+ * A row goes with its person or lineage; what the page shows is read again from the public views.
+ */
+export const dailyPick = pgTable(
+  'daily_pick',
+  {
+    id: idColumn(),
+    day: date('day', { mode: 'string' }).notNull(),
+    slot: text('slot', { enum: DAILY_PICK_SLOTS }).notNull(),
+    personId: uuid('person_id').references(() => person.id, { onDelete: 'cascade' }),
+    lineageId: uuid('lineage_id').references((): AnyPgColumn => lineage.id, { onDelete: 'cascade' }),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('daily_pick_day_slot_key').on(t.day, t.slot),
+    index('daily_pick_person_id_idx').on(t.personId),
+    index('daily_pick_lineage_id_idx').on(t.lineageId),
+    check('daily_pick_slot_check', inList(t.slot.name, DAILY_PICK_SLOTS)),
+    check('daily_pick_subject', sql`(${t.slot} = 'lineage') = (${t.lineageId} IS NOT NULL) AND (${t.slot} = 'lineage') = (${t.personId} IS NULL)`),
   ],
 );

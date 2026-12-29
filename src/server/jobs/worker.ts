@@ -26,6 +26,7 @@ import { planExpiryHandler } from './plan-expiry';
 import { schoolActivityHandler } from './school-activity';
 import { familyDigestHandler } from './family-digest';
 import { videoThumbnailsHandler } from './video-thumbnails';
+import { homePicksHandler } from './home-picks';
 import { jobTemplateData, jobUnsubscribe } from './outbox';
 import { type EmailSendJob, ensureQueues, type JobData, QUEUE, type QueueName, type QueueOptions, SCHEDULES } from './queues';
 
@@ -266,9 +267,13 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
   await boss.work(QUEUE.familyDigest, work, familyDigestHandler(db, log, boss));
   // ADR 0102: the thumbnails of the profile videos.
   await boss.work(QUEUE.videosThumbnails, work, videoThumbnailsHandler(db, log));
+  // ADR 0107: the home page's picks of the day.
+  await boss.work(QUEUE.homePicks, work, homePicksHandler(db, log));
 
   if (schedules) {
     for (const { queue, cron } of SCHEDULES) await boss.schedule(queue, cron, null, { tz: 'UTC', missed: 'once' });
+    // ADR 0107: a new installation has its picks at once, not at the next full hour.
+    await boss.send(QUEUE.homePicks, {});
   }
 
   // Review 2026-11-13 (ops M3): /healthz/deep and /admin/system notice a stopped worker by its beat.

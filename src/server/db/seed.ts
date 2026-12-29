@@ -17,6 +17,7 @@ import type { PgTable } from 'drizzle-orm/pg-core';
 import type { Client } from 'pg';
 
 import { demoBilling, seedDay } from '../../fixtures/billing';
+import { demoDailyPicks } from '../../fixtures/daily-picks';
 import { DEMO_PREMIUM_STUDENT, FIXTURE_SEED, generateFixtures, type Fixtures } from '../../fixtures/generate';
 import { encryptTotpSecret, generateBackupCodes, hashAccountPassword } from '../auth/credentials';
 import { readExtract } from '../geo/extract-file';
@@ -89,6 +90,7 @@ import {
   personPhotoPerson,
   personRedirect,
   personVideo,
+  dailyPick,
   videoThumbnail,
   bibliographyEntry,
   bibliographyPerson,
@@ -193,6 +195,8 @@ export const RESETTABLE_TABLES: readonly PgTable[] = [
   personPhotoPerson,
   // ADR 0050: the videos of a profile (no demo rows).
   personVideo,
+  // ADR 0107: the home page's picks of the day (demoDailyPicks).
+  dailyPick,
   // ADR 0102: their thumbnails (no demo rows).
   videoThumbnail,
   // ADR 0100: the books and articles catalogue (no demo rows).
@@ -491,6 +495,21 @@ async function load(
   await insert(billingSubscription, billing.billingSubscriptions);
   await insert(billingInvoice, billing.billingInvoices);
   await insert(billingEvent, billing.billingEvents);
+  // ADR 0107: the home page's picks of today and of the days before, the same people on every seed.
+  const lineageIds = new Map(f.lineages.map((l) => [l.slug, l.id]));
+  await insert(
+    dailyPick,
+    demoDailyPicks(seedDay(new Date())).map((p, i) => ({
+      // Fixed for the day, so two loads leave the same content.
+      id: uuidv7FromParts(Date.parse(p.day), i, Buffer.alloc(8, 'home')),
+      createdAt: new Date(p.day),
+      updatedAt: new Date(p.day),
+      day: p.day,
+      slot: p.slot,
+      personId: p.slot === 'lineage' ? null : personIds.get(p.slug)!,
+      lineageId: p.slot === 'lineage' ? lineageIds.get(p.slug)! : null,
+    })),
+  );
   return counts;
 }
 

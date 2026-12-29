@@ -39,7 +39,7 @@ test('@M00b home page renders in both themes with no axe violations', async ({ p
     backgrounds.add(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
 
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Every teacher, every student, on the record');
-    await expect(page.getByRole('button', { name: 'Search people, schools, events and lineages' }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Search people, schools, events, lineages' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'How a link earns its seal' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Lineages on the record' })).toBeVisible();
     await expectNoAxeViolations(page, `/ (${theme})`);
@@ -257,10 +257,10 @@ test('@M00b fonts are self-hosted (no requests to fonts.googleapis.com or fonts.
     // page shows Cyrillic in display text (the home page's names), and then once.
     await expect(page.locator('link[rel="preload"][as="font"]'), `${route.path}: font preloads`).toHaveCount(2);
     const noto = loaded.filter((family) => family === 'Noto Serif Display');
-    // The home page's line is a real lineage (P1-4, ADR 0078): the face loads where its names are Cyrillic.
+    // The home page names real records (ADR 0078, ADR 0107): the face loads where a name in display type is Cyrillic.
     if (route.path === '/') {
-      const cyrillicNames = await page.locator('[data-row] [lang="bg"], [data-row] [lang="ru"], [data-row] [lang="uk"]').count();
-      expect(noto, '/: the Cyrillic display face, once where the line shows Cyrillic, else never').toHaveLength(cyrillicNames > 0 ? 1 : 0);
+      const cyrillicNames = await page.locator('main .font-display:is([lang="bg"], [lang="ru"], [lang="uk"]), main .font-display :is([lang="bg"], [lang="ru"], [lang="uk"])').filter({ visible: true }).count();
+      expect(noto, '/: the Cyrillic display face, once where the page shows Cyrillic, else never').toHaveLength(cyrillicNames > 0 ? 1 : 0);
     }
     if (route.path === '/legal/licenses') expect(noto, '/legal/licenses: no Cyrillic display text').toHaveLength(0);
 
