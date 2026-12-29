@@ -85,6 +85,24 @@ test('@M13 each pick leads to its record, the odds are written under the panel, 
   await expect(earlier.getByRole('link').first()).toHaveAttribute('href', /^\/people\/demo-/);
 });
 
+test('@M13 a photo is shown whole: the square its owner chose is never cut again', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.getByTestId('home-daily').getByRole('button', { name: 'Play the rotation' })).toBeVisible();
+  for (const area of ['home-daily', 'home-earlier']) {
+    const photos = page.getByTestId(area).locator('[data-person-photo]').filter({ visible: true });
+    await expect(photos.first()).toBeVisible();
+    const boxes = await photos.evaluateAll((all) =>
+      all.map((img) => {
+        const box = img.getBoundingClientRect();
+        const frame = img.parentElement!.getBoundingClientRect();
+        return { square: Math.abs(box.width - box.height) < 1, inside: box.left >= frame.left - 1 && box.right <= frame.right + 1 && box.top >= frame.top - 1 && box.bottom <= frame.bottom + 1 };
+      }),
+    );
+    for (const box of boxes) expect(box, area).toEqual({ square: true, inside: true });
+  }
+});
+
 test('@M13 a member leaves the draw and joins it again on their profile page, on a free plan', async ({ page, context }) => {
   await giveOwnAddress(context);
   await freshAccount(page);
