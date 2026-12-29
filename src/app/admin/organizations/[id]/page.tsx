@@ -19,6 +19,7 @@ import { PLANS } from '@/server/entitlements/plans';
 import { readFormResult } from '@/server/forms/flash';
 import { pageRead, rpcErrorCode } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
+import { billingIsLive } from '@/server/services/billing';
 import { TrialStatusTag } from '@/components/billing/status';
 import { GRANT_FORM, revokeForm, TRIAL_END_FORM, TRIAL_START_FORM } from '../form-ids';
 import { GrantForm, RevokeForm, TrialEndForm, TrialStartForm } from '../forms';
@@ -199,7 +200,7 @@ export default async function AdminOrganizationPage({ params, searchParams }: Pr
               {t('Give {plan}', { plan: federation.name })}
             </h2>
             <p className="max-w-[60ch] text-sm text-fg-muted">
-              {t('A test or complimentary plan only; nothing is charged. {plan}’s price is a proposed price (not final).', { plan: federation.name })}
+              {billingIsLive() ? t('A test or complimentary plan only; nothing is charged.') : t('A test or complimentary plan only; nothing is charged. {plan}’s price is a proposed price (not final).', { plan: federation.name })}
             </p>
             {org.canGrant ? (
               <GrantForm organizationId={org.id} initial={grantResult} />

@@ -14,6 +14,7 @@ import { formatDay } from '../../lib/dates';
 import { writeAudit } from '../audit';
 import { requireUser } from '../auth/guards';
 import type { Principal } from '../auth/principal';
+import { billingIsLive } from '../billing/config';
 import { invalidatePublic, SCHOOLS_TAG } from '../cache';
 import { getDb } from '../db';
 import { auditLog, authUser, person, pilotAccessRequest, reviewCase } from '../db/schema';
@@ -31,6 +32,7 @@ import {
   PLAN_ORDER,
   type PlanCode,
   PLANS,
+  TEST_MODE_LABEL,
   valueMark,
   type ValueMark,
 } from '../entitlements/plans';
@@ -43,6 +45,8 @@ import { notifyEach } from './notify';
 
 /** The label every price carries (plan §5.6, DEFAULT D09). */
 export const PROPOSED_PRICE_LABEL = 'Proposed price (not final)';
+/** That label while the prices are proposals; null once real payments are on (BILLING_LIVE; ADR 0106). */
+export const proposedPriceLabel = (): typeof PROPOSED_PRICE_LABEL | null => (billingIsLive() ? null : PROPOSED_PRICE_LABEL);
 /** The banner of /plans, word for word (milestone M08, In scope 5). */
 export const PLANS_BANNER = 'Proposed prices — not final. Payments run in test mode, no real charge.';
 /** How /plans marks a feature with availability 'planned'. */
@@ -74,7 +78,7 @@ export function planSummary(code: PlanCode): PlanSummary {
       monthlyUsd: plan.price.monthlyUsd,
       yearlyUsd: plan.price.yearlyUsd,
       text: formatPrice(plan.price),
-      label: plan.price.monthlyUsd === 0 ? null : PROPOSED_PRICE_LABEL,
+      label: plan.price.monthlyUsd === 0 ? null : proposedPriceLabel(),
     },
   };
 }
@@ -82,7 +86,10 @@ export function planSummary(code: PlanCode): PlanSummary {
 export interface PlanCatalog {
   version: string;
   source: string;
-  banner: string;
+  /** Null once real payments are on (ADR 0106). */
+  banner: string | null;
+  /** "Test mode, no real charge"; null once real payments are on. */
+  testModeLabel: typeof TEST_MODE_LABEL | null;
   plannedLabel: string;
   plans: PlanSummary[];
   features: {
@@ -104,7 +111,8 @@ export function planCatalog(): PlanCatalog {
   return {
     version: PLAN_MATRIX_VERSION,
     source: PLAN_MATRIX_SOURCE,
-    banner: PLANS_BANNER,
+    banner: billingIsLive() ? null : PLANS_BANNER,
+    testModeLabel: billingIsLive() ? null : TEST_MODE_LABEL,
     plannedLabel: PLANNED_LABEL,
     plans: PLAN_ORDER.map(planSummary),
     features: FEATURES.filter((f) => !f.hidden).map((f) => ({

@@ -5,6 +5,7 @@
 
 import { countryName } from '@/lib/regions';
 
+import { billingIsLive } from '../billing/config';
 import {
   type ArchiveReport,
   type BillingReport,
@@ -106,7 +107,7 @@ export function reportTableCsv(table: ReportTable, report: AnyReport): string {
     }
     case 'billing-periods': {
       const r = report as BillingReport;
-      return toCsv([PERIOD_START, 'Started', 'Ended', 'Running at the end', 'Monthly value at the end (USD, test mode)'], r.buckets.map((b) => [b.start, b.started, b.ended, b.running, dollars(b.monthlyCents)]));
+      return toCsv([PERIOD_START, 'Started', 'Ended', 'Running at the end', billingIsLive() ? 'Monthly value at the end (USD)' : 'Monthly value at the end (USD, test mode)'], r.buckets.map((b) => [b.start, b.started, b.ended, b.running, dollars(b.monthlyCents)]));
     }
     case 'billing-plans': {
       const r = report as BillingReport;

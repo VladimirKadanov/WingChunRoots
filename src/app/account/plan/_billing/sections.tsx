@@ -2,7 +2,7 @@
 // one plan page since the role replay 2026-11-25, P2-13, ADR 0068): the subscription in test mode
 // (billing.mine): the status in words and a shape, what happens next with a date, cancel at the end
 // of the period or resume, the payment history from the provider's invoices, and the paid plan of
-// the account's type to choose. Every screen says "Test mode, no real charge". ?checkout=<id>
+// the account's type to choose. Every screen says "Test mode, no real charge" until real payments are on (ADR 0106). ?checkout=<id>
 // reports on a checkout the account just left (the provider's event is applied by the worker within
 // seconds; the page reads itself again meanwhile). M23: a change of plan or billing period
 // scheduled for the period end, and the changes the subscription may make. Until P2-13 this was
@@ -13,8 +13,8 @@ import type { ReactNode } from 'react';
 
 import { LoadError } from '@/components/account/load-error';
 import { BILLING_LOAD_ERROR } from '@/components/account/load-errors/billing';
-import { SubscriptionStatusTag, TestModeBanner } from '@/components/billing/status';
-import { CheckIcon, DashIcon } from '@/components/icons';
+import { SubscriptionStatusTag } from '@/components/billing/status';
+import { CheckIcon } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { formatDay } from '@/lib/dates';
 import type { Principal } from '@/server/auth/principal';
@@ -22,11 +22,12 @@ import { formatPrice, PLANS, type PlanCode } from '@/server/entitlements/plans';
 import { readFormResult } from '@/server/forms/flash';
 import { pageRead } from '@/server/rpc/form';
 import { serverClient } from '@/server/rpc/server';
-import { PROPOSED_PRICE_LABEL } from '@/server/services/plans';
+import { proposedPriceLabel } from '@/server/services/plans';
 import { switchTypeForPlanAction } from '../actions';
-import { CancelForm, CheckoutForm, ConfirmingRefresh, ResumeForm } from './forms';
+import { CancelForm, CheckoutForm, ConfirmingRefresh, ReplaceCardForm, ResumeForm } from './forms';
 import { SubscriptionChanges } from './changes';
-import { CANCEL_CHANGE_FORM, CANCEL_FORM, changePlanFormId, CHECKOUT_FORM, checkoutFormId, RESUME_FORM } from './form-ids';
+import { BillingModeBanner, cardOutcome, PaymentRow, PriceNote, providerWords, ReceiptOutcome } from './payments';
+import { CANCEL_CHANGE_FORM, CANCEL_FORM, changePlanFormId, CHECKOUT_FORM, checkoutFormId, RECEIPT_FORM, REPLACE_CARD_FORM, RESUME_FORM } from './form-ids';
 
 const PAGE = '/account/plan';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -61,6 +62,8 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
   );
   const cancelChangeState = await readFormResult(CANCEL_CHANGE_FORM, outcome);
   const live = sub !== null && (sub.status === 'active' || sub.status === 'past_due');
+  const card = cardOutcome(one(query.card), live ? sub : null);
+  const [replaceCardState, receiptState] = await Promise.all([readFormResult(REPLACE_CARD_FORM, outcome), readFormResult(RECEIPT_FORM, outcome)]);
   const wanted = one(query.plan) as PlanCode;
   const wantedPlan = Object.hasOwn(PLANS, wanted) ? PLANS[wanted] : null;
   const otherType = wantedPlan && !live && !mine.offers.some((o) => o.planCode === wanted) && wantedPlan.audience !== mine.accountType && wantedPlan.audience !== 'organization';
@@ -72,16 +75,14 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
   return (
     <>
         <div className="grid gap-10" id="billing">
-          <TestModeBanner label={mine.testModeLabel}>
-            Payments here use test cards only{mine.provider === 'stripe' ? ' (Stripe test mode)' : ''}. Prices are proposed and not final.
-          </TestModeBanner>
+          <BillingModeBanner label={mine.testModeLabel} provider={mine.provider} />
           {mine.checkout && query.cancelled === '1' ? (
             <Outcome testId="checkout-left">
               <p>You left the checkout. Nothing was charged.</p>
             </Outcome>
           ) : confirming ? (
             <Outcome testId="checkout-confirming">
-              <p>Confirming your payment for {mine.checkout!.planName} with the test provider. This page updates by itself in a few seconds.</p>
+              <p>Confirming your payment for {mine.checkout!.planName} with {providerWords(mine.provider)}. This page updates by itself in a few seconds.</p>
               <p>
                 <Link href={`${PAGE}?checkout=${mine.checkout!.id}#outcome`} className="link inline-flex min-h-11 items-center">
                   Check again
@@ -97,8 +98,14 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
             <Outcome testId="checkout-done">
               <p className="flex items-start gap-2">
                 <CheckIcon size={18} className="mt-1 shrink-0" />
-                <span>Your plan is now {sub.planName}. {mine.testModeLabel}.</span>
+                <span>Your plan is now {sub.planName}.{mine.testModeLabel ? ` ${mine.testModeLabel}.` : ''}</span>
               </p>
+            </Outcome>
+          ) : null}
+
+          {card ? (
+            <Outcome testId="card-outcome">
+              <p>{card}</p>
             </Outcome>
           ) : null}
 
@@ -122,13 +129,14 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
                 <dl className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-1 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
                   <dt className="text-fg-muted">Price</dt>
                   <dd>
-                    {sub.price} <span className="text-fg-muted">(proposed, test mode)</span>
+                    {sub.price} <PriceNote label={mine.testModeLabel} />
                   </dd>
                   <dt className="text-fg-muted">Current period</dt>
                   <dd data-visual-date="">
                     {formatDay(sub.currentPeriodStart)} to {formatDay(sub.currentPeriodEnd)}
                   </dd>
                 </dl>
+                {sub.canReplaceCard ? <ReplaceCardForm subscriptionId={sub.id} unpaid={sub.status === 'past_due'} initial={replaceCardState} /> : null}
                 {sub.canCancel ? (
                   <CancelForm subscriptionId={sub.id} planName={sub.planName} until={formatDay(sub.accessUntil ?? sub.currentPeriodEnd)} initial={cancelState} />
                 ) : null}
@@ -136,7 +144,7 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
                 <SubscriptionChanges sub={sub} results={changeResults} cancelChangeResult={cancelChangeState} />
                 {sub.status === 'past_due' ? (
                   <p className="max-w-[60ch] text-sm text-fg-muted">
-                    The test provider retries the payment. If it does not go through by the date above, the plan ends and your account has its
+                    {sub.provider === 'test' ? 'The test provider' : 'Stripe'} retries the payment. If it does not go through by the date above, the plan ends and your account has its
                     free plan; nothing you added is deleted.
                   </p>
                 ) : null}
@@ -159,7 +167,7 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
               </h2>
               <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                 <span className="font-display text-xl tabular">{formatPrice(wantedPlan.price)}</span>
-                <span className="text-sm text-fg-muted">{PROPOSED_PRICE_LABEL}</span>
+                {proposedPriceLabel() ? <span className="text-sm text-fg-muted">{proposedPriceLabel()}</span> : null}
               </p>
               <p className="max-w-[52ch] text-ui text-fg-muted">{wantedPlan.summary}</p>
               <p className="max-w-[60ch] text-ui">
@@ -201,6 +209,7 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
             <h2 id="history-heading" className="font-display text-2xl">
               Payment history
             </h2>
+            <ReceiptOutcome id={RECEIPT_FORM} state={receiptState} />
             {[sub, ...mine.earlier].every((s) => !s || s.invoices.length === 0) ? (
               <p className="text-ui text-fg-muted" data-testid="no-payments">
                 No payments yet.
@@ -209,23 +218,7 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
               <ul className="grid" data-testid="payment-history">
                 {[sub, ...mine.earlier].flatMap((s) =>
                   s
-                    ? s.invoices.map((invoice) => (
-                        <li key={invoice.id} className="grid gap-1 border-b border-border-subtle py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline" data-status={invoice.status}>
-                          <p className="text-ui">
-                            <span className="font-semibold">{s.planName}</span>{' '}
-                            <span className="text-fg-muted" data-visual-date="">
-                              {formatDay(invoice.periodStart)} to {formatDay(invoice.periodEnd)}
-                            </span>
-                          </p>
-                          <p className="flex items-center gap-2 text-ui tabular">
-                            {invoice.amount}
-                            <span className="inline-flex items-center gap-1 text-sm">
-                              {invoice.status === 'paid' ? <CheckIcon size={16} /> : <DashIcon size={16} />}
-                              {invoice.statusLabel}
-                            </span>
-                          </p>
-                        </li>
-                      ))
+                    ? s.invoices.map((invoice) => <PaymentRow key={invoice.id} planName={s.planName} invoice={invoice} />)
                     : [],
                 )}
               </ul>

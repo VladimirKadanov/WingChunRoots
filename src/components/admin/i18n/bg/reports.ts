@@ -142,4 +142,7 @@ export const BG_REPORTS: AdminDict = {
   'Not completed': 'Незавършен',
   'Active': 'Активен',
   'Payment overdue': 'Просрочено плащане',
+  // ADR 0106: once real payments are on.
+  'Plans and their monthly value': 'Планове и месечната им стойност',
+  'Monthly value now:': 'Месечна стойност сега:',
 };

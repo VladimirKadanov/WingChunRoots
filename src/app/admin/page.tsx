@@ -16,6 +16,7 @@ import { getAdminT } from '@/components/admin/i18n/server';
 import type { AdminT } from '@/components/admin/i18n/translate';
 import { guardRoute } from '@/server/auth/web';
 import { serverClient } from '@/server/rpc/server';
+import { billingIsLive } from '@/server/services/billing';
 
 export const instant = false;
 
@@ -260,7 +261,7 @@ export default async function AdminPage() {
         />
         {d.billing ? (
           <Figure
-            label={t('Monthly value, test mode')}
+            label={billingIsLive() ? t('Monthly value') : t('Monthly value, test mode')}
             value={usd.format(d.billing.monthlyCents / 100)}
             note={t.n(d.billing.paidPlans, '{n} paid plan', '{n} paid plans')}
             href="/admin/billing"
@@ -351,7 +352,7 @@ export default async function AdminPage() {
               </Link>
             }
           >
-            <p className="mt-1 text-sm text-fg-muted">{t('Test mode, no real charge. Monthly value at the proposed prices; a yearly plan counts a twelfth.')}</p>
+            <p className="mt-1 text-sm text-fg-muted">{billingIsLive() ? t('Monthly value; a yearly plan counts a twelfth.') : t('Test mode, no real charge. Monthly value at the proposed prices; a yearly plan counts a twelfth.')}</p>
             <ul className="mt-3">
               {d.billing.byPlan.length === 0 ? <li className="border-t border-border-subtle py-3 text-ui text-fg-muted">{t('No paid plan yet.')}</li> : null}
               {d.billing.byPlan.map((plan) => (

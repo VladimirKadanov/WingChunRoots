@@ -2174,6 +2174,25 @@ const ROWS: Row[] = [
     },
     expect: { ...signedInOnly, owner: 'ok', member: 'NOT_FOUND', admin: 'NOT_FOUND' },
   },
+  // ADR 0106: another card is the owner's to ask for; a receipt too (an organization's co-admin reads
+  // the billing page, not the payer's receipt). The test provider has no receipt: 409 for the owner.
+  {
+    path: 'billing.replaceCard',
+    make: async () => {
+      const o = await federationBillingOf({ subscribed: true });
+      return { owner: o.owner, party: o.party, input: { subscriptionId: o.subscriptionId } };
+    },
+    expect: { ...signedInOnly, owner: 'ok', party: 'FORBIDDEN', member: 'NOT_FOUND', moderator: 'NOT_FOUND', archivist: 'NOT_FOUND', admin: 'NOT_FOUND', adminNo2fa: 'NOT_FOUND' },
+  },
+  {
+    path: 'billing.receipt',
+    make: async () => {
+      const o = await federationBillingOf({ subscribed: true });
+      const [invoice] = await getDb().execute<{ id: string }>(sql`SELECT id::text FROM billing_invoice WHERE subscription_id = ${o.subscriptionId}::uuid`).then((r) => r.rows);
+      return { owner: o.owner, party: o.party, input: { invoiceId: invoice!.id } };
+    },
+    expect: { ...signedInOnly, owner: 'CONFLICT', party: 'FORBIDDEN', member: 'NOT_FOUND', moderator: 'NOT_FOUND', archivist: 'NOT_FOUND', admin: 'NOT_FOUND', adminNo2fa: 'NOT_FOUND' },
+  },
   { path: 'billing.adminList', make: () => ({ input: {} }), expect: staffOnly({ admin: 'ok' }) },
   {
     path: 'billing.adminGet',
@@ -3516,6 +3535,8 @@ const ACTIONS: { action: string; row: string; form: FormFrom; roles: Who[]; call
   { action: 'src/app/account/plan/_billing/actions.ts#startCheckoutAction', row: 'billing.checkout', form: same, roles: ['anonymous', 'member', 'owner'] },
   { action: 'src/app/account/plan/_billing/actions.ts#cancelSubscriptionAction', row: 'billing.cancel', form: same, roles: ['anonymous', 'member', 'owner'] },
   { action: 'src/app/account/plan/_billing/actions.ts#resumeSubscriptionAction', row: 'billing.resume', form: same, roles: ['anonymous', 'member', 'owner'] },
+  { action: 'src/app/account/plan/_billing/actions.ts#replaceCardAction', row: 'billing.replaceCard', form: (i) => ({ ...same(i), organizationId: '' }), roles: ['anonymous', 'member', 'party', 'owner'] },
+  { action: 'src/app/account/plan/_billing/actions.ts#openReceiptAction', row: 'billing.receipt', form: (i) => ({ ...same(i), organizationId: '' }), roles: ['anonymous', 'member', 'party', 'owner'] },
   { action: 'src/app/billing/test-checkout/[id]/actions.ts#testPayAction', row: 'billing.testPay', form: same, roles: ['anonymous', 'member', 'owner'] },
   // M23: the plan change forms and the administrators' trial forms post the procedures' fields.
   { action: 'src/app/account/plan/_billing/actions.ts#changePlanAction', row: 'billing.changePlan', form: (i) => ({ ...same(i), organizationId: '' }), roles: ['anonymous', 'member', 'party', 'owner'] },

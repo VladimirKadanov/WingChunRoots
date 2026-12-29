@@ -81,11 +81,11 @@ Paid plans can be tried **in test mode only**; no real charge is ever made ([ADR
 
 - **Default: the test provider.** Leave `BILLING_PROVIDER` unset. "Choose this plan" on `/plans` leads to `/dashboard/billing`, and from there to a test checkout page inside the app with three test cards: one that succeeds, one that is declined, and one that fails at the first renewal. The worker applies the provider's events. An administrator moves the test clock on `/admin/billing/<id>`, or runs `pnpm billing:test-clock`. Nothing needs an account, a key or the network.
 - **Stripe in test mode (optional).**
-  1. Set `BILLING_PROVIDER=stripe`, `STRIPE_SECRET_KEY` to a Stripe test secret key (`sk_test_…`) and `STRIPE_WEBHOOK_SECRET` to the signing secret of a test webhook endpoint (`whsec_…`) in `.env`. Never commit them.
+  1. Set `BILLING_PROVIDER=stripe`, `STRIPE_SECRET_KEY` to a Stripe test key (`sk_test_…`, or a restricted `rk_test_…`) and `STRIPE_WEBHOOK_SECRET` to the signing secret of a test webhook endpoint (`whsec_…`) in `.env`. Never commit them.
   2. Point an endpoint at `<APP_URL>/api/billing/webhook`, for example `stripe listen --forward-to http://localhost:3000/api/billing/webhook`, which prints the `whsec_…` to use. On staging, create the endpoint in the Stripe dashboard instead (Snapshot payloads; the events are listed in `docs/operations/staging.md`); Caddy lets only `POST /api/billing/webhook` through without the site password, since every event is signed.
   3. Optional: `STRIPE_TEST_CLOCKS=true` puts each new Stripe customer on its own test clock, so the test clock on `/admin/billing/<id>` works with Stripe too; those subscriptions renew only when the clock moves ([ADR 0090](docs/adr/0090-stripe-schedules-clocks-yearly.md)).
 
-  A live key (`sk_live_…`), a restricted key or any other value stops the app and the worker at start.
+  A live key (`sk_live_…`, `rk_live_…`) or any other value stops the app and the worker at start. Real payments have one switch of their own, `BILLING_LIVE`, which is off; what they need first is in [`docs/operations/stripe-live.md`](docs/operations/stripe-live.md) ([ADR 0106](docs/adr/0106-billing-live-readiness.md)).
 - **Federation (M23).** The owner of an approved federation subscribes for the organization, monthly or yearly, on `/dashboard/organization/<id>/billing`, and switches between the two (yearly at once with the unused month credited, monthly at the period end). An administrator can give an approved federation a 6- or 12-month trial without a card on `/admin/organizations/<id>`; if nobody subscribes, it simply ends with no charge and nothing deleted. A federation's plan never changes the plans of its member schools and students ([ADR 0026](docs/adr/0026-federation-billing.md)).
 
 Tips: open the project with VS Code's *WSL* extension (`code .` from the WSL2 terminal). Line endings are always LF (`.gitattributes`), so Windows Git settings cannot introduce CRLF changes. The services listen only on `127.0.0.1`: Mailpit is at <http://localhost:8025>, the S3 endpoint at <http://localhost:8333>.
@@ -172,7 +172,7 @@ Browsers are never installed in a cloud session; mobile WebKit runs only in CI.
 | `src/worker.ts`, `src/server/jobs` | The worker process, queues, the outbox helper and the pg-boss schema step |
 | `src/server/mail`, `src/server/templates` | The `Mailer` with its SMTP and file transports; e-mail templates (React Email) and notification texts, English only |
 | `src/server/services` | Business logic (from M01b: the retention job) |
-| `src/server/billing` | M22: payments in test mode: the test provider (the default and the only one CI uses), the Stripe test-mode adapter (REST and the signature check by hand, no SDK; `sk_test_` keys only), the webhook handler of `POST /api/billing/webhook` and the settings check |
+| `src/server/billing` | M22: payments in test mode: the test provider (the default and the only one CI uses), the Stripe test-mode adapter (REST and the signature check by hand, no SDK; test keys only while `BILLING_LIVE` is off, ADR 0106), the webhook handler of `POST /api/billing/webhook` and the settings check |
 | `src/fixtures`, `fixtures/` | Deterministic fictional demo data and its export `lineage-600.json` |
 | `drizzle/` | Migrations (drizzle-kit 1.0 format) |
 | `e2e/` | Playwright tests (`@smoke`, `@M00` … tags), the project matrix and helpers (`e2e/helpers/mailbox.ts` reads Mailpit or `.mail/`) |

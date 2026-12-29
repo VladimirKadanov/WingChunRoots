@@ -355,12 +355,15 @@ import {
   cancelSubscription,
   changePlanInput,
   changeSubscriptionPlan,
-  organizationBilling,
-  organizationBillingInput,
   checkoutIdInput,
   checkoutInput,
+  invoiceIdInput,
   moveTestClock,
   myBilling,
+  organizationBilling,
+  organizationBillingInput,
+  receiptPage,
+  replaceCard,
   resumeSubscription,
   startCheckout,
   subscriptionIdInput,
@@ -1751,7 +1754,8 @@ export const router = {
       .input(trialWithdrawInput)
       .handler(({ context, input }) => withdrawTrial(context.principal, input, context.meta)),
   },
-  // M22 (docs/adr/0025-billing.md): paid plans in test mode only; no real charge is ever made. The
+  // M22 (docs/adr/0025-billing.md): paid plans, in test mode unless the owner turns BILLING_LIVE on
+  // (docs/adr/0106-billing-live-readiness.md); until then no real charge is ever made. The
   // provider's events arrive at POST /api/billing/webhook (a route handler outside this contract:
   // the provider calls it and signs every body). An account reaches only its own subscription.
   billing: {
@@ -1798,6 +1802,24 @@ export const router = {
       .route({ method: 'POST', path: '/billing/resume', summary: 'Take back a cancellation at the period end while the period runs: the subscription renews again; audited' })
       .input(subscriptionIdInput)
       .handler(({ context, input }) => resumeSubscription(context.principal, input, context.meta)),
+    // ADR 0106: another card, and the provider's page of a paid invoice.
+    replaceCard: signedIn
+      .route({
+        method: 'POST',
+        path: '/billing/replace-card',
+        summary:
+          "Give another card for your subscription (or of an organization you own): returns the provider's page to open, which charges nothing by itself; an unpaid renewal is then tried with the new card; no card data passes through this API; audited",
+      })
+      .input(subscriptionIdInput)
+      .handler(({ context, input }) => replaceCard(context.principal, input, context.meta)),
+    receipt: signedIn
+      .route({
+        method: 'GET',
+        path: '/billing/invoices/{invoiceId}/receipt',
+        summary: "The provider's page of one of your paid invoices (or of an organization you own), with its receipt; 404 for anyone else's; 409 where the provider has none (the test provider)",
+      })
+      .input(invoiceIdInput)
+      .handler(({ context, input }) => receiptPage(context.principal, input)),
     // M23 (docs/adr/0026-federation-billing.md): an organization's billing, a change of plan or
     // billing period, and taking back a scheduled change.
     organization: signedIn

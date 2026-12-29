@@ -78,7 +78,7 @@ export const CATEGORIES: Readonly<Record<NotificationCategory, CategoryDefinitio
   // M22 (DEFAULT M22, question 6): the notices of a paid subscription in test mode; never switched off.
   billing: {
     label: 'Billing',
-    description: 'Your subscription in test mode: its start, cancellation, renewal, a failed payment and its end.',
+    description: 'Your subscription: its start, payments, cancellation, renewal, a failed payment, a refund and its end.',
     optOut: false,
     emailDefault: true,
   },
@@ -213,6 +213,9 @@ export const NOTIFICATION_CATALOG = {
   // DEFAULT M23, question 5).
   'billing.plan-changed': mailed('billing', 'notice'),
   'billing.change-scheduled': mailed('billing', 'notice'),
+  // ADR 0106: each payment with its amount, and money given back.
+  'billing.payment-received': mailed('billing', 'notice'),
+  'billing.refunded': mailed('billing', 'notice'),
   'federation.trial-started': mailed('plan', 'notice'),
   'federation.trial-ending': mailed('plan', 'notice'),
   'federation.trial-ended': mailed('plan', 'notice'),

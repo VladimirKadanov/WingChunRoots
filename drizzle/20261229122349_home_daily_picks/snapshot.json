@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "9a5e48c8-cb11-46b5-9bce-acccd87e36ea",
+  "id": "ef1a9c15-a621-4398-874f-981d5be159db",
   "prevIds": [
-    "6dad74ab-c850-4d59-90e5-36ad276b9a3e"
+    "484f6f6c-5ac0-4a3c-9a08-427335f1809b"
   ],
   "ddl": [
     {
@@ -1836,6 +1836,19 @@
       "generated": null,
       "identity": null,
       "name": "amount_cents",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "billing_invoice"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "name": "refunded_cents",
       "entityType": "columns",
       "schema": "public",
       "table": "billing_invoice"
@@ -26723,7 +26736,7 @@
       "table": "billing_checkout"
     },
     {
-      "value": "\"provider\" IN ('test', 'stripe')",
+      "value": "\"provider\" IN ('test', 'stripe', 'stripe_live')",
       "name": "billing_checkout_provider_check",
       "entityType": "checks",
       "schema": "public",
@@ -26772,7 +26785,7 @@
       "table": "billing_customer"
     },
     {
-      "value": "\"provider\" IN ('test', 'stripe')",
+      "value": "\"provider\" IN ('test', 'stripe', 'stripe_live')",
       "name": "billing_customer_provider_check",
       "entityType": "checks",
       "schema": "public",
@@ -26786,7 +26799,7 @@
       "table": "billing_customer"
     },
     {
-      "value": "\"provider\" IN ('test', 'stripe')",
+      "value": "\"provider\" IN ('test', 'stripe', 'stripe_live')",
       "name": "billing_event_provider_check",
       "entityType": "checks",
       "schema": "public",
@@ -26807,7 +26820,7 @@
       "table": "billing_event"
     },
     {
-      "value": "\"provider\" IN ('test', 'stripe')",
+      "value": "\"provider\" IN ('test', 'stripe', 'stripe_live')",
       "name": "billing_invoice_provider_check",
       "entityType": "checks",
       "schema": "public",
@@ -26828,6 +26841,13 @@
       "table": "billing_invoice"
     },
     {
+      "value": "\"refunded_cents\" BETWEEN 0 AND \"amount_cents\"",
+      "name": "billing_invoice_refunded",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "billing_invoice"
+    },
+    {
       "value": "num_nonnulls(\"subject_user_id\", \"subject_organization_id\") = 1",
       "name": "billing_subscription_one_subject",
       "entityType": "checks",
@@ -26835,7 +26855,7 @@
       "table": "billing_subscription"
     },
     {
-      "value": "\"provider\" IN ('test', 'stripe')",
+      "value": "\"provider\" IN ('test', 'stripe', 'stripe_live')",
       "name": "billing_subscription_provider_check",
       "entityType": "checks",
       "schema": "public",

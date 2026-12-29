@@ -191,6 +191,7 @@ export function demoBilling(seed: number, accounts: { premiumStudent: string; fr
       providerInvoiceId: providerInvoice,
       status: 'paid',
       amountCents: p.amountCents,
+      refundedCents: 0,
       currency: 'usd',
       periodStart: start,
       periodEnd: end,

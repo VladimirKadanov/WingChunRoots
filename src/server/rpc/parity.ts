@@ -146,6 +146,9 @@ export const SERVER_ACTION_TARGETS: Readonly<Record<string, ActionTarget>> = {
   'src/app/account/plan/_billing/actions.ts#startCheckoutAction': { rpc: ['billing.checkout'] },
   'src/app/account/plan/_billing/actions.ts#cancelSubscriptionAction': { rpc: ['billing.cancel'] },
   'src/app/account/plan/_billing/actions.ts#resumeSubscriptionAction': { rpc: ['billing.resume'] },
+  // ADR 0106: another card, and the receipt of a payment.
+  'src/app/account/plan/_billing/actions.ts#replaceCardAction': { rpc: ['billing.replaceCard'] },
+  'src/app/account/plan/_billing/actions.ts#openReceiptAction': { rpc: ['billing.receipt'] },
   'src/app/billing/test-checkout/[id]/actions.ts#testPayAction': { rpc: ['billing.testPay'] },
   'src/app/admin/billing/[id]/actions.ts#moveTestClockAction': { rpc: ['billing.testClock'] },
   // M23: a change of plan or billing period (also on an organization's billing page), and Federation trials.

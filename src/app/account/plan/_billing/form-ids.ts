@@ -4,6 +4,9 @@
 export const CHECKOUT_FORM = 'billing-checkout';
 export const CANCEL_FORM = 'billing-cancel';
 export const RESUME_FORM = 'billing-resume';
+// ADR 0106: another card, and the receipt of a payment (one id: the message names what failed).
+export const REPLACE_CARD_FORM = 'billing-replace-card';
+export const RECEIPT_FORM = 'billing-receipt';
 // M23: a change of plan or billing period, and taking back a scheduled one.
 export const CHANGE_PLAN_FORM = 'billing-change-plan';
 export const CANCEL_CHANGE_FORM = 'billing-cancel-change';

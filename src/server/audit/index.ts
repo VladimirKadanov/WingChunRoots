@@ -201,6 +201,10 @@ export type AuditAction =
   // plans, billing periods, dates and states; a trial keeps the administrator's reason.
   | 'billing.change_plan'
   | 'billing.cancel_change'
+  // ADR 0106: another card asked for and set (never its details), and a refund the provider made.
+  | 'billing.replace_card'
+  | 'billing.card'
+  | 'billing.refund'
   | 'federation_trial.start'
   | 'federation_trial.end'
   | 'federation_trial.expire'
