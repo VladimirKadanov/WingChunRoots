@@ -196,7 +196,9 @@ const stripeInvoice = z
 
 export function invoiceFromStripe(raw: unknown, status: 'paid' | 'failed'): InvoiceSnapshot {
   const i = stripeInvoice.parse(raw);
-  const line = i.lines?.data[0];
+  // The period the payment is for. A change of plan bills two lines, and the first credits the unused
+  // part of the old period (staging, 2026-12-29): the period that ends last is the new one.
+  const line = i.lines?.data.reduce<(typeof i.lines.data)[number] | undefined>((last, l) => (l.period && l.period.end > (last?.period?.end ?? 0) ? l : last), i.lines.data[0]);
   const subscriptionId = idOf(i.subscription) ?? idOf(i.parent?.subscription_details?.subscription) ?? idOf(line?.subscription);
   if (!subscriptionId) throw new Error('stripe: an invoice without a subscription');
   const periodStart = line?.period?.start ?? i.period_start ?? i.created;

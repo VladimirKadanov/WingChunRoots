@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { BillingConfigError, billingProviderName, checkBillingSettings, stripeSecretKey, testWebhookSecret } from './config';
 import { redactEvent } from './redact';
 import { signPayload, verifySignature, WEBHOOK_TOLERANCE_SECONDS } from './signature';
-import { addStripeInterval, createStripeProvider, formEncode, normalizeStripeEvent, stripeStatus, STRIPE_API_VERSION, subscriptionFromStripe } from './stripe';
+import { addStripeInterval, createStripeProvider, formEncode, invoiceFromStripe, normalizeStripeEvent, stripeStatus, STRIPE_API_VERSION, subscriptionFromStripe } from './stripe';
 import { addInterval, normalizeTestEvent, prorate } from './test-provider';
 import { WebhookSignatureError } from './types';
 
@@ -126,6 +126,15 @@ describe('the Stripe adapter', () => {
         version: 1794470400 * 1000,
       },
     });
+  });
+
+  it('an invoice of a change of plan has the period of the new plan, not of the credit for the old one', () => {
+    const old = { start: 1798560000, end: 1801238400 };
+    const next = { start: 1798560000, end: 1830096000 };
+    const raw = (lines: unknown[]) => ({ id: 'in_Demo0009', object: 'invoice', subscription: 'sub_Demo0009', amount_paid: 3600, amount_due: 3600, currency: 'usd', created: 1798560000, lines: { data: lines } });
+    for (const lines of [[{ period: old }, { period: next }], [{ period: next }, { period: old }]]) {
+      expect(invoiceFromStripe(raw(lines), 'paid')).toMatchObject({ periodStart: new Date(next.start * 1000), periodEnd: new Date(next.end * 1000) });
+    }
   });
 
   it('maps a failed invoice (the subscription under parent.subscription_details) and a completed checkout', () => {
