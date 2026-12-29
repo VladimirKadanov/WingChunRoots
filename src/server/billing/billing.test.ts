@@ -331,6 +331,14 @@ describe('the Stripe adapter', () => {
     await expect(stripe.cancelAtPeriodEnd('sub_Demo0002')).rejects.toMatchObject({ code: 'refused', message: 'Stripe refused the request (400, type invalid_request_error, param billing_cycle_anchor).' });
   });
 
+  it('a declined card is told apart from a refused request', async () => {
+    const stripe = createStripeProvider({
+      env: { STRIPE_SECRET_KEY: fakeKey('sk_test'), STRIPE_WEBHOOK_SECRET: fakeKey('whsec') },
+      fetch: async () => new Response(JSON.stringify({ error: { type: 'card_error', code: 'card_declined', message: 'A text that may quote a value' } }), { status: 402 }),
+    });
+    await expect(stripe.resume('sub_Demo0002')).rejects.toMatchObject({ code: 'declined', message: 'Stripe refused the request (402, type card_error, code card_declined).' });
+  });
+
   it('M23: a change at the period end is a subscription schedule of two phases, and taking it back releases it', async () => {
     const calls: { url: string; init: RequestInit }[] = [];
     const start = 1794470400;

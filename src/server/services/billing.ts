@@ -874,8 +874,9 @@ async function changeAtProvider(
     snapshot = action === 'billing.cancel' ? await provider.cancelAtPeriodEnd(sub.providerSubscriptionId) : await provider.resume(sub.providerSubscriptionId);
   } catch (error) {
     if (!(error instanceof BillingProviderError)) throw error;
-    if (error.code === 'refused') logger().warn(`[billing] a change was not made at the provider: ${error.message}`);
-    throw new ServiceError('CONFLICT', error.code === 'refused' ? 'The payment provider refused the change.' : 'The payment provider did not answer; nothing changed. Try again in a moment.');
+    const refused = error.code === 'refused' || error.code === 'declined';
+    if (refused) logger().warn(`[billing] a change was not made at the provider: ${error.message}`);
+    throw new ServiceError('CONFLICT', refused ? 'The payment provider refused the change.' : 'The payment provider did not answer; nothing changed. Try again in a moment.');
   }
   return applyAnswer(p, sub, provider.name, snapshot, meta, now, {
     action,
@@ -1015,9 +1016,11 @@ const providerRefusal = (error: BillingProviderError) => {
     'CONFLICT',
     error.code === 'unsupported'
       ? 'The payment provider cannot make this change. Nothing changed.'
-      : error.code === 'refused'
-        ? 'The payment provider refused the change. Nothing changed.'
-        : 'The payment provider did not answer; nothing changed. Try again in a moment.',
+      : error.code === 'declined'
+        ? 'Your card was declined, so nothing changed. Choose “Use another card” and try again.'
+        : error.code === 'refused'
+          ? 'The payment provider refused the change. Nothing changed.'
+          : 'The payment provider did not answer; nothing changed. Try again in a moment.',
   );
 };
 

@@ -331,7 +331,8 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
     }
     if (response.status === 404) throw new BillingProviderError('not_found', 'Stripe does not know this object.');
     if (response.status >= 500 || response.status === 429) throw new BillingProviderError('unavailable', `Stripe answered ${response.status}.`);
-    if (!response.ok) throw new BillingProviderError('refused', `Stripe refused the request (${[response.status, ...(await refusalOf(response))].join(', ')}).`);
+    // 402: the payment itself did not go through (a declined card).
+    if (!response.ok) throw new BillingProviderError(response.status === 402 ? 'declined' : 'refused', `Stripe refused the request (${[response.status, ...(await refusalOf(response))].join(', ')}).`);
     const json = (await response.json().catch(() => null)) as Record<string, unknown> | null;
     if (!json || typeof json !== 'object') throw new BillingProviderError('unavailable', 'Stripe answered without JSON.');
     if (typeof json.livemode === 'boolean' && json.livemode !== live) {
@@ -485,7 +486,7 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
         return 'done';
       } catch (error) {
         // A declined card: Stripe keeps to its own retries, and the payer may give another card.
-        if (error instanceof BillingProviderError && error.code === 'refused') return 'declined';
+        if (error instanceof BillingProviderError && (error.code === 'declined' || error.code === 'refused')) return 'declined';
         throw error;
       }
     },
