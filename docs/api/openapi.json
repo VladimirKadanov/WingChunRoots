@@ -14,7 +14,7 @@
     "/account/menu": {
       "get": {
         "operationId": "account.menu",
-        "summary": "The signed-in account's menu: its own name, address, role and unread notifications",
+        "summary": "The signed-in account's menu: its own name, profile photo, address, role and unread notifications",
         "responses": {
           "200": {
             "description": "OK",
