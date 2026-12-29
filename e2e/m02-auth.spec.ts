@@ -900,6 +900,9 @@ async function expectArrivalFocus(page: Page, target: ReturnType<Page['getByRole
 const FIRST_STEP = 'Add WingChunRoots to your authenticator app';
 
 test('@M02 two-factor setup survives a reload and asks to save the backup codes before it is done', async ({ page, browser }, testInfo) => {
+  // The whole journey with an axe scan of four states in both themes: 27 to 30 s on CI's iPhone, where
+  // every step passed and the 30 s of a test ran out (2026-12-29). Each step keeps its own 5 s.
+  test.setTimeout(60_000);
   const account = await signInAs(page, 'new');
   await page.goto('/account/security');
   // Since the usability review of 2026-11: "Sign-in and security", a section of Settings whose
