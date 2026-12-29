@@ -121,12 +121,14 @@ const cityToSubmit = (page: Page) =>
 
 const typeAhead = (page: Page) => page.locator('[data-city-field]').filter({ visible: true });
 
-for (const { path, signIn } of [
+const FORMS = [
   { path: '/dashboard/profile', signIn: (page: Page) => freshAccount(page, { name: 'Demo Townsfolk Linden' }) },
   { path: '/onboarding', signIn: (page: Page) => createConfirmedAccount(page) },
   { path: '/dashboard/schools/new', signIn: (page: Page) => signInAsForPages(page, 'demo-free-sifu-5') },
   { path: '/dashboard/events/new', signIn: (page: Page) => signInAsForPages(page, 'demo-pro-sifu-8') },
-]) {
+];
+
+for (const { path, signIn } of FORMS) {
   test(`@nav nothing below the city field of ${path} moves when the type-ahead takes the place of the select`, async ({ page }) => {
     await signIn(page);
     const release = await openWithSelect(page, path);
@@ -134,6 +136,34 @@ for (const { path, signIn } of [
     release();
     await expect(typeAhead(page)).toBeVisible();
     expect(await cityToSubmit(page)).toBe(before);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+}
+
+for (const { path, signIn } of FORMS) {
+  test(`@nav the button of ${path} stays where the server drew it when the page's JavaScript runs`, async ({ page }) => {
+    await signIn(page);
+    let release!: () => void;
+    const scriptsHeld = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/_next/static/**/*.js', async (route) => {
+      await scriptsHeld;
+      await route.continue();
+    });
+    await page.goto(path, { waitUntil: 'commit' });
+    await expect(page.locator('select[name="placeId"]').filter({ visible: true })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const submitInForm = () =>
+      page.evaluate(() => {
+        const city = [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name="placeId"]')].find((el) => el.closest('[data-field]')?.checkVisibility())!;
+        const submit = [...city.form!.querySelectorAll('button[type="submit"]')].at(-1)!;
+        return Math.round(submit.getBoundingClientRect().top - city.form!.getBoundingClientRect().top);
+      });
+    const before = await submitInForm();
+    release();
+    await expect(typeAhead(page)).toBeVisible();
+    expect(await submitInForm()).toBe(before);
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 }

@@ -151,7 +151,8 @@ export function OnboardingForm({
   for (const place of places) placesByCountry.set(place.countryCode, [...(placesByCountry.get(place.countryCode) ?? []), place]);
 
   const errors = state.status === 'error' ? (state.fields ?? {}) : {};
-  const showReadings = !hydrated || isChineseScript(originalLang) || jyutping !== '' || pinyin !== '' || Boolean(errors.jyutping || errors.pinyin);
+  // Drawn for a page without JavaScript too; hidden by CSS until then, so hydration moves nothing.
+  const needsReadings = isChineseScript(originalLang) || jyutping !== '' || pinyin !== '' || Boolean(errors.jyutping || errors.pinyin);
 
   const chooseCountry = (code: string) => {
     setCountryCode(code);
@@ -176,8 +177,8 @@ export function OnboardingForm({
   };
 
   const readings = [
-    ...(showReadings && jyutping.trim() ? [{ value: jyutping.trim().toLowerCase(), lang: JYUTPING_LANG }] : []),
-    ...(showReadings && pinyin.trim() ? [{ value: pinyin.trim(), lang: PINYIN_LANG }] : []),
+    ...(needsReadings && jyutping.trim() ? [{ value: jyutping.trim().toLowerCase(), lang: JYUTPING_LANG }] : []),
+    ...(needsReadings && pinyin.trim() ? [{ value: pinyin.trim(), lang: PINYIN_LANG }] : []),
   ];
 
   return (
@@ -258,8 +259,8 @@ export function OnboardingForm({
           state={state}
           autoFocus={first === 'originalName'}
         />
-        {showReadings ? (
-          <fieldset className="grid gap-4">
+        {!hydrated || needsReadings ? (
+          <fieldset className={cx('gap-4', needsReadings ? 'grid' : 'hidden noscript:grid')}>
             <legend className="mb-3 text-sm font-semibold">Chinese readings</legend>
             <div className="grid gap-6 sm:grid-cols-2">
               <TextField
@@ -316,9 +317,9 @@ export function OnboardingForm({
         </p>
       ) : (
         <>
-      {/* Needs JavaScript to follow the typing; without it the form alone is shown. */}
-      {hydrated ? (
-        <figure className="grid gap-3 border-y border-border-subtle py-5">
+      {/* Needs JavaScript to follow the typing: without it the form alone is shown, and until it runs
+          the preview keeps its room unseen, so nothing below moves. */}
+        <figure className={cx('grid gap-3 border-y border-border-subtle py-5', !hydrated && 'invisible noscript:hidden')}>
           <figcaption className="eyebrow">How your name will appear</figcaption>
           {primaryName.trim() ? (
             <NameLine
@@ -331,7 +332,6 @@ export function OnboardingForm({
             <p className="text-sm text-fg-muted">Your name appears here as you type it.</p>
           )}
         </figure>
-      ) : null}
 
       <fieldset aria-describedby={`${fieldId(FORM, 'accountType')}-hint${errors.accountType ? ` ${fieldId(FORM, 'accountType')}-error` : ''}`} className="grid gap-3">
         <legend className="mb-2 font-display text-2xl">How do you take part?</legend>
