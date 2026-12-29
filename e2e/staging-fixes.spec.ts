@@ -119,6 +119,21 @@ test('@M07 letters typed before the search is ready are not lost', async ({ page
   await shot(page, info, 'search-early');
 });
 
+test('@M07 letters typed right after "Find your teacher" are not lost either', async ({ page }, info) => {
+  await freshAccount(page, { name: 'Demo Quick Typist' });
+  let hold = false;
+  await page.route('**/_next/static/chunks/*.js', async (route) => {
+    if (hold) await new Promise((resolve) => setTimeout(resolve, 700));
+    await route.continue();
+  });
+  await page.goto('/dashboard/teachers/new');
+  await page.waitForLoadState('load');
+  hold = true;
+  await press(info, page.getByRole('button', { name: 'Find your teacher' }));
+  await page.keyboard.type('demo two', { delay: 60 });
+  await expect(page.getByTestId('search-palette').getByRole('combobox')).toHaveValue('demo two');
+});
+
 test('@M06 the panel never covers the person it was opened for by a click', async ({ page }, info) => {
   test.skip(Boolean(info.project.use.isMobile), 'the panel lies over the canvas from 768 px; a phone has a sheet (m06 touch tests)');
   const id = await personIdOf('demo-two-lineages');
