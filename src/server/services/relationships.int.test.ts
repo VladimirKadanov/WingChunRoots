@@ -6,7 +6,7 @@
 // Sifu limit (DEFAULT D06); the display preference (DEFAULT D05); reviewer visibility (DEFAULT D03);
 // and the lineage.recompute job.
 
-import { and, asc, count, eq, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { startAuthTestDatabase, stopAuthTestDatabase } from '../auth/test-support';
@@ -275,6 +275,9 @@ describe('reminders (role replay 2026-11-25, P2-1, ADR 0060)', () => {
 
     // An answered request takes no reminder.
     await approveRelationship(teacher.principal, { relationshipId: id, idempotencyKey: key() }, meta);
+    // Its own notices, the request and the reminder, are read once it is answered (ADR 0110).
+    const own = await getDb().select({ readAt: notification.readAt }).from(notification).where(and(eq(notification.userId, teacher.account.id), inArray(notification.template, ['relationship.requested', 'relationship.reminder'])));
+    expect(own.map((n) => n.readAt !== null)).toEqual([true, true]);
     expect((await myTeachers(student.principal)).teachers.find((r) => r.id === id)!.reminder).toBeNull();
     expect(await refusal(remindRelationship(student.principal, { relationshipId: id, idempotencyKey: key() }, meta))).toBe('CONFLICT');
   });

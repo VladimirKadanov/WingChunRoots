@@ -134,6 +134,21 @@ test('@M07 letters typed right after "Find your teacher" are not lost either', a
   await expect(page.getByTestId('search-palette').getByRole('combobox')).toHaveValue('demo two');
 });
 
+test('@M07 what is typed into the form after choosing a teacher stays in the form', async ({ page }, info) => {
+  await freshAccount(page, { name: 'Demo Quick Chooser' });
+  await page.goto('/dashboard/teachers/new');
+  await page.waitForLoadState('load');
+  await press(info, page.getByRole('button', { name: 'Find your teacher' }));
+  const palette = page.getByTestId('search-palette');
+  await palette.getByRole('combobox').fill('demo two');
+  await press(info, palette.getByRole('option').first());
+  await expect(palette).toBeHidden();
+  const year = page.getByLabel(/^Started/);
+  await press(info, year);
+  await page.keyboard.type('2018');
+  await expect(year).toHaveValue('2018');
+});
+
 test('@M06 the panel never covers the person it was opened for by a click', async ({ page }, info) => {
   test.skip(Boolean(info.project.use.isMobile), 'the panel lies over the canvas from 768 px; a phone has a sheet (m06 touch tests)');
   const id = await personIdOf('demo-two-lineages');

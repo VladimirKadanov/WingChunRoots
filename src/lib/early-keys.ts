@@ -5,23 +5,28 @@
 const WAIT_MS = 5000;
 let stop = () => {};
 
-/** Hands `onText` the text so far (`start` and each letter after it) until a dialog has the focus, Escape or 5 s. */
+const EVENTS = ['keydown', 'focusin', 'pointerdown'] as const;
+
+/**
+ * Hands `onText` the text so far (`start` and each letter after it) until a dialog has the focus,
+ * a press anywhere, Escape or 5 s: a letter typed into the page after that belongs to the page.
+ */
 export function catchEarlyKeys(onText: (text: string) => void, start = ''): void {
   stop();
   let typed = start;
   const until = Date.now() + WAIT_MS;
-  const early = (event: KeyboardEvent) => {
-    const { key } = event;
-    if (Date.now() > until || key === 'Escape' || document.activeElement?.closest('[role=dialog]')) {
+  const early = (event: Event) => {
+    const { key = '', ctrlKey, metaKey } = event as KeyboardEvent;
+    if (event.type === 'pointerdown' || Date.now() > until || key === 'Escape' || document.activeElement?.closest('[role=dialog]')) {
       stop();
-    } else if (key.length === 1 && !event.ctrlKey && !event.metaKey) {
+    } else if (key.length === 1 && !ctrlKey && !metaKey) {
       event.preventDefault();
       onText((typed += key));
     }
   };
-  stop = () => window.removeEventListener('keydown', early, true);
+  stop = () => EVENTS.forEach((type) => window.removeEventListener(type, early, true));
   onText(typed);
-  window.addEventListener('keydown', early, true);
+  EVENTS.forEach((type) => window.addEventListener(type, early, true));
 }
 
 export function dropEarlyKeys(): void {
