@@ -42,11 +42,12 @@ export function locationText(school: Pick<SchoolPinDto, 'precision' | 'city'>): 
   return school.precision === 'exact' ? EXACT_LABEL : `${CITY_ONLY_LABEL} · ${school.city} (city only)`;
 }
 
-export function LocationTag({ precision, className }: { precision: SchoolPinDto['precision']; className?: string }) {
+/** `label` replaces the words, for the control panel in Bulgarian. */
+export function LocationTag({ precision, className, label }: { precision: SchoolPinDto['precision']; className?: string; label?: string }) {
   return (
     <span className={cx('inline-flex items-center gap-1.5 text-sm', className)} data-precision={precision}>
       {precision === 'exact' ? <ExactPinMark size={18} /> : <CityRingMark size={18} />}
-      {precision === 'exact' ? EXACT_LABEL : CITY_ONLY_LABEL}
+      {label ?? (precision === 'exact' ? EXACT_LABEL : CITY_ONLY_LABEL)}
     </span>
   );
 }

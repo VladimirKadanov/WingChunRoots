@@ -1,6 +1,7 @@
 // The control panel's navigation (owner request 2026-11-17, docs/adr/0035-control-panel.md): the
-// same grouped list on every /admin page. From 1024 px a sidebar beside the page; narrower, a row
-// of links that scrolls sideways above it, so every section stays one tap away on a phone. The
+// same grouped list on every /admin page. From 1024 px a sidebar beside the page; narrower, one
+// button that names the current page and opens the same list, as the dashboard's menu (ADR 0110; it
+// was a row of links that scrolled sideways, where the current page was mostly out of sight). The
 // current page is marked with aria-current, weight, an ink bar and the surface, never colour
 // alone. Rendered on the server with no script of its own, so the admin pages keep their script
 // budget (plan §5.8 (c)): the @nav slot (src/app/admin/@nav) knows the address and passes it, and
@@ -8,6 +9,7 @@
 
 import Link from 'next/link';
 
+import { ChevronDownIcon } from '@/components/icons';
 import type { AdminLang, AdminT } from '@/components/admin/i18n/translate';
 import { cx } from '@/lib/cx';
 
@@ -95,61 +97,63 @@ function LanguageSwitch({ t, pathname, className }: { t: AdminT; pathname: strin
   );
 }
 
-export function AdminNav({ groups, pathname, t, canSwitch }: { groups: AdminNavGroup[]; pathname: string; t: AdminT; canSwitch: boolean }) {
-  const links = groups.flatMap((g) => g.links);
-  const current = currentHref(groups, pathname);
-  return (
-    <nav aria-label={t('Control panel')} data-testid="admin-nav" className="lg:sticky lg:top-0 lg:max-h-dvh lg:overflow-y-auto lg:overscroll-contain">
-      <ul className="flex gap-1.5 overflow-x-auto px-page py-2 [scrollbar-width:thin] lg:hidden">
-        {links.map((link) => (
-          <li key={link.href} className="shrink-0">
+/** The grouped list of links: the sidebar from 1024 px, the menu the phone's button opens below that. */
+function Groups({ groups, current }: { groups: AdminNavGroup[]; current: string | null }) {
+  return groups.map((group) => (
+    <div key={group.label} className="mt-5 first:mt-0 lg:first:mt-5">
+      <p className="px-3 pb-1.5 text-xs tracking-[0.08em] text-fg-subtle uppercase">{group.label}</p>
+      <ul className="grid gap-0.5">
+        {group.links.map((link) => (
+          <li key={link.href}>
             <Link
               href={link.href}
               aria-current={current === link.href ? 'page' : undefined}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border-subtle px-3.5 text-sm whitespace-nowrap text-fg-muted hover:text-fg aria-[current=page]:border-fg aria-[current=page]:bg-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg-inverse"
+              className="flex min-h-11 items-center gap-2 rounded-sm px-3 text-ui text-fg-muted hover:bg-surface-3 hover:text-fg aria-[current=page]:bg-surface-3 aria-[current=page]:font-semibold aria-[current=page]:text-fg aria-[current=page]:shadow-[inset_2px_0_0_var(--fg)]"
             >
               {link.label}
-              {link.count ? (
-                <>
-                  <span aria-hidden="true" className="text-xs font-semibold">
-                    {link.count}
-                  </span>
-                  <span className="sr-only">
-                    , {link.count} {link.countLabel ?? ''}
-                  </span>
-                </>
-              ) : null}
+              <Count link={link} />
             </Link>
           </li>
         ))}
-        {canSwitch ? (
-          <li className="shrink-0">
-            <LanguageSwitch t={t} pathname={pathname} />
-          </li>
-        ) : null}
       </ul>
+    </div>
+  ));
+}
+
+export function AdminNav({ groups, pathname, t, canSwitch }: { groups: AdminNavGroup[]; pathname: string; t: AdminT; canSwitch: boolean }) {
+  const links = groups.flatMap((g) => g.links);
+  const current = currentHref(groups, pathname);
+  const here = links.find((l) => l.href === current)?.label;
+  const waiting = links.reduce((sum, l) => sum + (l.count ?? 0), 0);
+  return (
+    <nav aria-label={t('Control panel')} data-testid="admin-nav" className="lg:sticky lg:top-0 lg:max-h-dvh lg:overflow-y-auto lg:overscroll-contain">
+      {/* A <details>: no script, so the admin pages keep their script budget. */}
+      <details className="group/menu px-page py-2 lg:hidden" data-testid="admin-menu">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-sm border border-border-strong bg-surface-1 px-4 select-none hover:bg-surface-3 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 truncate">
+            <span className={here ? 'text-fg-muted' : 'font-semibold'}>{t('Control panel')}</span>
+            {here ? <span className="text-fg-muted"> · </span> : null}
+            {here ? <span className="font-semibold">{here}</span> : null}
+          </span>
+          <span className="flex shrink-0 items-center gap-2">
+            {waiting > 0 ? (
+              <span className="inline-flex h-5 min-w-6 items-center justify-center rounded-full bg-fg px-1.5 text-xs font-semibold text-fg-inverse">
+                <span aria-hidden="true">{waiting}</span>
+                <span className="sr-only">, {t('{n} open or needing a look', { n: waiting })}</span>
+              </span>
+            ) : null}
+            <ChevronDownIcon size={18} className="transition-transform group-open/menu:rotate-180 motion-reduce:transition-none" />
+          </span>
+        </summary>
+        <div className="mt-2 rounded-sm border border-border-subtle bg-surface-1 py-3">
+          {canSwitch ? <LanguageSwitch t={t} pathname={pathname} className="mb-3 px-1" /> : null}
+          <Groups groups={groups} current={current} />
+        </div>
+      </details>
       <div className="hidden px-3 pt-6 pb-10 lg:block">
         <p className="eyebrow px-3">{t('Control panel')}</p>
         {canSwitch ? <LanguageSwitch t={t} pathname={pathname} className="mt-3 px-1" /> : null}
-        {groups.map((group) => (
-          <div key={group.label} className="mt-5">
-            <p className="px-3 pb-1.5 text-xs tracking-[0.08em] text-fg-subtle uppercase">{group.label}</p>
-            <ul className="grid gap-0.5">
-              {group.links.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    aria-current={current === link.href ? 'page' : undefined}
-                    className="flex min-h-11 items-center gap-2 rounded-sm px-3 text-ui text-fg-muted hover:bg-surface-3 hover:text-fg aria-[current=page]:bg-surface-3 aria-[current=page]:font-semibold aria-[current=page]:text-fg aria-[current=page]:shadow-[inset_2px_0_0_var(--fg)]"
-                  >
-                    {link.label}
-                    <Count link={link} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        <Groups groups={groups} current={current} />
       </div>
     </nav>
   );

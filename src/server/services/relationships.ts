@@ -86,6 +86,7 @@ import { CLAIM_REFUSED_TEXT, CLAIM_STATUS_LABELS, type ReviewCaseStatus } from '
 import { refuseWhileHeld } from './identity-hold';
 import type { RequestMeta } from './context';
 import { approvalOffer, peopleRefs, type PersonRef, type UpgradeOffer, waitingRequests } from './dashboard';
+import { markRequestRead } from './notifications';
 import { notify } from './notify';
 import { type EvidenceFileView, fileView, filesOfCases, filesOfRelationships } from './evidence';
 import { pgErrorOf, ServiceError } from './errors';
@@ -1417,6 +1418,7 @@ async function applyApproval(tx: Transaction, p: Principal, row: RelRow, key: st
     ipHmac: meta.ipHmac,
   });
   const teacher = await accountOf(tx, row.teacherPersonId);
+  if (teacher) await markRequestRead(tx, teacher.id, row.id);
   const student = await accountOf(tx, row.studentPersonId);
   const teacherNames = await namesFor(tx, row.teacherPersonId);
   const studentNames = await namesFor(tx, row.studentPersonId);
@@ -1488,6 +1490,7 @@ export async function rejectRelationship(principal: Principal | null, raw: z.inp
         requestId: meta.requestId,
         ipHmac: meta.ipHmac,
       });
+      await markRequestRead(tx, p.user.id, row.id);
       const student = await accountOf(tx, row.studentPersonId);
       if (student) {
         const teacherNames = await namesFor(tx, row.teacherPersonId);

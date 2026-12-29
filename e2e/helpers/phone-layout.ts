@@ -41,5 +41,8 @@ export const closeExplorerOptions = (page: Page) => fold(page.getByTestId('explo
 /** The lineage key of a person's page and their lineage list ("What the lines mean", folded below 1280 px). */
 export const openLineageKey = (page: Page) => unfold(page.getByTestId('lineage-key'));
 
+/** The control panel's menu (one button below 1024 px, ADR 0110). */
+export const openAdminMenu = (page: Page) => unfold(page.getByTestId('admin-menu'));
+
 /** The dashboard's menu (one button below 1024 px). */
 export const openDashboardMenu = (page: Page) => unfold(page.getByTestId('dashboard-menu'));

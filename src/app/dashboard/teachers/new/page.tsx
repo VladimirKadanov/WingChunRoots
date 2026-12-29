@@ -241,7 +241,13 @@ export default async function NewTeacherPage({ searchParams }: { searchParams: S
     <Shell
       lead={
         <>
-          <p>Find your teacher by name, then ask them to confirm that they taught you.</p>
+          {fromInvite && chosen && !chosen.isOwn ? (
+            <p>
+              You came from the invite link of <NameText name={{ value: chosen.displayName, lang: 'und-Latn' }} />. Say when you train with them and send the request; they confirm it.
+            </p>
+          ) : (
+            <p>Find your teacher by name, then ask them to confirm that they taught you.</p>
+          )}
           <HowThisWorks className="mt-1">
             <p>Each teacher answers their own request; one teacher&apos;s answer never confirms another.</p>
             <p>Not on WingChunRoots, or no longer alive? Choose “Not found? Add them”.</p>

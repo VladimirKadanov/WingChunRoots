@@ -76,9 +76,11 @@ export default async function TrialInboxPage({ params, searchParams }: Props) {
           them. A sender can withdraw a request, and one that nobody answers is closed after 90 days: both lose the name, contact and message. Closed
           requests are deleted after a year.{' '}
           {view.role === 'owner' ? (
-            <Link href={page} className="link inline-flex min-h-11 items-center">
-              Back to the listing
-            </Link>
+            <span className="block">
+              <Link href={page} className="link inline-flex min-h-11 items-center">
+                Back to the listing
+              </Link>
+            </span>
           ) : null}
         </>
       }

@@ -140,7 +140,7 @@ function QueueSection({ status, t }: { status: SystemStatus; t: AdminT }) {
       <p className="max-w-[60ch] text-ui text-fg-muted">
         {t('The worker takes jobs as they become ready: e-mail, the daily erasure of old addresses, search keys and lineage counters. A job that waits long means the worker is stopped or cannot keep up.')}
       </p>
-      <p className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-ui" data-testid="worker-heartbeat" data-state={status.worker.alive ? 'ok' : 'attention'}>
+      <p className="flex items-start gap-x-2 text-ui [&>svg]:mt-[0.2em]" data-testid="worker-heartbeat" data-state={status.worker.alive ? 'ok' : 'attention'}>
         {status.worker.alive ? <CheckIcon size={16} className="shrink-0" /> : <AlertIcon size={16} className="shrink-0 text-danger" />}
         <span data-volatile>
           {status.worker.lastBeat === null

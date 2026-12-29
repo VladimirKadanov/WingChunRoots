@@ -8,7 +8,7 @@ const groups: AdminNavGroup[] = [
     label: 'Queues',
     links: [
       { href: '/admin/review', label: 'Review requests', count: 3 },
-      { href: '/admin/review/records', label: 'Shared records', count: null },
+      { href: '/admin/review/records', label: 'Archival records', count: null },
     ],
   },
 ];

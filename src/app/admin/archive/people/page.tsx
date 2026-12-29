@@ -287,8 +287,8 @@ export default async function ArchivePeoplePage({ searchParams }: { searchParams
                 </thead>
                 <tbody role="rowgroup" className="@max-[52rem]:grid @max-[52rem]:gap-3">
                   {list.rows.map(({ record, lineages, teachers, students, duplicate }) => (
-                    <tr role="row" key={record.id} data-record={record.slug} className={rowClass}>
-                      <td role="cell" className={`${cell} pl-0`}>
+                    <tr role="row" key={record.id} data-record={record.slug} className={`${rowClass} @max-[52rem]:grid-cols-2`}>
+                      <td role="cell" className={`${cell} pl-0 @max-[52rem]:col-span-2`}>
                         <Link href={`/admin/review/records/${record.slug}`} className="link inline-flex min-h-11 items-center font-semibold">
                           <NameText name={record.name} />
                         </Link>
@@ -317,7 +317,7 @@ export default async function ArchivePeoplePage({ searchParams }: { searchParams
                           </details>
                         ) : null}
                       </td>
-                      <td role="cell" className={cell}>
+                      <td role="cell" className={`${cell} ${record.original ? '@max-[52rem]:col-span-2' : '@max-[52rem]:hidden'}`}>
                         <CardLabel>{t('Original:')}</CardLabel>
                         {record.original ? <NameText name={record.original} /> : <span className="text-fg-muted">{t('None')}</span>}
                       </td>
@@ -325,7 +325,7 @@ export default async function ArchivePeoplePage({ searchParams }: { searchParams
                         <CardLabel>{t('Life:')}</CardLabel>
                         {record.lifeStatus === 'unknown' ? <Missing>{t('Not known')}</Missing> : life(t, record.lifeStatus)}
                       </td>
-                      <td role="cell" className={cell}>
+                      <td role="cell" className={`${cell} @max-[52rem]:col-span-2`}>
                         <CardLabel>{t('Lineages:')}</CardLabel>
                         {lineages.length > 0 ? (
                           <span className="flex flex-wrap gap-x-3">

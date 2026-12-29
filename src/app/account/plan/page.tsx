@@ -87,12 +87,11 @@ export default async function PlanSettingsPage({ searchParams }: { searchParams:
                 <span data-testid="instructor-label">{badge ? <StatusBadge state={badge} label={mine.instructor.label} /> : mine.instructor.label}</span>
                 {/* M10b: where an unverified Sifu sends instructor evidence (DEFAULT D04/D13). */}
                 {mine.instructor.status === 'unverified' ? (
-                  <>
-                    {' '}
+                  <span className="block">
                     <Link href="/dashboard/instructor" className="link inline-flex min-h-11 items-center">
                       Send instructor evidence
                     </Link>
-                  </>
+                  </span>
                 ) : null}
               </dd>
               <dt className="pt-3 text-sm text-fg-muted sm:border-t sm:border-border-subtle sm:pb-3">Plan in effect</dt>

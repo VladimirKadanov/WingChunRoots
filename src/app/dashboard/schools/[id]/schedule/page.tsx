@@ -58,10 +58,12 @@ export default async function SchedulePage({ params, searchParams }: Props) {
       title={`Schedule and fees of ${view.name}`}
       lead={
         <>
-          Shown on the school&apos;s public page while it is listed. No plan is needed.{' '}
-          <Link href={page} className="link inline-flex min-h-11 items-center">
-            Back to the listing
-          </Link>
+          Shown on the school&apos;s public page while it is listed. No plan is needed.
+          <span className="block">
+            <Link href={page} className="link inline-flex min-h-11 items-center">
+              Back to the listing
+            </Link>
+          </span>
         </>
       }
     >

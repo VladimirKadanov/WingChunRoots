@@ -9,6 +9,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv, signInAs, signInAsForPages } from './helpers/auth';
+import { openAdminMenu } from './helpers/phone-layout';
 import { expectNoAxeViolations, openInTheme, resolvedTheme } from './helpers/ui';
 import { ROUTES, THEMES } from './routes';
 
@@ -62,17 +63,20 @@ test('@admin @controlpanel a full administrator switches the control panel betwe
   await expect(page.getByRole('heading', { level: 1, name: 'Табло' })).toBeVisible();
   await expect(page.locator('[lang="bg"]').filter({ has: page.getByRole('heading', { level: 1 }) })).toHaveCount(1);
   const nav = page.getByRole('navigation', { name: 'Контролен панел' });
+  await openAdminMenu(page);
   await expect(nav.getByRole('link', { name: 'Заявки за преглед' }).filter({ visible: true })).toBeVisible();
 
   await nav.getByRole('button', { name: 'English' }).filter({ visible: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
   await expect(page).toHaveURL(/\/admin$/);
   const english = page.getByRole('navigation', { name: 'Control panel' });
+  await openAdminMenu(page);
   await expect(english.getByRole('button', { name: 'English' }).filter({ visible: true })).toHaveAttribute('aria-pressed', 'true');
 
   // The choice is kept for the next page, and switching back works from any page.
   await page.goto('/admin/review');
   await expect(page.getByRole('heading', { level: 1, name: 'Review queue' })).toBeVisible();
+  await openAdminMenu(page);
   await english.getByRole('button', { name: 'Български' }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/admin\/review$/);
   await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Review queue');

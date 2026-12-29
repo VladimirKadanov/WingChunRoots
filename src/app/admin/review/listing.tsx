@@ -34,7 +34,7 @@ export function ListingSection({ school, reason, open, t }: { school: SchoolCase
       <p className="text-ui text-fg-muted">
         {school.city}, {school.countryCode} · {t(school.locationLabel)}
       </p>
-      <LocationTag precision={school.locationPrivacy === 'exact' ? 'exact' : 'city'} />
+      <LocationTag precision={school.locationPrivacy === 'exact' ? 'exact' : 'city'} label={school.locationPrivacy === 'exact' ? t('Exact location') : t('Private club, by invitation')} />
       {school.point ? (
         <p className="text-sm text-fg-muted" translate="no">
           {t('Pin {lat}, {lng}', { lat: school.point.lat, lng: school.point.lng })}

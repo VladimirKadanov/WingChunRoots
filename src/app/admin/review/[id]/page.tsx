@@ -230,7 +230,7 @@ export default async function ReviewCasePage({ params, searchParams }: { params:
   return (
     <Frame t={t} wide>
       <h1 className="mt-2 font-display text-feature">{t(view.kindLabel)}</h1>
-      <dl className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3 text-ui" data-testid="case-summary">
+      <dl className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-3 text-ui" data-testid="case-summary">
         <div className="grid gap-0.5 rounded-md border border-border-subtle bg-surface-1 px-4 py-3">
           <dt className="text-sm text-fg-muted">{t('Status')}</dt>
           <dd data-testid="case-status" data-status={view.status} className="font-semibold text-fg">
@@ -414,7 +414,7 @@ export default async function ReviewCasePage({ params, searchParams }: { params:
               <PeriodLines periods={rel.periods} />
             </div>
             <div>
-              <RelationshipBadge view={rel} />
+              <RelationshipBadge view={{ ...rel, statusLabel: t(rel.statusLabel) }} />
             </div>
             {view.resolutionReason ? (
               <p className="max-w-[60ch] text-sm whitespace-pre-line">

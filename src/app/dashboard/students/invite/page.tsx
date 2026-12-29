@@ -10,6 +10,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import Link from 'next/link';
 
+import { CopyButton } from '@/components/account/copy-button';
 import { PageRedirect } from '@/components/account/page-redirect';
 import { QrCode } from '@/components/account/qr-code';
 import { ArrowRightIcon } from '@/components/icons';
@@ -98,6 +99,10 @@ export default async function InviteStudentsPage() {
               className="block min-h-12 w-full rounded-sm border border-border-strong bg-surface-1 px-4 text-field text-fg"
               data-testid="invite-link-text"
             />
+            {/* Drawn once the script runs, so it keeps its room and the code below never moves. */}
+            <div className="min-h-11 print:hidden">
+              <CopyButton text={link} label="Copy the link" />
+            </div>
             <QrCode qr={qrModules(link)} label="QR code of your invite link" />
             <p className="text-sm text-fg-muted">Scan it with a phone camera: it opens the same link.</p>
           </section>

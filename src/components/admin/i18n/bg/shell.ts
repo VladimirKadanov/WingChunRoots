@@ -19,7 +19,9 @@ export const BG_SHELL: AdminDict = {
   'Lineages': 'Линии',
   'People & records': 'Хора и записи',
   'Library': 'Библиотека',
-  'Shared records': 'Общи записи',
+  '{n} open or needing a look': '{n} отворени или за преглед',
+  'account deletion requests': 'искания за изтриване на акаунт',
+
   'Money': 'Плащания',
   'Billing': 'Абонаменти',
   'Plan grants': 'Подарени планове',

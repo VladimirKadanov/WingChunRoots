@@ -79,7 +79,7 @@ export default async function LibraryWorksPage({ searchParams }: { searchParams:
         ) : (
           <>
             <p className="mt-6 text-sm text-fg-muted">
-              {q ? t('The first {n} works that match, also those outside the public Library.', { n: t.num(list.total) }) : t('{n} works in the Library', { n: t.num(list.total) })}
+              {q ? t('The first {n} works that match, also those outside the public Library.', { n: t.num(list.total) }) : t.n(list.total, '{n} work in the Library', '{n} works in the Library')}
             </p>
             <ul className="mt-2 grid" data-testid="library-works">
               {list.works.map((work) => (

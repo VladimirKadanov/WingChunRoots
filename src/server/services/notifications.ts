@@ -443,3 +443,21 @@ export async function unsubscribe(raw: unknown): Promise<UnsubscribeView> {
   });
 }
 
+/**
+ * The teacher's own "New teacher request" notice is read once they have answered the request
+ * (staging walk 2026-12-29): answering it must bring the count of unread notices down, not leave a
+ * notice of something already done.
+ */
+export async function markRequestRead(tx: Executor, userId: string, relationshipId: string): Promise<void> {
+  await tx
+    .update(notification)
+    .set({ readAt: new Date() })
+    .where(
+      and(
+        eq(notification.userId, userId),
+        eq(notification.template, 'relationship.requested'),
+        isNull(notification.readAt),
+        sql`${notification.payload}->>'relationshipId' = ${relationshipId}`,
+      ),
+    );
+}
