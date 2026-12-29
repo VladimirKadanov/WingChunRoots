@@ -266,6 +266,7 @@ describe('the Stripe adapter', () => {
       trialEndsAt,
     });
     const form = new URLSearchParams(String(calls[0]!.init.body));
+    expect(form.get('adaptive_pricing[enabled]')).toBe('false');
     expect(form.get('subscription_data[trial_end]')).toBe(String(Math.floor(trialEndsAt.getTime() / 1000)));
     expect(form.get('subscription_data[metadata][plan_code]')).toBe('federation');
     expect(form.get('line_items[0][price_data][recurring][interval]')).toBe('year');

@@ -423,6 +423,8 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
         {
           mode: 'subscription',
           client_reference_id: request.checkoutId,
+          // DEFAULT D09: Stripe asks for the price and currency the site shows, never a converted amount.
+          adaptive_pricing: { enabled: false },
           success_url: request.successUrl,
           cancel_url: request.cancelUrl,
           customer: customer ?? undefined,
