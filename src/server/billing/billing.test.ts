@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { BillingConfigError, billingProviderName, checkBillingSettings, stripeSecretKey, testWebhookSecret } from './config';
 import { redactEvent } from './redact';
 import { signPayload, verifySignature, WEBHOOK_TOLERANCE_SECONDS } from './signature';
-import { addStripeInterval, createStripeProvider, formEncode, normalizeStripeEvent, stripeStatus, STRIPE_API_VERSION, subscriptionFromStripe } from './stripe';
+import { addStripeInterval, createStripeProvider, formEncode, invoiceFromStripe, normalizeStripeEvent, stripeStatus, STRIPE_API_VERSION, subscriptionFromStripe } from './stripe';
 import { addInterval, normalizeTestEvent, prorate } from './test-provider';
 import { WebhookSignatureError } from './types';
 
@@ -126,6 +126,15 @@ describe('the Stripe adapter', () => {
         version: 1794470400 * 1000,
       },
     });
+  });
+
+  it('an invoice of a change of plan has the period of the new plan, not of the credit for the old one', () => {
+    const old = { start: 1798560000, end: 1801238400 };
+    const next = { start: 1798560000, end: 1830096000 };
+    const raw = (lines: unknown[]) => ({ id: 'in_Demo0009', object: 'invoice', subscription: 'sub_Demo0009', amount_paid: 3600, amount_due: 3600, currency: 'usd', created: 1798560000, lines: { data: lines } });
+    for (const lines of [[{ period: old }, { period: next }], [{ period: next }, { period: old }]]) {
+      expect(invoiceFromStripe(raw(lines), 'paid')).toMatchObject({ periodStart: new Date(next.start * 1000), periodEnd: new Date(next.end * 1000) });
+    }
   });
 
   it('maps a failed invoice (the subscription under parent.subscription_details) and a completed checkout', () => {
@@ -320,6 +329,14 @@ describe('the Stripe adapter', () => {
       fetch: async () => new Response(JSON.stringify({ error: { type: 'invalid_request_error', param: 'billing_cycle_anchor', message: 'A text that may quote a value' } }), { status: 400 }),
     });
     await expect(stripe.cancelAtPeriodEnd('sub_Demo0002')).rejects.toMatchObject({ code: 'refused', message: 'Stripe refused the request (400, type invalid_request_error, param billing_cycle_anchor).' });
+  });
+
+  it('a declined card is told apart from a refused request', async () => {
+    const stripe = createStripeProvider({
+      env: { STRIPE_SECRET_KEY: fakeKey('sk_test'), STRIPE_WEBHOOK_SECRET: fakeKey('whsec') },
+      fetch: async () => new Response(JSON.stringify({ error: { type: 'card_error', code: 'card_declined', message: 'A text that may quote a value' } }), { status: 402 }),
+    });
+    await expect(stripe.resume('sub_Demo0002')).rejects.toMatchObject({ code: 'declined', message: 'Stripe refused the request (402, type card_error, code card_declined).' });
   });
 
   it('M23: a change at the period end is a subscription schedule of two phases, and taking it back releases it', async () => {

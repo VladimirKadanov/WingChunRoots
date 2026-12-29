@@ -131,10 +131,10 @@ export interface CheckoutSession {
   sessionId: string | null;
 }
 
-/** Thrown when the provider refuses or cannot be reached; carries no request or response body. */
+/** Thrown when the provider refuses or cannot be reached; carries no request or response body. `declined`: the card, not the request. */
 export class BillingProviderError extends Error {
   constructor(
-    readonly code: 'refused' | 'unavailable' | 'not_found' | 'unsupported',
+    readonly code: 'refused' | 'declined' | 'unavailable' | 'not_found' | 'unsupported',
     message: string,
   ) {
     super(message);

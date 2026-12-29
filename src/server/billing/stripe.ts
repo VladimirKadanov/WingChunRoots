@@ -196,7 +196,9 @@ const stripeInvoice = z
 
 export function invoiceFromStripe(raw: unknown, status: 'paid' | 'failed'): InvoiceSnapshot {
   const i = stripeInvoice.parse(raw);
-  const line = i.lines?.data[0];
+  // The period the payment is for. A change of plan bills two lines, and the first credits the unused
+  // part of the old period (staging, 2026-12-29): the period that ends last is the new one.
+  const line = i.lines?.data.reduce<(typeof i.lines.data)[number] | undefined>((last, l) => (l.period && l.period.end > (last?.period?.end ?? 0) ? l : last), i.lines.data[0]);
   const subscriptionId = idOf(i.subscription) ?? idOf(i.parent?.subscription_details?.subscription) ?? idOf(line?.subscription);
   if (!subscriptionId) throw new Error('stripe: an invoice without a subscription');
   const periodStart = line?.period?.start ?? i.period_start ?? i.created;
@@ -329,7 +331,8 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
     }
     if (response.status === 404) throw new BillingProviderError('not_found', 'Stripe does not know this object.');
     if (response.status >= 500 || response.status === 429) throw new BillingProviderError('unavailable', `Stripe answered ${response.status}.`);
-    if (!response.ok) throw new BillingProviderError('refused', `Stripe refused the request (${[response.status, ...(await refusalOf(response))].join(', ')}).`);
+    // 402: the payment itself did not go through (a declined card).
+    if (!response.ok) throw new BillingProviderError(response.status === 402 ? 'declined' : 'refused', `Stripe refused the request (${[response.status, ...(await refusalOf(response))].join(', ')}).`);
     const json = (await response.json().catch(() => null)) as Record<string, unknown> | null;
     if (!json || typeof json !== 'object') throw new BillingProviderError('unavailable', 'Stripe answered without JSON.');
     if (typeof json.livemode === 'boolean' && json.livemode !== live) {
@@ -483,7 +486,7 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
         return 'done';
       } catch (error) {
         // A declined card: Stripe keeps to its own retries, and the payer may give another card.
-        if (error instanceof BillingProviderError && error.code === 'refused') return 'declined';
+        if (error instanceof BillingProviderError && (error.code === 'declined' || error.code === 'refused')) return 'declined';
         throw error;
       }
     },
