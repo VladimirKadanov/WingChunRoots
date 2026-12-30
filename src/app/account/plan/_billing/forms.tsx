@@ -155,7 +155,7 @@ export function ReplaceCardForm({ subscriptionId, unpaid, initial, organizationI
       <input type="hidden" name="subscriptionId" value={subscriptionId} />
       {organizationId ? <input type="hidden" name="organizationId" value={organizationId} /> : null}
       <p className="max-w-[60ch] text-ui text-fg-muted">
-        {unpaid ? 'You can pay with another card: the unpaid renewal is tried with it at once.' : 'You can change the card your renewals are paid with. Nothing is charged now.'}
+        {unpaid ? 'You can pay with another card: the unpaid renewal is tried with it at once.' : 'You can change the card your payments use. Nothing is charged now.'}
       </p>
       <div>
         <SubmitButton pending={pending} pendingLabel="Opening…" variant={unpaid ? 'primary' : 'secondary'}>
