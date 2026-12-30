@@ -129,7 +129,7 @@ async function change(form: FormData, what: 'cancel' | 'resume' | 'change' | 'ke
         status: 'done',
         message: sub.scheduledChange
           ? `${sub.scheduledChange.planName}, billed ${INTERVAL_NAME[sub.scheduledChange.interval]}, starts on ${formatDay(sub.scheduledChange.startsOn)}. Nothing changes before then.`
-          : `${sub.planName} is now billed ${INTERVAL_NAME[sub.interval]}. It renews on ${formatDay(sub.currentPeriodEnd)}.`,
+          : `The plan is now ${sub.planName}, billed ${INTERVAL_NAME[sub.interval]}. It renews on ${formatDay(sub.currentPeriodEnd)}.`,
       };
     }
     if (what === 'keep') {

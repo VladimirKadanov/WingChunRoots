@@ -71,6 +71,8 @@ test('@invite a new student opens the link, signs up, and lands on the request f
   await visible(page.getByRole('button', { name: 'Confirm my address' })).click();
   // The browser that signed up is signed in by the confirmation (ADR 0069). Onboarding first (a teacher confirms a name), then the form with the teacher chosen.
   await page.waitForURL((u) => u.pathname === '/onboarding' && u.searchParams.get('next') === target, { timeout: 15_000 });
+  // Staging walk 2026-12-30: the page says that the request to the teacher comes next.
+  await expect(visible(page.getByText(`the next one asks ${TEACHER.name} to confirm that they teach you`))).toBeVisible();
   await visible(page.getByLabel(/^Name in Latin letters/)).fill(`Demo Invited ${letters().replace(/^./, (c) => c.toUpperCase())}`);
   await visible(page.getByRole('button', { name: 'Save my profile' })).click();
   await page.waitForURL((u) => u.pathname === '/dashboard/teachers/new' && u.searchParams.get('teacher') === TEACHER.slug, { timeout: 15_000 });

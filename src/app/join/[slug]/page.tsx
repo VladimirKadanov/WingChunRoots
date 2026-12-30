@@ -88,7 +88,7 @@ export default async function JoinPage({ params }: { params: Params }) {
             )}
             <p className="text-sm">
               <Link href={`/people/${teacher.slug}`} className="link inline-flex min-h-11 items-center">
-                See their profile
+                {own ? 'See your profile' : 'See their profile'}
               </Link>
             </p>
           </>

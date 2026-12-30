@@ -16,13 +16,15 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import Link from 'next/link';
 
+import { NameText } from '@/components/account/person-names';
 import { AuthFrame } from '@/components/account/auth-frame';
 import { PageRedirect } from '@/components/account/page-redirect';
 import { guardRoute } from '@/server/auth/web';
-import { isClaimPath, isTrialPath } from '@/lib/invitation-path';
+import { isClaimPath, isTrialPath, teacherOfRequestPath } from '@/lib/invitation-path';
 import { readFormResult } from '@/server/forms/flash';
 import { documentsFor } from '@/server/legal/documents';
 import { serverClient } from '@/server/rpc/server';
+import { loadProfile } from '../people/[slug]/data';
 import { ConfirmConsentsForm } from './confirm-consents-form';
 import { afterOnboarding, ONBOARDING_DEFAULT_NEXT, onboardingNext } from './destination';
 import { FindYourself } from './find-yourself';
@@ -117,11 +119,28 @@ export default async function OnboardingPage({ searchParams }: { searchParams: S
       </AuthFrame>
     );
   }
+  // Staging walk 2026-12-30 (ADR 0111): a student from a teacher's invite link stopped here, thinking
+  // the request was made. The page says that asking the teacher comes next.
+  const teacherSlug = teacherOfRequestPath(String(query.next ?? ''));
+  const read = teacherSlug ? await loadProfile(teacherSlug) : null;
+  const teacher = read?.state === 'found' && !read.profile.limited ? read.profile.displayName : null;
   return (
     <AuthFrame
       eyebrow="Welcome · your profile"
       title="Set up your profile"
-      lede="Add your name as you want it recorded. Everything except the Latin-script name is optional, and you can add more later."
+      lede={
+        teacherSlug ? (
+          <>
+            <p>
+              First your name, then your request: when you save this page, the next one asks {teacher ? <NameText name={{ value: teacher, lang: 'und-Latn' }} /> : 'your teacher'} to
+              confirm that they teach you.
+            </p>
+            <p className="mt-2">Everything except the Latin-script name is optional, and you can add more later.</p>
+          </>
+        ) : (
+          'Add your name as you want it recorded. Everything except the Latin-script name is optional, and you can add more later.'
+        )
+      }
       notes={NOTES}
       notesLabel="How profiles work"
     >

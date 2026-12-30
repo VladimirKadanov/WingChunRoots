@@ -1933,8 +1933,9 @@ const billingPlanChanged: NotificationTemplate<BillingNotice & { interval: Inter
     return { ...base, interval: intervalOf('billing.plan-changed', data.interval), renewsOn: requiredDate('billing.plan-changed', 'renewsOn', data.renewsOn) };
   },
   render: ({ planCode, organizationId, live, interval, renewsOn }) => ({
-    title: `${PLANS[planCode].name} is now billed ${INTERVAL_BILLING[interval]}`,
-    body: [{ text: `${PLANS[planCode].name} is billed ${INTERVAL_BILLING[interval]} from now on. It renews on ${formatDay(renewsOn)}. The payment history shows what was charged.${testNote(live)}` }],
+    // Said the same way for another plan (Premium Student to Professional Sifu, ADR 0111) and another period.
+    title: `${organizationId ? 'Your organization’s' : 'Your'} plan is now ${PLANS[planCode].name}, billed ${INTERVAL_BILLING[interval]}`,
+    body: [{ text: `The change is made. ${PLANS[planCode].name} renews on ${formatDay(renewsOn)}. The payment history shows what was charged.${testNote(live)}` }],
     action: billingAction(organizationId),
   }),
   sample: { subscriptionId: '0190a5c0-0000-7000-8000-0000000000e1', planCode: 'federation', organizationId: '0190a5c0-0000-7000-8000-00000000000c', interval: 'year', renewsOn: '2027-11-15T10:00:00.000Z' },
