@@ -292,7 +292,7 @@ export default async function OrganizationBillingPage({ params, searchParams }: 
               <ul className="grid" data-testid="payment-history">
                 {[sub, ...view.earlier].flatMap((s) =>
                   s
-                    ? s.invoices.map((invoice) => <PaymentRow key={invoice.id} planName={s.planName} invoice={invoice} organizationId={orgId} />)
+                    ? s.invoices.map((invoice) => <PaymentRow key={invoice.id} invoice={invoice} organizationId={orgId} />)
                     : [],
                 )}
               </ul>

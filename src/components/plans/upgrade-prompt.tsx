@@ -8,7 +8,8 @@
 // Sifu adds". Opened, it lists the benefits of the higher plan that are part of the pilot (only
 // features with availability 'now', through upgradeBenefits(); a benefit whose screens open later
 // in the pilot says when, review round 1, design-1), the working price with "Proposed price (not
-// final)" (DEFAULT D09), and two equally prominent actions: "Request pilot access" and "Not now",
+// final)" (DEFAULT D09), the way to the plan on Plan and billing (ADR 0111), and two equally
+// prominent actions: "Request pilot access" and "Not now",
 // which closes it again. It never opens by itself, so it needs no stored dismissal: only a link
 // that asks for the benefits opens it (`expanded`, the page's ?upgrade=open: "See what a higher
 // plan adds" of an approval refused at the limit, M09 review screens-6). No countdown, no
@@ -155,8 +156,14 @@ export function UpgradePrompt({
           <span className="font-display text-xl leading-tight tabular">{to.price.text}</span>
           {to.price.label ? <span className="text-sm text-fg-muted">{to.price.label}</span> : null}
         </p>
+        {/* Staging walk 2026-12-30 (ADR 0111): the plan can be bought, so the prompt leads to it. */}
+        <p>
+          <Link href={`/account/plan?plan=${to.code}`} className={buttonVariants({ variant: 'secondary', size: 'lg' })} data-testid="upgrade-choose">
+            Choose {to.name}
+          </Link>
+        </p>
         <p className="max-w-[60ch] text-sm text-fg-muted">
-          There are no payments during the pilot. Request pilot access and an administrator can give you {to.name} as a test plan.
+          Or request pilot access: an administrator can give you {to.name} as a test plan, and nothing is charged.
         </p>
 
         <div className="grid gap-3">

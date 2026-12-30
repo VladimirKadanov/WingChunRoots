@@ -248,3 +248,42 @@ test('@M22 after a failed renewal another card pays it and the plan goes on', as
   await expect(visible(page.getByTestId('billing-plan'))).toContainText('Premium Student');
   await expect(visible(page.getByTestId('replace-card-form'))).toContainText('Nothing is charged now');
 });
+
+test('@M22 a paying student who becomes a Sifu chooses Professional Sifu the same day, with the unused part credited', async ({ page }) => {
+  // Staging walk 2026-12-30 (ADR 0111): the page said nothing and showed no plan to choose.
+  await freshAccount(page, { name: 'Demo Turning Teacher' });
+  await page.goto('/account/plan?plan=premium_student');
+  await visible(page.getByTestId('offer-premium_student')).getByRole('button', { name: 'Choose Premium Student' }).click();
+  await page.waitForURL(/\/billing\/test-checkout\//);
+  await pay(page, 'Test card that succeeds', '$4.00');
+  await expect(visible(page.getByTestId('billing-subscription'))).toHaveAttribute('data-status', 'active', { timeout: 60_000 });
+
+  await page.goto('/account/plan?plan=pro_sifu');
+  const other = visible(page.getByTestId('other-type'));
+  await expect(other).toContainText('Cancel Premium Student above first, then switch the account type; you can choose Professional Sifu the same day, with the unused part credited.');
+  await expect(other.getByTestId('switch-type-for-plan')).toHaveCount(0);
+
+  await visible(page.getByRole('button', { name: 'Cancel at the end of the period' })).click();
+  await confirmYes(page);
+  await expect(visible(page.getByTestId('subscription-status'))).toContainText('Cancels at the period end');
+  await page.goto('/account/plan?plan=pro_sifu');
+  await visible(page.getByTestId('switch-type-for-plan')).click();
+  await expect(visible(page.getByTestId('billing-dormant'))).toContainText('Premium Student is for Student accounts, and yours is a Sifu account now');
+  await expect(visible(page.getByTestId('billing-dormant'))).toContainText('You can choose a paid Sifu plan below today, or wait until it ends.');
+  await axeBothThemes(page, '/account/plan (Premium Student on a Sifu account)');
+
+  // Owner decision 2026-12-30: at once, less the unused part of Premium Student.
+  await visible(page.getByRole('button', { name: 'Choose Professional Sifu, billed monthly' })).click();
+  await expect(page.getByRole('dialog')).toContainText('A new period starts now in place of Premium Student, whose unused part is credited against the first payment');
+  await confirmYes(page);
+  await expect(async () => {
+    await page.goto('/account/plan');
+    await expect(visible(page.getByTestId('billing-plan'))).toContainText('Professional Sifu', { timeout: 2_000 });
+    await expect(visible(page.getByTestId('payment-history')).getByRole('listitem')).toHaveCount(2, { timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+  await expect(visible(page.getByTestId('subscription-status'))).toContainText('Active');
+  await expect(visible(page.getByTestId('billing-dormant'))).toHaveCount(0);
+  const payments = visible(page.getByTestId('payment-history'));
+  await expect(payments).toContainText('Premium Student');
+  await expect(payments).toContainText('Professional Sifu');
+});

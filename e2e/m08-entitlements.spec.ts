@@ -312,11 +312,12 @@ test('@M08 the upgrade prompt shows the current allowance, real benefits, a "Pro
     else await expect(item.getByTestId('benefit-opens')).toHaveCount(0);
   }
 
-  // The working price with its label; the pilot takes no payments.
+  // The working price with its label, and the way to the plan itself (ADR 0111).
   const price = prompt.getByTestId('upgrade-price');
   await expect(price).toContainText(proSifuPrice);
   await expect(price).toContainText(PROPOSED_PRICE);
-  await expect(prompt).toContainText('There are no payments during the pilot.');
+  await expect(prompt.getByTestId('upgrade-choose')).toHaveAttribute('href', '/account/plan?plan=pro_sifu');
+  await expect(prompt).toContainText('nothing is charged');
 
   // "Request pilot access" and "Not now": the same kind of control, the same size and weight.
   const request = prompt.getByTestId('request-pilot-access');

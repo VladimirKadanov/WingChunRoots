@@ -453,6 +453,7 @@ export function createTestProvider(options: TestProviderOptions = {}): TestBilli
           currency: next.currency,
           currentPeriodStart: period.start,
           currentPeriodEnd: period.end,
+          cancelAtPeriodEnd: false,
           scheduledPlanCode: null,
           scheduledInterval: null,
           scheduledAmountCents: null,

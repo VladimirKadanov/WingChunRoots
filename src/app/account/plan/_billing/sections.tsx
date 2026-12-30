@@ -67,7 +67,14 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
   const [replaceCardState, receiptState] = await Promise.all([readFormResult(REPLACE_CARD_FORM, outcome), readFormResult(RECEIPT_FORM, outcome)]);
   const wanted = one(query.plan) as PlanCode;
   const wantedPlan = Object.hasOwn(PLANS, wanted) ? PLANS[wanted] : null;
-  const otherType = wantedPlan && !live && !mine.offers.some((o) => o.planCode === wanted) && wantedPlan.audience !== mine.accountType && wantedPlan.audience !== 'organization';
+  const otherType = wantedPlan && !mine.offers.some((o) => o.planCode === wanted) && wantedPlan.audience !== mine.accountType && wantedPlan.audience !== 'organization';
+  // Staging walk 2026-12-30 (ADR 0111): while a plan of one account type runs, the other type's plan
+  // cannot be checked out. The page says so, and how or from which day it can be chosen: a Student who
+  // became a Sifu changes to Professional Sifu at once (owner decision), the other way waits.
+  const paidUntil = live && sub ? formatDay(sub.accessUntil ?? sub.currentPeriodEnd) : null;
+  // The wanted plan the same day (credit), by resuming it, or once the current one ends.
+  const sameDay = sub?.status === 'active' && wantedPlan?.audience === 'sifu' && PLANS[sub.planCode].audience === 'student';
+  const dormant = live && sub !== null && PLANS[sub.planCode].audience !== mine.accountType;
   // Tester feedback 2026-12-04 (ADR 0091): Federation from /plans is bought on an organization's
   // billing page, listed further down this page.
   const organizationPlan = wantedPlan?.audience === 'organization';
@@ -129,6 +136,15 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
                 <p className="text-ui" data-testid="billing-summary">
                   <span data-visual-date="">{sub.summary}</span>
                 </p>
+                {dormant ? (
+                  <p className="max-w-[60ch] text-ui" data-testid="billing-dormant">
+                    {sub.planName} is for {mine.accountType === 'sifu' ? 'Student' : 'Sifu'} accounts, and yours is a {mine.accountType === 'sifu' ? 'Sifu' : 'Student'} account now, so its
+                    extras are paused.{' '}
+                    {sub.changeOptions.length > 0
+                      ? `You can choose a paid ${mine.accountType === 'sifu' ? 'Sifu' : 'Student'} plan below today, or wait until it ends.`
+                      : `You can choose a paid ${mine.accountType === 'sifu' ? 'Sifu' : 'Student'} plan here once it ends, on ${paidUntil}.`}
+                  </p>
+                ) : null}
                 <dl className="grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-1 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
                   <dt className="text-fg-muted">Price</dt>
                   <dd>
@@ -181,18 +197,24 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
               <p className="max-w-[52ch] text-ui text-fg-muted">{wantedPlan.summary}</p>
               <p className="max-w-[60ch] text-ui">
                 {wantedPlan.name} is for {wantedPlan.audience === 'sifu' ? 'Sifu' : 'Student'} accounts, and yours is a{' '}
-                {mine.accountType === 'sifu' ? 'Sifu' : 'Student'} account. Switch the account type to choose it, monthly or yearly.
+                {mine.accountType === 'sifu' ? 'Sifu' : 'Student'} account. {live && sub
+                  ? `You have ${sub.planName} until ${paidUntil}. ${sub.cancelAtPeriodEnd ? 'Switch the account type' : `Cancel ${sub.planName} above first, then switch the account type`}; ${
+                      sameDay ? `you can choose ${wantedPlan.name} the same day, with the unused part credited.` : wanted === sub.planCode ? 'you can resume it then.' : `you can choose ${wantedPlan.name} once it ends.`
+                    }`
+                  : 'Switch the account type to choose it, monthly or yearly.'}
               </p>
-              <form action={switchTypeForPlanAction} className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                <input type="hidden" name="accountType" value={wantedPlan.audience === 'sifu' ? 'sifu' : 'student'} />
-                <input type="hidden" name="plan" value={wantedPlan.code} />
-                <button type="submit" className={buttonVariants({ variant: 'primary' })} data-testid="switch-type-for-plan">
-                  Switch to a {wantedPlan.audience === 'sifu' ? 'Sifu' : 'Student'} account
-                </button>
-                <Link href="/account/plan#account-type-heading" className="link inline-flex min-h-11 items-center">
-                  Read about account types first
-                </Link>
-              </form>
+              {live && !sub?.cancelAtPeriodEnd ? null : (
+                <form action={switchTypeForPlanAction} className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                  <input type="hidden" name="accountType" value={wantedPlan.audience === 'sifu' ? 'sifu' : 'student'} />
+                  <input type="hidden" name="plan" value={wantedPlan.code} />
+                  <button type="submit" className={buttonVariants({ variant: 'primary' })} data-testid="switch-type-for-plan">
+                    Switch to a {wantedPlan.audience === 'sifu' ? 'Sifu' : 'Student'} account
+                  </button>
+                  <Link href="/account/plan#account-type-heading" className="link inline-flex min-h-11 items-center">
+                    Read about account types first
+                  </Link>
+                </form>
+              )}
             </section>
           ) : null}
           {organizationPlan ? (
@@ -231,7 +253,7 @@ export async function BillingSections({ principal, requestHeaders, query }: { pr
               <ul className="grid" data-testid="payment-history">
                 {[sub, ...mine.earlier].flatMap((s) =>
                   s
-                    ? s.invoices.map((invoice) => <PaymentRow key={invoice.id} planName={s.planName} invoice={invoice} />)
+                    ? s.invoices.map((invoice) => <PaymentRow key={invoice.id} invoice={invoice} />)
                     : [],
                 )}
               </ul>

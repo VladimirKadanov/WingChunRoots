@@ -42,7 +42,7 @@ export function SubscriptionChanges({
       ) : null}
       {sub.changeOptions.length > 0 ? (
         <div className="grid gap-4">
-          <h3 className="font-display text-xl">Change the billing</h3>
+          <h3 className="font-display text-xl">{sub.changeOptions.some((o) => o.planCode !== sub.planCode) ? 'Choose a paid plan' : 'Change the billing'}</h3>
           {sub.changeOptions.map((option) => (
             <ConfirmFirst key={`${option.planCode}-${option.interval}`} title={`${option.label}?`} text={changeWords(option, sub.provider !== 'stripe_live')} yes={option.label}>
               <ChangePlanForm subscriptionId={sub.id} option={option} initial={results[`${option.planCode}-${option.interval}`] ?? null} organizationId={organizationId} />

@@ -213,6 +213,8 @@ export const billingInvoice = pgTable(
       .references(() => billingSubscription.id, { onDelete: 'cascade' }),
     provider: text('provider', { enum: BILLING_PROVIDERS }).notNull(),
     providerInvoiceId: text('provider_invoice_id').notNull(),
+    /** ADR 0111: the plan this payment was for; the subscription may bill another one later. */
+    planCode: text('plan_code', { enum: PLAN_CODES }).notNull(),
     status: text('status', { enum: BILLING_INVOICE_STATUSES }).notNull(),
     amountCents: integer('amount_cents').notNull(),
     /** ADR 0106: what was given back, as the provider says (0: nothing); never above the amount. */
@@ -227,6 +229,7 @@ export const billingInvoice = pgTable(
     uniqueIndex('billing_invoice_provider_key').on(t.provider, t.providerInvoiceId),
     index('billing_invoice_subscription_idx').on(t.subscriptionId, t.issuedAt),
     check('billing_invoice_provider_check', inList(t.provider.name, BILLING_PROVIDERS)),
+    check('billing_invoice_plan_check', inList(t.planCode.name, PLAN_CODES)),
     check('billing_invoice_status_check', inList(t.status.name, BILLING_INVOICE_STATUSES)),
     check('billing_invoice_amount', sql`${t.amountCents} >= 0`),
     check('billing_invoice_refunded', sql`${t.refundedCents} BETWEEN 0 AND ${t.amountCents}`),

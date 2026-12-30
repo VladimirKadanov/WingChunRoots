@@ -52,11 +52,11 @@ export function cardOutcome(value: string, sub: SubscriptionView | null): string
 }
 
 /** One payment of the history. */
-export function PaymentRow({ planName, invoice, organizationId }: { planName: string; invoice: InvoiceView; organizationId?: string }) {
+export function PaymentRow({ invoice, organizationId }: { invoice: InvoiceView; organizationId?: string }) {
   return (
     <li className="grid gap-1 border-b border-border-subtle py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline" data-status={invoice.status}>
       <p className="text-ui">
-        <span className="font-semibold">{planName}</span>{' '}
+        <span className="font-semibold">{invoice.planName}</span>{' '}
         <span className="text-fg-muted" data-visual-date="">
           {formatDay(invoice.periodStart)} to {formatDay(invoice.periodEnd)}
         </span>
@@ -69,7 +69,7 @@ export function PaymentRow({ planName, invoice, organizationId }: { planName: st
         </span>
       </p>
       {invoice.refunded ? <p className="text-sm text-fg-muted">{invoice.refunded} refunded to your card.</p> : null}
-      {invoice.hasReceipt ? <ReceiptForm invoiceId={invoice.id} payment={`${planName}, ${formatDay(invoice.periodStart)}`} organizationId={organizationId} /> : null}
+      {invoice.hasReceipt ? <ReceiptForm invoiceId={invoice.id} payment={`${invoice.planName}, ${formatDay(invoice.periodStart)}`} organizationId={organizationId} /> : null}
     </li>
   );
 }
