@@ -95,7 +95,7 @@ const HERO = {
 
 export default function HomePage() {
   return (
-    <div data-home-page="" className="mx-auto max-w-content px-page pt-6 pb-10 md:pt-11 md:pb-14">
+    <div className="mx-auto max-w-content px-page pt-6 pb-10 md:pt-11 md:pb-14">
       <HomeHero
         {...HERO}
         panel={

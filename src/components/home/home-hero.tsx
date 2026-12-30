@@ -44,8 +44,8 @@ export function HomeHero({ heading, lede, panel }: { heading: ReactNode; lede: R
         {/* A size container: the headline (text-hero) never outgrows this column (tokens.ts). */}
         <div className="@container">{heading}</div>
         <div className="hidden md:block">{lede}</div>
-        {/* The page's only search (owner request 2026-12-29): the shell's own field steps aside here
-            (globals.css, data-home-page); Ctrl/⌘+K opens the same palette. */}
+        {/* The page's one search (owner request 2026-12-29); the menu keeps its own field here, as on
+            every page (2026-12-30). Both, and Ctrl/⌘+K, open the same palette. */}
         <search className="max-w-[40rem] xl:max-w-none">
           <HomeSearch />
           <p className="mt-2.5 text-sm text-fg-subtle">Type a name in any script, a school, an event or a city.</p>
