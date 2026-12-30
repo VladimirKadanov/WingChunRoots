@@ -137,6 +137,15 @@ describe('the Stripe adapter', () => {
     }
   });
 
+  it('ADR 0111: a year’s credit never gives a new month its period, and the line names the plan it bills', () => {
+    const credit = { amount: -3990, period: { start: 1798560000, end: 1830096000 }, pricing: { price_details: { product: 'prod_Demo0009' } } };
+    const next = { amount: 1900, period: { start: 1798560000, end: 1801238400 }, pricing: { price_details: { product: 'wcr_pro_sifu' } } };
+    for (const data of [[credit, next], [next, credit]]) {
+      const raw = { id: 'in_Demo0010', object: 'invoice', subscription: 'sub_Demo0010', amount_paid: 0, amount_due: 0, currency: 'usd', created: 1798560000, lines: { data } };
+      expect(invoiceFromStripe(raw, 'paid')).toMatchObject({ planCode: 'pro_sifu', periodEnd: new Date(1801238400 * 1000) });
+    }
+  });
+
   it('maps a failed invoice (the subscription under parent.subscription_details) and a completed checkout', () => {
     expect(normalizeStripeEvent(fixture('invoice.payment_failed')).normalized).toEqual({
       kind: 'invoice',
@@ -308,10 +317,16 @@ describe('the Stripe adapter', () => {
     expect(post.get('items[0][id]')).toBe('si_Demo0002');
     expect(post.get('items[0][price_data][unit_amount]')).toBe('99000');
     expect(post.get('metadata[plan_code]')).toBe('federation');
+    expect(post.has('cancel_at_period_end')).toBe(false);
     // Never the product of the current price: Stripe archives what a checkout made, and refused it on staging (2026-12-29).
     expect(post.get('items[0][price_data][product]')).toBe('wcr_federation');
     const productCalls = () => calls.filter((c) => c.url.includes('/products')).map((c) => `${c.init.method} ${c.url.replace('https://api.stripe.com/v1', '')} ${String(c.init.body ?? '')}`);
     expect(productCalls()).toEqual(['GET /products/wcr_federation ', `POST /products ${formEncode({ id: 'wcr_federation', name: 'WingChunRoots Federation (test mode)', metadata: { plan_code: 'federation' } })}`]);
+
+    // ADR 0111: a change now takes back a cancellation, so the plan chosen renews.
+    answer = { ...(answer as object), cancel_at_period_end: true };
+    await stripe.changePlan('sub_Demo0002', { ...change, when: 'now' });
+    expect(new URLSearchParams(String(calls.at(-1)!.init.body)).get('cancel_at_period_end')).toBe('false');
 
     // The next change finds the product; an archived one is taken back into use first.
     calls.length = 0;

@@ -559,7 +559,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const stepsLater = waiting > 0 && overview.nextSteps.every((step) => step.done || OPTIONAL_STEPS.has(step.key));
 
   return (
-    <NotificationsProvider list={overview.notifications}>
+    // The newest five; the rest are one link away (staging walk 2026-12-30, ADR 0111).
+    <NotificationsProvider list={{ ...overview.notifications, items: overview.notifications.items.slice(0, 5) }}>
       <div className="mx-auto max-w-content px-page pt-6 pb-10 md:pt-11 md:pb-14">
         <header className="max-w-[46rem]">
           <p className="eyebrow">Dashboard</p>

@@ -190,15 +190,21 @@ const stripeInvoice = z
     created: seconds,
     period_start: seconds.optional(),
     period_end: seconds.optional(),
-    lines: z.object({ data: z.array(z.object({ period: z.object({ start: seconds, end: seconds }).optional(), subscription: z.unknown().optional() }).loose()) }).loose().nullish(),
+    lines: z.object({ data: z.array(z.object({ period: z.object({ start: seconds, end: seconds }).optional(), subscription: z.unknown().optional(), amount: z.number().optional(), pricing: z.object({ price_details: z.object({ product: z.unknown() }).loose().nullish() }).loose().nullish() }).loose()) }).loose().nullish(),
   })
   .loose();
 
 export function invoiceFromStripe(raw: unknown, status: 'paid' | 'failed'): InvoiceSnapshot {
   const i = stripeInvoice.parse(raw);
   // The period the payment is for. A change of plan bills two lines, and the first credits the unused
-  // part of the old period (staging, 2026-12-29): the period that ends last is the new one.
-  const line = i.lines?.data.reduce<(typeof i.lines.data)[number] | undefined>((last, l) => (l.period && l.period.end > (last?.period?.end ?? 0) ? l : last), i.lines.data[0]);
+  // part of the old period (staging, 2026-12-29): the period that ends last is the new one. A credit
+  // (a negative line) is never it: a year's credit ends after the new month (ADR 0111).
+  const all = i.lines?.data ?? [];
+  const charged = all.filter((l) => (l.amount ?? 0) >= 0);
+  const lines = charged.length > 0 ? charged : all;
+  const line = lines.reduce<(typeof all)[number] | undefined>((last, l) => (l.period && l.period.end > (last?.period?.end ?? 0) ? l : last), lines[0]);
+  // A change of plan bills the app's own product of the plan (planProduct below).
+  const plan = /^wcr_(.+)$/.exec(idOf(line?.pricing?.price_details?.product) ?? '')?.[1];
   const subscriptionId = idOf(i.subscription) ?? idOf(i.parent?.subscription_details?.subscription) ?? idOf(line?.subscription);
   if (!subscriptionId) throw new Error('stripe: an invoice without a subscription');
   const periodStart = line?.period?.start ?? i.period_start ?? i.created;
@@ -206,6 +212,7 @@ export function invoiceFromStripe(raw: unknown, status: 'paid' | 'failed'): Invo
   return {
     id: i.id,
     subscriptionId,
+    ...(plan && STRIPE_PLAN_CODES.has(plan) ? { planCode: plan as PlanCode } : {}),
     status,
     amountCents: status === 'paid' ? i.amount_paid : i.amount_due,
     currency: i.currency,
@@ -532,6 +539,8 @@ export function createStripeProvider(options: StripeOptions = {}): BillingProvid
         return snapshot(
           await call('POST', subPath(subscriptionId), {
             items: [{ id: item.id, price_data: newPrice }],
+            // ADR 0111: a Student who became a Sifu cancelled first; the plan chosen now renews.
+            ...(current.cancel_at_period_end === true ? { cancel_at_period_end: false } : {}),
             // An upgrade now: a new period from now, the unused part of the old one credited and invoiced at once.
             proration_behavior: 'always_invoice',
             // An object since Stripe's API of 2026-09-30 (a plain 'now' is refused); a phase of a schedule still takes a word.

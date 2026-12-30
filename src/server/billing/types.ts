@@ -49,6 +49,8 @@ export interface SubscriptionSnapshot {
 export interface InvoiceSnapshot {
   id: string;
   subscriptionId: string;
+  /** ADR 0111: the plan the payment is for, when the invoice itself says it. */
+  planCode?: PlanCode;
   status: 'paid' | 'failed';
   amountCents: number;
   currency: string;
@@ -172,8 +174,8 @@ export interface BillingProvider {
   /** Ends the subscription now (the grace of an unpaid renewal has run out). The new state. */
   cancelNow(subscriptionId: string): Promise<SubscriptionSnapshot>;
   /**
-   * Moves the subscription to another price of the same audience (Federation month ↔ year): now, with
-   * proration and a new period from now, or at the end of the period (M23; DEFAULT M23, question 2).
+   * Moves the subscription to another price (another period, or ADR 0111: Premium Student to Professional
+   * Sifu): now, with proration and a new period from now, taking back a cancellation, or at the end of the period (M23; DEFAULT M23, question 2).
    * DEFAULT M22 (question 4), no change offered while Federation was not sold, ends with M23, which
    * sells Federation monthly and yearly.
    */

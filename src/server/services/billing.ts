@@ -48,6 +48,7 @@ import { billingIsLive } from '../billing/config';
 import { billingProvider, testProvider } from '../billing/provider';
 import { TEST_CARDS } from '../billing/test-provider';
 import { BillingProviderError, type BillingProviderName, type NormalizedEvent, type SubscriptionSnapshot } from '../billing/types';
+import { invalidatePublic, SCHOOLS_TAG } from '../cache';
 import { getDb } from '../db';
 import { authUser, billingCheckout, billingCustomer, billingEvent, billingInvoice, billingSubscription, entitlementGrant, federationTrial, organization } from '../db/schema';
 import { BILLING_GRACE_DAYS, BILLING_INTERVALS, type FEDERATION_TRIAL_STATUSES, BILLING_SUBSCRIPTION_STATUSES, BILLING_TEST_CARDS, PLAN_CODES } from '../db/schema/common';
@@ -130,6 +131,8 @@ const priceText = (code: PlanCode, interval: BillingInterval): string => {
 
 export interface InvoiceView {
   id: string;
+  /** ADR 0111: the plan this payment was for. */
+  planName: string;
   status: 'paid' | 'failed';
   statusLabel: string;
   amount: string;
@@ -222,6 +225,7 @@ async function invoicesOf(db: Executor, subscriptionIds: string[]): Promise<Map<
     const list = map.get(r.subscriptionId) ?? [];
     list.push({
       id: r.id,
+      planName: PLANS[r.planCode].name,
       status: r.status,
       statusLabel: invoiceLabel(r),
       amount: formatAmount(r.amountCents, r.currency),
@@ -255,9 +259,28 @@ function sellable(audience: PlanDefinition['audience']): PlanCode[] {
   return audience === 'organization' ? [...ORGANIZATION_PURCHASABLE_PLANS] : purchasablePlans(audience);
 }
 
+/**
+ * ADR 0111 (owner decision 2026-12-30): a Student who paid Premium Student and became a Sifu may
+ * choose Professional Sifu at once; the unused part of Premium Student is credited.
+ */
+const becameSifu = (sub: SubscriptionRow, accountType?: AccountType) => sub.subjectUserId !== null && accountType === 'sifu' && PLANS[sub.planCode].audience === 'student';
+
 /** M23: what a live, active subscription may change to (another plan of its audience or another billing period). */
-function changeOptionsOf(sub: SubscriptionRow, now: Date, inTrial: boolean): ChangeOption[] {
-  if (sub.status !== 'active' || sub.cancelAtPeriodEnd || sub.currentPeriodEnd.getTime() <= now.getTime()) return [];
+function changeOptionsOf(sub: SubscriptionRow, now: Date, inTrial: boolean, accountType?: AccountType, given: PlanCode | null = null): ChangeOption[] {
+  if (sub.status !== 'active' || sub.currentPeriodEnd.getTime() <= now.getTime()) return [];
+  if (becameSifu(sub, accountType)) {
+    const old = PLANS[sub.planCode].name;
+    return offersFor('sifu').filter((o) => o.planCode !== given).map((o) => ({
+      planCode: o.planCode,
+      planName: o.planName,
+      interval: o.interval,
+      price: o.price,
+      when: 'now',
+      label: `Choose ${o.planName}, billed ${INTERVAL_NAMES[o.interval]}`,
+      note: `${o.planName} at ${o.price} from today. A new period starts now in place of ${old}, whose unused part is credited against the first payment; anything left over counts towards the next one.`,
+    }));
+  }
+  if (sub.cancelAtPeriodEnd) return [];
   const audience = PLANS[sub.planCode].audience;
   return sellable(audience).flatMap((code) =>
     BILLING_INTERVALS.flatMap((interval): ChangeOption[] => {
@@ -276,10 +299,11 @@ function changeOptionsOf(sub: SubscriptionRow, now: Date, inTrial: boolean): Cha
   );
 }
 
-function viewOf(sub: SubscriptionRow, invoices: InvoiceView[], now: Date, inTrial = false): SubscriptionView {
+function viewOf(sub: SubscriptionRow, invoices: InvoiceView[], now: Date, inTrial = false, accountType?: AccountType, given: PlanCode | null = null): SubscriptionView {
   const price = billingPrice(sub.planCode, sub.interval);
   const until = accessUntil(sub);
   const live = isLive(sub.status) && (until === null || until.getTime() > now.getTime());
+  const changeOptions = live ? changeOptionsOf(sub, now, inTrial, accountType, given) : [];
   return {
     id: sub.id,
     provider: sub.provider,
@@ -297,8 +321,9 @@ function viewOf(sub: SubscriptionRow, invoices: InvoiceView[], now: Date, inTria
     endedAt: sub.endedAt?.toISOString() ?? null,
     canCancel: live && !sub.cancelAtPeriodEnd,
     canResume: live && sub.status === 'active' && sub.cancelAtPeriodEnd && sub.currentPeriodEnd.getTime() > now.getTime(),
-    // One that is set to stop charges nothing more, so it needs no other card.
-    canReplaceCard: live && !(sub.status === 'active' && sub.cancelAtPeriodEnd) && sub.provider === billingProvider().name,
+    // One that is set to stop charges nothing more, so it needs no other card, unless another plan
+    // may be chosen in its place now (ADR 0111).
+    canReplaceCard: live && !(sub.status === 'active' && sub.cancelAtPeriodEnd && changeOptions.length === 0) && sub.provider === billingProvider().name,
     invoices,
     scheduledChange:
       live && sub.scheduledPlanCode && sub.scheduledInterval
@@ -310,7 +335,7 @@ function viewOf(sub: SubscriptionRow, invoices: InvoiceView[], now: Date, inTria
             startsOn: sub.currentPeriodEnd.toISOString(),
           }
         : null,
-    changeOptions: live ? changeOptionsOf(sub, now, inTrial) : [],
+    changeOptions,
   };
 }
 
@@ -367,6 +392,20 @@ function offersFor(accountType: AccountType): BillingOffer[] {
   return purchasablePlans(accountType).flatMap((code) => BILLING_INTERVALS.flatMap((interval) => offerOf(code, interval)));
 }
 
+/** The plan the WingChunRoots team gave (a test or complimentary grant), or null; a paid plan's own grant is the subscription's. */
+async function givenPlan(db: Executor, effective: Awaited<ReturnType<typeof effectivePlan>>): Promise<PlanCode | null> {
+  if (effective.grantId === null || effective.plan === effective.floor) return null;
+  const [grant] = await db.select({ source: entitlementGrant.source }).from(entitlementGrant).where(eq(entitlementGrant.id, effective.grantId));
+  return grant && grant.source !== 'stripe' ? effective.plan : null;
+}
+
+/** ADR 0111: the account type of an account's own subscription and a plan the team gave it, for what the subscription may change to. */
+async function subscriberOf(db: Executor, sub: SubscriptionRow, now: Date): Promise<{ accountType?: AccountType; given: PlanCode | null }> {
+  if (!sub.subjectUserId) return { given: null };
+  const effective = await effectivePlan({ kind: 'user', userId: sub.subjectUserId }, { db, now });
+  return { accountType: effective.accountType, given: becameSifu(sub, effective.accountType) ? await givenPlan(db, effective) : null };
+}
+
 /** The signed-in account's plan, subscription, payment history and offers (GET /api/v1/billing). */
 export async function myBilling(principal: Principal | null, raw: unknown = {}, now: Date = new Date()): Promise<MyBilling> {
   const p = requireUser(principal);
@@ -386,18 +425,13 @@ export async function myBilling(principal: Principal | null, raw: unknown = {}, 
       .where(and(eq(billingCheckout.id, parsed.data.checkout), eq(billingCheckout.createdByUserId, p.user.id)));
     if (row) checkout = { id: row.id, planName: PLANS[row.planCode].name, status: checkoutStatus(row, now) };
   }
-  // Only a test or complimentary grant is "given by the team"; a paid plan's own grant is the subscription's.
-  const [grant] =
-    !live && effective.grantId !== null && effective.plan !== effective.floor
-      ? await db.select({ source: entitlementGrant.source }).from(entitlementGrant).where(eq(entitlementGrant.id, effective.grantId))
-      : [];
-  const given = grant !== undefined && grant.source !== 'stripe';
+  const given = (!live || becameSifu(live, effective.accountType)) && (await givenPlan(db, effective)) !== null;
   return {
     provider: billingProvider().name,
     testModeLabel: modeLabel(),
     accountType: effective.accountType,
     plan: planSummary(effective.plan),
-    subscription: current ? resumableBy(viewOf(current, invoices.get(current.id) ?? [], now), current, effective.accountType) : null,
+    subscription: current ? resumableBy(viewOf(current, invoices.get(current.id) ?? [], now, false, effective.accountType, given ? effective.plan : null), current, effective.accountType) : null,
     earlier: subs.filter((s) => s.id !== current?.id).slice(0, 10).map((s) => viewOf(s, invoices.get(s.id) ?? [], now)),
     offers: live ? [] : offersFor(effective.accountType).filter((o) => !given || o.planCode !== effective.plan),
     grantNote: given
@@ -900,7 +934,7 @@ async function applyAnswer(
   audit: { action: 'billing.cancel' | 'billing.resume' | 'billing.change_plan' | 'billing.cancel_change'; before: Record<string, unknown>; after: Record<string, unknown> },
 ): Promise<SubscriptionView> {
   const ordered = provider !== 'test' ? { ...snapshot, version: sub.providerVersion } : snapshot;
-  return getDb().transaction(async (tx) => {
+  const { view, touchesSchools } = await getDb().transaction(async (tx) => {
     const outcome = await applySnapshot(tx, provider, ordered, now, { at: now });
     await writeAudit(tx, {
       action: audit.action,
@@ -915,8 +949,12 @@ async function applyAnswer(
     });
     const [fresh] = await tx.select().from(billingSubscription).where(eq(billingSubscription.id, sub.id));
     const invoices = await invoicesOf(tx, [sub.id]);
-    return viewOf(fresh!, invoices.get(sub.id) ?? [], now, await inTrialPeriod(tx, fresh!));
+    const subscriber = await subscriberOf(tx, fresh!, now);
+    return { view: viewOf(fresh!, invoices.get(sub.id) ?? [], now, await inTrialPeriod(tx, fresh!), subscriber.accountType, subscriber.given), touchesSchools: outcome.touchesSchools };
   });
+  // The webhook that follows finds nothing changed, so the school pins are refreshed here.
+  if (touchesSchools) invalidatePublic([SCHOOLS_TAG], 'procedure');
+  return view;
 }
 
 /** Cancels at the end of the paid period (POST /api/v1/billing/cancel): access stays until then. */
@@ -945,7 +983,8 @@ export async function replaceCard(principal: Principal | null, raw: unknown, met
   const sub = await ownSubscription(db, p, parsed.data.subscriptionId);
   const provider = billingProvider();
   if (sub.provider !== provider.name) throw new ServiceError('CONFLICT', 'This subscription belongs to another payment provider than the one this app uses now.');
-  if (!viewOf(sub, [], now).canReplaceCard) {
+  const subscriber = await subscriberOf(db, sub, now);
+  if (!viewOf(sub, [], now, false, subscriber.accountType, subscriber.given).canReplaceCard) {
     throw new ServiceError('CONFLICT', isLive(sub.status) && sub.cancelAtPeriodEnd ? 'This subscription does not renew, so no other card is needed. Resume it first.' : 'This subscription has ended.');
   }
   const [customer] = await db.select({ id: billingCustomer.providerCustomerId }).from(billingCustomer).where(eq(billingCustomer.id, sub.customerId));
@@ -1031,7 +1070,8 @@ const providerRefusal = (error: BillingProviderError) => {
  * part of the current one credited; a downgrade is scheduled for the period end, when the renewal
  * bills the new price; asking for the current plan and period takes back a scheduled change. Only
  * an active subscription that renews (not cancelled, not past due), of the account's own type, or
- * of an organization the principal owns. Audited.
+ * of an organization the principal owns. The one exception (ADR 0111): a Student who became a Sifu
+ * changes Premium Student, cancelled or not, to Professional Sifu now. Audited.
  */
 export async function changeSubscriptionPlan(principal: Principal | null, raw: unknown, meta: RequestMeta, now: Date = new Date()): Promise<SubscriptionView> {
   const p = requireUser(principal);
@@ -1048,19 +1088,20 @@ export async function changeSubscriptionPlan(principal: Principal | null, raw: u
   if (sub.provider !== provider.name) throw new ServiceError('CONFLICT', 'This subscription belongs to another payment provider than the one this app uses now.');
   if (!isLive(sub.status) || accessUntil(sub)!.getTime() <= now.getTime()) throw new ServiceError('CONFLICT', 'This subscription has ended.');
   if (sub.status === 'past_due') throw new ServiceError('CONFLICT', 'The renewal payment failed. The plan can change once the payment goes through.');
-  if (sub.cancelAtPeriodEnd) throw new ServiceError('CONFLICT', 'This subscription is cancelled at the end of the period. Resume it first to change its plan.');
-  if (sub.subjectUserId) {
-    const [account] = await db.select({ accountType: authUser.accountType }).from(authUser).where(eq(authUser.id, sub.subjectUserId));
-    if (account && !ofAccountType(sub, account.accountType)) throw new ServiceError('CONFLICT', `${PLANS[sub.planCode].name} is for another account type; it ends at the end of the period.`);
+  const { accountType, given } = await subscriberOf(db, sub, now);
+  const turned = becameSifu(sub, accountType);
+  if (!turned) {
+    if (sub.cancelAtPeriodEnd) throw new ServiceError('CONFLICT', 'This subscription is cancelled at the end of the period. Resume it first to change its plan.');
+    if (accountType && !ofAccountType(sub, accountType)) throw new ServiceError('CONFLICT', `${PLANS[sub.planCode].name} is for another account type; it ends at the end of the period.`);
   }
   const inTrial = await inTrialPeriod(db, sub);
   const before = { planCode: sub.planCode, interval: sub.interval, scheduledPlanCode: sub.scheduledPlanCode, scheduledInterval: sub.scheduledInterval };
   // The current plan and period: takes back a scheduled change, or changes nothing.
-  if (planCode === sub.planCode && interval === sub.interval) {
+  if (!turned && planCode === sub.planCode && interval === sub.interval) {
     if (!sub.scheduledPlanCode) return viewOf(sub, (await invoicesOf(db, [sub.id])).get(sub.id) ?? [], now, inTrial);
     return cancelChangeAt(p, sub, meta, now, before);
   }
-  const option = changeOptionsOf(sub, now, inTrial).find((o) => o.planCode === planCode && o.interval === interval);
+  const option = changeOptionsOf(sub, now, inTrial, accountType, given).find((o) => o.planCode === planCode && o.interval === interval);
   if (!option) {
     if (planCode === sub.scheduledPlanCode && interval === sub.scheduledInterval) return viewOf(sub, (await invoicesOf(db, [sub.id])).get(sub.id) ?? [], now, inTrial);
     throw new ServiceError('BAD_REQUEST', `${PLANS[planCode].name} billed ${INTERVAL_NAMES[interval]} is not a plan this subscription can change to.`, { planCode: 'Choose one of the plans shown.' });
@@ -1206,7 +1247,8 @@ async function noticesOf(tx: Transaction, before: SubscriptionRow | null, after:
   }
   if (before && isLive(after.status)) {
     if (!before.cancelAtPeriodEnd && after.cancelAtPeriodEnd) await send('billing.cancel-scheduled', { endsOn: (accessUntil(after) ?? after.currentPeriodEnd).toISOString() }, `billing.cancel-scheduled:${after.id}:${after.providerVersion}`);
-    if (before.cancelAtPeriodEnd && !after.cancelAtPeriodEnd) await send('billing.resumed', { renewsOn: after.currentPeriodEnd.toISOString() }, `billing.resumed:${after.id}:${after.providerVersion}`);
+    // A change of plan that takes back a cancellation is told as the change alone (ADR 0111).
+    if (before.cancelAtPeriodEnd && !after.cancelAtPeriodEnd && before.planCode === after.planCode) await send('billing.resumed', { renewsOn: after.currentPeriodEnd.toISOString() }, `billing.resumed:${after.id}:${after.providerVersion}`);
   }
   if (was !== 'past_due' && after.status === 'past_due') {
     await send('billing.payment-failed', { accessUntil: accessUntil(after)!.toISOString() }, `billing.payment-failed:${after.id}:${after.pastDueSince!.toISOString()}`);
@@ -1336,7 +1378,10 @@ export async function applySnapshot(
   const canceled = snap.status === 'canceled';
   const endReason = canceled ? (existing.cancelAtPeriodEnd || snap.cancelAtPeriodEnd ? 'canceled' : existing.status === 'past_due' ? 'unpaid' : 'provider') : null;
   // M23: the plan the provider bills now; a new plan ends the old plan's grant now and starts its own.
-  const planCode = snap.planCode && PLANS[snap.planCode].audience === PLANS[existing.planCode].audience ? snap.planCode : existing.planCode;
+  // A plan of an account never becomes an organization's, nor the other way round (ADR 0111: a Student
+  // plan may become a Sifu one).
+  const ofOrganization = (code: PlanCode) => PLANS[code].audience === 'organization';
+  const planCode = snap.planCode && ofOrganization(snap.planCode) === ofOrganization(existing.planCode) ? snap.planCode : existing.planCode;
   const planChanged = planCode !== existing.planCode;
   if (planChanged && existing.grantId) await endGrantNow(tx, existing.grantId, now);
   const scheduled =
@@ -1373,7 +1418,7 @@ export async function applySnapshot(
     await auditState(tx, existing, fresh);
   }
   await noticesOf(tx, existing, fresh, context.boss);
-  return { outcome: 'applied', subscriptionId: existing.id, touchesSchools: (grant.changed || planChanged) && PLANS[existing.planCode].audience === 'sifu' };
+  return { outcome: 'applied', subscriptionId: existing.id, touchesSchools: (grant.changed || planChanged) && [existing.planCode, planCode].some((code) => PLANS[code].audience === 'sifu') };
 }
 
 /** M23: a subscription's grant of its earlier plan ends now (a change of plan); an admin's revocation stands. */
@@ -1456,12 +1501,14 @@ async function recordInvoice(tx: Transaction, provider: BillingProviderName, inv
     .from(billingInvoice)
     .where(and(eq(billingInvoice.provider, provider), eq(billingInvoice.providerInvoiceId, invoice.id)))
     .for('update');
+  const planCode = invoice.planCode ?? sub.planCode;
   const [row] = await tx
     .insert(billingInvoice)
     .values({
       subscriptionId: sub.id,
       provider,
       providerInvoiceId: invoice.id,
+      planCode,
       status: invoice.status,
       amountCents: invoice.amountCents,
       currency: invoice.currency,
@@ -1481,7 +1528,7 @@ async function recordInvoice(tx: Transaction, provider: BillingProviderName, inv
       tx,
       sub,
       'billing.payment-received',
-      { amountCents: invoice.amountCents, currency: invoice.currency, periodStart: invoice.periodStart.toISOString(), periodEnd: invoice.periodEnd.toISOString() },
+      { planCode, amountCents: invoice.amountCents, currency: invoice.currency, periodStart: invoice.periodStart.toISOString(), periodEnd: invoice.periodEnd.toISOString() },
       `billing.payment-received:${row.id}`,
       boss,
     );
@@ -1559,7 +1606,7 @@ async function applyRefund(tx: Transaction, provider: BillingProviderName, event
     });
   }
   if (after > before) {
-    await tell(tx, row.sub, 'billing.refunded', { refundedCents: after - before, currency: row.invoice.currency, issuedAt: row.invoice.issuedAt.toISOString() }, `billing.refunded:${row.invoice.id}:${after}`, boss);
+    await tell(tx, row.sub, 'billing.refunded', { planCode: row.invoice.planCode, refundedCents: after - before, currency: row.invoice.currency, issuedAt: row.invoice.issuedAt.toISOString() }, `billing.refunded:${row.invoice.id}:${after}`, boss);
   }
   return NO_CHANGE('applied', row.sub.id);
 }

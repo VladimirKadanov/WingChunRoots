@@ -32,6 +32,7 @@ import {
 } from '../db/schema';
 import { createTestDatabase, type TestDatabase } from '../db/testing';
 import { effectivePlan, organizationPlan } from '../entitlements/access';
+import { billingPrice } from '../entitlements/plans';
 import {
   cancelPlanChange,
   cancelSubscription,
@@ -40,23 +41,27 @@ import {
   moveTestClock,
   myBilling,
   organizationBilling,
+  replaceCard,
   startCheckout,
   testCheckout,
   testPay,
 } from './billing';
 import { applyPendingBillingEvents, paidSubscription } from './billing.test-support';
 import { addMonths, adminFederationTrial, endFederationTrial, runFederationTrials, startFederationTrial } from './federation-trials';
+import { createGrant } from './grants';
 import { grantOrganizationPlan, revokeOrganizationPlan } from './organization-grants';
 import { settleNaming } from './naming.test-support';
 import { addOrganizationAdmin, addOrganizationMember, answerSchoolLink, applyOrganization, requestOrganizationSchool } from './organizations';
 import { createUser, key, member, meta, principalOf, staff } from './relationships.test-support';
 import { assignReviewCase, decideReviewCase, getReviewCase } from './review';
+import { setAccountType } from './plans';
 import { createSchool } from './schools';
 
+const revalidated = vi.hoisted(() => [] as string[]);
 vi.mock('next/cache', () => ({
   cacheTag: () => undefined,
   cacheLife: () => undefined,
-  revalidateTag: () => undefined,
+  revalidateTag: (tag: string) => void revalidated.push(tag),
   updateTag: () => undefined,
 }));
 
@@ -297,6 +302,64 @@ describe('switching plans and billing periods (DEFAULT M23, question 2)', () => 
     await expect(changeSubscriptionPlan(student.principal, { subscriptionId: subscription.id, planCode: 'federation', interval: 'month' }, meta)).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     await cancelSubscription(student.principal, { subscriptionId: subscription.id }, meta);
     await expect(changeSubscriptionPlan(student.principal, { subscriptionId: subscription.id, planCode: 'premium_student', interval: 'year' }, meta)).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('ADR 0111: a Premium Student who became a Sifu chooses Professional Sifu at once, with the unused part credited', async () => {
+    const student = await member('m23-becomes-sifu');
+    const { subscription } = await paidSubscription(student.principal, 'premium_student');
+    await cancelSubscription(student.principal, { subscriptionId: subscription.id }, meta);
+    await applyPendingBillingEvents();
+    await setAccountType(student.principal, { accountType: 'sifu' }, meta);
+
+    const before = (await myBilling(student.principal)).subscription!;
+    expect(before).toMatchObject({ planCode: 'premium_student', canResume: false });
+    expect(before.changeOptions.map((o) => [o.planCode, o.interval, o.when])).toEqual([
+      ['pro_sifu', 'month', 'now'],
+      ['pro_sifu', 'year', 'now'],
+    ]);
+    // A declined card has a way out: another card, although Premium Student no longer renews.
+    expect(before.canReplaceCard).toBe(true);
+    expect((await replaceCard(student.principal, { subscriptionId: subscription.id }, meta)).url).toContain('/account/plan');
+    // Only the plans of the new account type, and never an organization's.
+    await expect(changeSubscriptionPlan(student.principal, { subscriptionId: subscription.id, planCode: 'premium_student', interval: 'year' }, meta)).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(changeSubscriptionPlan(student.principal, { subscriptionId: subscription.id, planCode: 'federation', interval: 'month' }, meta)).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+
+    revalidated.length = 0;
+    await changeSubscriptionPlan(student.principal, { subscriptionId: subscription.id, planCode: 'pro_sifu', interval: 'month' }, meta);
+    // The pin of their school depends on the plan: the public answers are dropped with the change.
+    expect(revalidated).toContain('schools');
+    await applyPendingBillingEvents();
+    expect(await subscriptionRow(subscription.id)).toMatchObject({ status: 'active', planCode: 'pro_sifu', interval: 'month', cancelAtPeriodEnd: false });
+    expect(await userPlan(student.account.id)).toBe('pro_sifu');
+
+    // The first payment is the new price less nearly the whole unused month; each payment keeps its plan's name.
+    const after = (await myBilling(student.principal)).subscription!;
+    expect(after).toMatchObject({ canCancel: true });
+    expect(after.changeOptions.map((o) => [o.planCode, o.interval])).toEqual([['pro_sifu', 'year']]);
+    expect(after.invoices.map((i) => i.planName).sort()).toEqual(['Premium Student', 'Professional Sifu']);
+    const price = (code: 'pro_sifu' | 'premium_student') => billingPrice(code, 'month')!.amountCents;
+    const paid = (await invoicesOf(subscription.id)).find((i) => i.planCode === 'pro_sifu')!;
+    expect(paid.amountCents).toBeGreaterThanOrEqual(price('pro_sifu') - price('premium_student'));
+    expect(paid.amountCents).toBeLessThan(price('pro_sifu'));
+    // The person asked for a new plan, not to resume the old one.
+    const notices = await noticesOf(student.account.id);
+    expect(notices.map((n) => n.template)).not.toContain('billing.resumed');
+    expect(notices.filter((n) => n.template === 'billing.payment-received').map((n) => (n.payload as { planCode: string }).planCode).sort()).toEqual(['premium_student', 'pro_sifu']);
+  });
+
+  it('ADR 0111: a Sifu whom the team gave Professional Sifu is not asked to buy it', async () => {
+    const student = await member('m23-given-sifu');
+    const { subscription } = await paidSubscription(student.principal, 'premium_student');
+    await cancelSubscription(student.principal, { subscriptionId: subscription.id }, meta);
+    await applyPendingBillingEvents();
+    await setAccountType(student.principal, { accountType: 'sifu' }, meta);
+    const a = await anAdmin();
+    await createGrant(a.principal, { email: student.account.email, planCode: 'pro_sifu', reason: 'ADR 0111 test (fictional)' }, meta);
+    const mine = await myBilling(student.principal);
+    expect(mine.plan.code).toBe('pro_sifu');
+    expect(mine.grantNote).toContain('given by the WingChunRoots team');
+    expect(mine.subscription!.changeOptions).toEqual([]);
+    await expect(changeSubscriptionPlan(student.principal, { subscriptionId: subscription.id, planCode: 'pro_sifu', interval: 'month' }, meta)).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
   it('the credit of an unused period is proportional', () => {
