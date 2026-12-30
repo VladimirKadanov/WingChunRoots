@@ -49,6 +49,11 @@ export function isTeacherRequestPath(path: unknown): path is string {
   return typeof path === 'string' && path.length <= 160 && TEACHER_REQUEST_PATH.test(path);
 }
 
+/** The slug of the teacher chosen in such a path, or null for any other path. */
+export function teacherOfRequestPath(path: string): string | null {
+  return isTeacherRequestPath(path) ? new URLSearchParams(path.split('?')[1]).get('teacher') : null;
+}
+
 /**
  * The request form with `slug` chosen as the teacher; with `invite`, from that teacher's own invite
  * link (/join/<slug>), so the request is marked for the teacher (ADR 0073; a hint, never an approval).

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isClaimLinkPath, isClaimPath, isInvitationPath, isTeacherRequestPath, isTrialPath, ridesInConfirmationLink, teacherRequestPath } from './invitation-path';
+import { isClaimLinkPath, isClaimPath, isInvitationPath, isTeacherRequestPath, isTrialPath, ridesInConfirmationLink, teacherOfRequestPath, teacherRequestPath } from './invitation-path';
 
 const TOKEN = 'A'.repeat(43);
 
@@ -43,6 +43,8 @@ describe('the paths that ride in the confirmation link', () => {
     expect(isTeacherRequestPath(teacherRequestPath('demo-root-a'))).toBe(true);
     expect(isTeacherRequestPath(teacherRequestPath('demo-root-a', { invite: true }))).toBe(true);
     expect(teacherRequestPath('demo-root-a', { invite: true })).toBe('/dashboard/teachers/new?teacher=demo-root-a&from=invite');
+    expect(teacherOfRequestPath(teacherRequestPath('demo-root-a', { invite: true }))).toBe('demo-root-a');
+    expect(teacherOfRequestPath('/dashboard/teachers/new?teacher=Demo')).toBeNull();
     expect(isTeacherRequestPath('/dashboard/teachers/new?teacher=demo-a&from=elsewhere')).toBe(false);
     expect(isTeacherRequestPath('/dashboard/teachers/new')).toBe(false);
     expect(isTeacherRequestPath('/dashboard/teachers/new?teacher=demo-a&q=x')).toBe(false);
