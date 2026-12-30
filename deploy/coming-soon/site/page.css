@@ -1,0 +1,96 @@
+/* The coming soon page. Colours, type and spacing follow src/design/tokens.ts (Ink Register). */
+@font-face { font-family: Gloock; src: url(fonts/gloock.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Schibsted Grotesk'; src: url(fonts/schibsted-grotesk.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'Gloock Fallback'; src: local('Times New Roman'), local('Liberation Serif'), local('Tinos'); size-adjust: 114.18%; ascent-override: 85.39%; descent-override: 19.71%; line-gap-override: 0%; }
+@font-face { font-family: 'Schibsted Grotesk Fallback'; src: local('Arial'), local('Liberation Sans'), local('Arimo'); size-adjust: 105.53%; ascent-override: 92.54%; descent-override: 24.43%; line-gap-override: 0%; }
+
+:root {
+  color-scheme: dark light;
+  --bg: #121214; --fg: #EAEAEA; --muted: #ABA8A3; --hairline: #2E2E33; --frame: #78756F; --hover: #2C2C31;
+  --pencil: #56544F; --ends: #34343A; --seal: #D32F2F; --jade: #45D98F; --on-jade: #121214; --focus: #F2C14E;
+  --display: Gloock, 'Gloock Fallback', Georgia, serif;
+  --text: 'Schibsted Grotesk', 'Schibsted Grotesk Fallback', system-ui, sans-serif;
+  --gutter: max(clamp(1.25rem, 5vw, 5rem), (100vw - 100rem) / 2);
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #EDEBE5; --fg: #161618; --muted: #4E4C48; --hairline: #D6D4CC; --frame: #7D7A72; --hover: #E2E0D9;
+    --pencil: #A5A299; --ends: #D0CDC4; --seal: #C62828; --jade: #0A6E43; --on-jade: #FFFFFF; --focus: #9A6400;
+  }
+}
+
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--fg); font: 400 1.0625rem/1.55 var(--text); overflow-x: clip; }
+main {
+  display: grid;
+  padding: max(1.5rem, env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
+}
+.name { font: 400 1.375rem/1.2 var(--display); }
+h1 { font: 400 clamp(2.625rem, 11.5vw, 4rem)/1.02 var(--display); letter-spacing: -.015em; margin-top: 2.25rem; }
+h1 span { display: block; }
+.lead { color: var(--muted); font-size: 1.125rem; line-height: 1.5; max-width: 34rem; margin-top: 1.25rem; text-wrap: pretty; }
+.soon { font: 400 1.75rem/1.2 var(--display); margin-top: 1.5rem; }
+
+.figure { margin-top: 1.5rem; }
+.tree { display: block; width: 100%; height: auto; overflow: visible; }
+.tall { max-width: 27rem; margin-inline: auto; }
+.wide { display: none; }
+.pencil { fill: var(--pencil); }
+.ends { fill: var(--ends); }
+.ink { fill: var(--fg); clip-path: inset(0 0 100% 0); }
+.on .ink { clip-path: inset(-4px); }
+.wide .ink { clip-path: inset(0 100% 0 0); }
+.wide .on .ink { clip-path: inset(-4px); }
+.chop { opacity: 0; }
+.on .chop { opacity: 1; }
+.person { fill: var(--bg); stroke: var(--frame); stroke-width: 1.8; }
+.on .person { fill: var(--fg); stroke: var(--fg); }
+.touch { fill: transparent; }
+.can-trace [data-person] { cursor: pointer; }
+.can-trace [data-person]:hover .person { stroke: var(--fg); stroke-width: 3; }
+.seal { fill: var(--seal); }
+.on-seal { fill: #FFFFFF; }
+.jade { fill: var(--jade); }
+.on-jade { fill: var(--on-jade); }
+
+.trace { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; margin-top: 1rem; }
+.trace[hidden] { display: none; }
+button {
+  min-height: 2.75rem; padding: .5rem 1.125rem; border: 1px solid var(--frame); border-radius: 3px;
+  background: none; color: var(--fg); font: 600 .9375rem/1.4 var(--text); cursor: pointer;
+}
+button:hover { background: var(--hover); }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.trace p { color: var(--muted); font-size: .9375rem; }
+
+.facts { list-style: none; padding: 0; margin-top: 3rem; display: grid; gap: 1.5rem; }
+.facts li { border-top: 1px solid var(--hairline); padding-top: 1.125rem; }
+h2 { font: 400 1.375rem/1.25 var(--display); }
+.facts p { color: var(--muted); font-size: 1rem; margin-top: .375rem; max-width: 26rem; text-wrap: pretty; }
+
+@media (min-width: 48rem) {
+  .facts { grid-template-columns: repeat(3, 1fr); gap: 2rem; }
+}
+@media (min-width: 60rem) {
+  main {
+    min-height: 100svh; column-gap: 2.5rem;
+    grid-template: 'words figure' 1fr 'facts facts' auto / minmax(0, 5fr) minmax(0, 6fr);
+    padding-block: 2.25rem;
+  }
+  .words { grid-area: words; display: flex; flex-direction: column; }
+  h1 { font-size: clamp(3.5rem, 5.4vw, 6rem); margin-top: auto; }
+  .soon { margin-bottom: auto; font-size: 2rem; }
+  /* The open ends run off the right edge of the window: the record is not finished. */
+  .figure { grid-area: figure; position: relative; min-height: 34rem; margin: -2.25rem calc(-1 * var(--gutter)) 0 0; }
+  .tall { display: none; }
+  .wide { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+  .trace { position: absolute; left: 0; bottom: 0; }
+  .facts { grid-area: facts; margin-top: 1.75rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Only after a press or a click: the line is inked from the root outwards. */
+  .moving .on .ink { transition: clip-path .2s linear calc((var(--gen) - 1) * .2s); }
+  .moving .on .chop { transition: opacity .15s linear calc(var(--gen) * .2s); }
+}

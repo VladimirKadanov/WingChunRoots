@@ -16,6 +16,8 @@
 #   deploy/staging/staging.sh install-cron         a nightly archive at 02:30 (server time)
 #   deploy/staging/staging.sh demo-logins          how to sign in with the demo accounts
 #   deploy/staging/staging.sh prune-images         remove old app images (deploy does it after a healthy start)
+#   deploy/staging/staging.sh coming-soon on <domain>   the public coming soon page on <domain> and www.<domain>
+#   deploy/staging/staging.sh coming-soon off    take that page down (this site stays as it is)
 #   deploy/staging/staging.sh status | logs [<service>]
 #
 # It never prints a secret: passwords and keys stay in .env and .staging/ (both git-ignored, 0600).
@@ -391,6 +393,40 @@ cmd_install_cron() {
   log "nightly archive at 02:30 server time; the log is $(backup_dir)/backup.log"
 }
 
+# Let's Encrypt checks both names over the internet and allows few failed tries an hour, so the page
+# is switched on only when both already lead to this server and to no other address.
+check_points_here() {
+  local name="$1" ip="$2" v4 v6
+  v4="$(getent ahostsv4 "$name" | awk '{print $1}' | sort -u | tr '\n' ' ' || true)"
+  v6="$(getent ahostsv6 "$name" | awk '{print $1}' | grep -v '^::ffff:' | sort -u | tr '\n' ' ' || true)"
+  [ "${v4% }" = "$ip" ] || die "$name leads to ${v4:-no address }instead of $ip: set its A record at the domain's DNS and try again (a change can take a few hours)"
+  [ -z "$v6" ] || die "$name also has an IPv6 address (AAAA record: ${v6% }) that is not this server: remove that record and try again"
+}
+
+cmd_coming_soon() {
+  need_env
+  local domain="${2:-}" ip name
+  case "${1:-}" in
+    on)
+      [[ "$domain" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ && "$domain" != www.* ]] || die "usage: staging.sh coming-soon on <domain>, for example wingchunroots.com"
+      ip="$(get_env STAGING_HOST)"
+      [[ "$ip" == *.sslip.io && "$ip" != "$domain" ]] || die "STAGING_HOST in .env is not the sslip.io address of this server"
+      ip="${ip%.sslip.io}"
+      ip="${ip//-/.}"
+      for name in "$domain" "www.$domain"; do check_points_here "$name" "$ip"; done
+      set_env COMING_SOON_HOSTS "\"${domain}, www.${domain}\""
+      dc up -d --no-deps caddy
+      log "the coming soon page is on https://${domain} (the certificate can take a minute)"
+      ;;
+    off)
+      set_env COMING_SOON_HOSTS ""
+      dc up -d --no-deps caddy
+      log "the coming soon page is off"
+      ;;
+    *) die "usage: staging.sh coming-soon on <domain> | off" ;;
+  esac
+}
+
 cmd_status() {
   need_env
   dc ps
@@ -416,8 +452,9 @@ case "$command" in
   password) cmd_password ;;
   backup) cmd_backup ;;
   install-cron) cmd_install_cron ;;
+  coming-soon) cmd_coming_soon "$@" ;;
   prune-images) cmd_prune_images ;;
   status) cmd_status ;;
   logs) need_env; dc logs --no-color --tail 200 "$@" ;;
-  *) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

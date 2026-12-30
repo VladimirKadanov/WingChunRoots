@@ -54,3 +54,29 @@ mail.{$STAGING_HOST} {
 		header_up -Authorization
 	}
 }
+
+# The public coming soon page (deploy/coming-soon/site, ADR 0111) on the project's own domain. Off
+# until `staging.sh coming-soon on <domain>` sets COMING_SOON_HOSTS ("<domain>, www.<domain>"); until
+# then the name below is one nobody can reach, over plain HTTP, so Caddy asks for no certificate.
+# Static files only: this block never proxies to the app, and nothing here names the staging address.
+{$COMING_SOON_HOSTS:http://coming-soon.invalid} {
+	header {
+		Strict-Transport-Security "max-age=63072000"
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		# The names of the files never change: browsers ask again, so the real site replaces the page at once.
+		Cache-Control no-cache
+		-Server
+	}
+	encode zstd gzip
+
+	@www header_regexp www Host ^www\.(.+)$
+	redir @www https://{re.www.1}{uri} 302
+
+	root * /srv/coming-soon
+	file_server
+	handle_errors 404 {
+		redir * / 302
+	}
+}
