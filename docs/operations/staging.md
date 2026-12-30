@@ -11,7 +11,7 @@
 
 | Услуга | Роля |
 |---|---|
-| `caddy` | HTTPS (Let's Encrypt) и паролата пред всичко освен `/healthz` и `POST /api/billing/webhook` (подписаните събития на Stripe, вижте „Плащания със Stripe в тестов режим“); `noindex` на всеки отговор; единствената услуга, отворена навън (портове 80 и 443) |
+| `caddy` | HTTPS (Let's Encrypt) и паролата пред всичко освен `/healthz` и `POST /api/billing/webhook` (подписаните събития на Stripe, вижте „Плащания със Stripe в тестов режим“); `noindex` на всеки отговор; по желание и публичната страница „Coming soon“ на собствения домейн; единствената услуга, отворена навън (портове 80 и 443) |
 | `web`, `worker`, `migrate` | приложението от образа `ghcr.io/vladimirkadanov/wingchunroots:sha-<commit>`; сървърът никога не build-ва |
 | `postgres` | PostgreSQL 18 + PostGIS 3.6, томът `wingchunroots_postgres-data` |
 | `seaweedfs` | снимките, логата, плакатите и доказателствата, томът `wingchunroots_seaweedfs-data` |
@@ -171,6 +171,21 @@ BACKUP_AGE_IDENTITY=~/wcr-age-key.txt scripts/restore-drill.sh backups/<име>.
 Caddy пуска без паролата на сайта само `POST /api/billing/webhook`: Stripe не може да прати паролата, а маршрутът сам проверява подписа `Stripe-Signature` на всяко събитие (400 без валиден подпис) и отказва събития с `livemode: true`, докато `BILLING_LIVE` е изключено. Истинските плащания са отделна стъпка: [`stripe-live.md`](stripe-live.md). `staging.sh deploy` рестартира Caddy, когато `Caddyfile` се е променил.
 
 Плаща се с тестовите карти на Stripe, например `4242 4242 4242 4242`, произволна бъдеща дата и произволен CVC. Карта, която се приема и после отказва при подновяване: `4000 0000 0000 0341`; след отказа **Use another card** в **Plan and billing** приема нова карта и опитва плащането пак. Пари се връщат от таблото на Stripe (**Payments → Refund**), а сумата се появява в историята на плащанията. Смяна в края на периода (например федерация от годишно към месечно) е subscription schedule в Stripe. За връщане към тестовия доставчик махнете `BILLING_PROVIDER=stripe` и пуснете `deploy` пак.
+
+## Публичната страница „Coming soon“
+
+Една статична страница (`deploy/coming-soon/site`) на собствения домейн, докато сайтът не е пуснат ([ADR 0111](../adr/0111-coming-soon.md)). Caddy я подава сам, без приложението. Тестовият сайт остава на своя адрес зад паролата.
+
+1. При регистратора на домейна: запис `A` за `@` и запис `A` за `www`, и двата към IP адреса на сървъра. Махнете другите записи `A`, `AAAA` и `CNAME` за тези две имена (страницата „parking“ на регистратора). Записите `MX` и `TXT` не се пипат.
+2. На сървъра, като `deploy`:
+
+```bash
+deploy/staging/staging.sh deploy                            # версия, в която страницата я има
+deploy/staging/staging.sh coming-soon on wingchunroots.com  # проверява DNS и включва страницата
+deploy/staging/staging.sh coming-soon off                   # сваля я; тестовият сайт не се променя
+```
+
+Ако DNS още не е стигнал до сървъра, командата казва кое име къде води и не променя нищо. Промяна в текста или вида минава с обикновен `deploy`. Дървото се рисува наново с `node deploy/coming-soon/build-tree.mts`.
 
 ## Ежедневни команди
 
