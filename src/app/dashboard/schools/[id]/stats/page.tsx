@@ -107,10 +107,12 @@ export default async function SchoolStatsPage({ params, searchParams }: Props) {
   const lead = (
     <>
       Counts only: how often people looked at {view.school.name} on this site. No visitor is known or kept; your own visits, staff and bots are
-      not counted.{' '}
-      <Link href={page} className="link inline-flex min-h-11 items-center">
-        Back to the listing
-      </Link>
+      not counted.
+      <span className="block">
+        <Link href={page} className="link inline-flex min-h-11 items-center">
+          Back to the listing
+        </Link>
+      </span>
     </>
   );
 
@@ -161,7 +163,7 @@ export default async function SchoolStatsPage({ params, searchParams }: Props) {
         </figure>
         {/* Scrolls sideways on a narrow phone: a region that a keyboard can reach and scroll. */}
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Counts by week">
-          <table className="w-full min-w-[34rem] border-collapse text-left text-sm" data-testid="stats-table">
+          <table className="w-full sm:min-w-[34rem] border-collapse text-left text-sm" data-testid="stats-table">
             <caption className="sr-only">Counts by week, {range}</caption>
             <thead>
               <tr className="border-b border-border-strong text-fg-muted">
@@ -169,7 +171,7 @@ export default async function SchoolStatsPage({ params, searchParams }: Props) {
                   Week
                 </th>
                 {COLUMNS.map(([key, label]) => (
-                  <th key={key} scope="col" className="py-2 pr-3 text-right font-normal">
+                  <th key={key} scope="col" className="py-2 pl-2 text-right align-bottom font-normal sm:pr-3">
                     {label}
                   </th>
                 ))}
@@ -179,10 +181,12 @@ export default async function SchoolStatsPage({ params, searchParams }: Props) {
               {weeks.map((w) => (
                 <tr key={w.weekStart} className="border-b border-border-subtle" data-testid="stats-week" data-week={w.weekStart}>
                   <th scope="row" className="py-2 pr-3 font-normal whitespace-nowrap">
-                    {weekLabel(w.weekStart)}
+                    {/* Every column fits a phone: there the week is named by its Monday. */}
+                    <span className="sm:hidden">{dayMonth(w.weekStart)}</span>
+                    <span className="max-sm:hidden">{weekLabel(w.weekStart)}</span>
                   </th>
                   {COLUMNS.map(([key]) => (
-                    <td key={key} className="py-2 pr-3 text-right tabular-nums">
+                    <td key={key} className="py-2 pl-2 text-right tabular-nums sm:pr-3">
                       {w[key]}
                     </td>
                   ))}

@@ -7,6 +7,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 
 import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv, signInAs } from './helpers/auth';
+import { openAdminMenu } from './helpers/phone-layout';
 import { expectNoAxeViolations } from './helpers/ui';
 
 test.beforeAll(loadTestEnv);
@@ -26,6 +27,7 @@ test('@admin an archivist works through the lineages table, the people grid, the
   const lineages = visible(page.getByTestId('archive-lineages'));
   await expect(lineages.locator('[data-lineage="demo-lineage-c"]')).toContainText('% sourced');
   await expect(visible(page.getByTestId('lineages-count'))).toContainText('most people first');
+  await openAdminMenu(page);
   await expect(visible(page.locator('nav').getByRole('link', { name: 'People & records' })).first()).toBeVisible();
 
   // People: the Chinese spelling and the Jyutping both find the demo root.

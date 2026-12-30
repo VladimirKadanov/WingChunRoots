@@ -10,13 +10,16 @@ import { checkRoute, hasStaff2FA } from '@/server/auth/guards';
 import type { Principal } from '@/server/auth/principal';
 import { ScrollStart } from '@/components/shell/scroll-start';
 import { getRequestPrincipal } from '@/server/auth/web';
+import type { AdminNavCounts } from '@/server/services/admin-dashboard';
 import { serverClient } from '@/server/rpc/server';
 
 interface Section {
   href: string;
   label: string;
   also?: readonly string[];
-  count?: 'openReview' | 'systemProblems';
+  count?: keyof AdminNavCounts;
+  /** Left out when the session may open this section too: it does the same and more. */
+  unless?: string;
 }
 
 /** Every section of the control panel, by group. A section shows only when its page would open. */
@@ -24,7 +27,7 @@ export const SECTIONS: readonly { label: string; sections: readonly Section[] }[
   {
     label: 'Overview',
     sections: [
-      { href: '/admin', label: 'Dashboard' },
+      { href: '/admin', label: 'Dashboard', count: 'deletionRequests' },
       { href: '/admin/reports', label: 'Reports' },
     ],
   },
@@ -41,9 +44,10 @@ export const SECTIONS: readonly { label: string; sections: readonly Section[] }[
     label: 'Archive',
     sections: [
       { href: '/admin/archive', label: 'Lineages' },
-      { href: '/admin/archive/people', label: 'People & records', also: ['/admin/archive/photos'] },
+      { href: '/admin/archive/people', label: 'People & records', also: ['/admin/archive/photos', '/admin/review/records'] },
       { href: '/admin/archive/works', label: 'Library' },
-      { href: '/admin/review/records', label: 'Shared records' },
+      // A moderator's way to a record: the lookup under the review queue. "People & records" has it for the others.
+      { href: '/admin/review/records', label: 'Archival records', unless: '/admin/archive/people' },
       { href: '/admin/archive/naming', label: 'Naming requests' },
     ],
   },
@@ -57,7 +61,7 @@ export const SECTIONS: readonly { label: string; sections: readonly Section[] }[
   { label: 'System', sections: [{ href: '/admin/system', label: 'System status', count: 'systemProblems' }] },
 ];
 
-const COUNT_LABELS = { openReview: 'open', systemProblems: 'problems' } as const;
+const COUNT_LABELS = { openReview: 'open', systemProblems: 'problems', deletionRequests: 'account deletion requests' } as const;
 
 /** The labels as t() calls, so the Bulgarian check (src/components/admin/i18n/bg/index.test.ts) sees them. */
 function label(t: AdminT, text: string): string {
@@ -75,7 +79,8 @@ function label(t: AdminT, text: string): string {
     case 'Lineages': return t('Lineages');
     case 'People & records': return t('People & records');
     case 'Library': return t('Library');
-    case 'Shared records': return t('Shared records');
+    case 'Archival records': return t('Archival records');
+    case 'account deletion requests': return t('account deletion requests');
     case 'Naming requests': return t('Naming requests');
     case 'Money': return t('Money');
     case 'Billing': return t('Billing');
@@ -90,13 +95,13 @@ function label(t: AdminT, text: string): string {
 
 export function adminNavGroups(
   principal: Principal,
-  counts: Record<'openReview' | 'systemProblems', number> | null,
+  counts: AdminNavCounts | null,
   t: AdminT,
 ): AdminNavGroup[] {
   return SECTIONS.map((group) => ({
     label: label(t, group.label),
     links: group.sections
-      .filter((section) => checkRoute(section.href, principal).ok)
+      .filter((section) => checkRoute(section.href, principal).ok && !(section.unless && checkRoute(section.unless, principal).ok))
       .map((section) => ({
         href: section.href,
         label: label(t, section.label),

@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { fieldClassName } from '@/components/account/fields';
 import { LoadError } from '@/components/account/load-error';
 import { PageRedirect } from '@/components/account/page-redirect';
+import { ChevronDownIcon } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { messageId } from '@/lib/form-state';
 import { countryName } from '@/lib/regions';
@@ -34,6 +35,8 @@ export const metadata: Metadata = {
 };
 
 const PAGE = '/dashboard/family';
+/** Up to this many cousins every group starts open. */
+const OPEN_COUSINS = 20;
 const COUNTRY = /^[A-Z]{2}$/;
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
@@ -215,22 +218,37 @@ export default async function FamilyPage({ searchParams }: { searchParams: Searc
                   </p>
                 ) : (
                   family.cousins.map((g) => (
-                    <div key={g.teacher.slug} className="grid gap-1" data-testid="family-cousin-group">
-                      <h3 className="mt-2 font-display text-lg">
-                        Students of{' '}
-                        <Link href={`/people/${g.teacher.slug}`} className="link">
+                    // Staging walk 2026-12-29: a large family is hundreds of rows, so each teacher's
+                    // students fold (a <details>: no script), open while the page is still short.
+                    <details
+                      key={g.teacher.slug}
+                      className="group/cousins border-b border-border-subtle"
+                      open={cousins <= OPEN_COUSINS || g.cousins.some((c) => c.followed || c.isNew) || undefined}
+                      data-testid="family-cousin-group"
+                    >
+                      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-2 hover:bg-surface-3 [&::-webkit-details-marker]:hidden">
+                        <span className="grid min-w-0">
+                          <span role="heading" aria-level={3} className="font-display text-lg [overflow-wrap:anywhere]">
+                            Students of <Name name={g.teacher.name} /> <span className="text-fg-muted tabular">· {g.cousins.length}</span>
+                          </span>
+                          <span className="text-sm text-fg-muted">
+                            Trained alongside <Name name={g.via.name} />
+                          </span>
+                        </span>
+                        <ChevronDownIcon size={18} className="shrink-0 transition-transform group-open/cousins:rotate-180 motion-reduce:transition-none" />
+                      </summary>
+                      <p className="text-sm">
+                        <Link href={`/people/${g.teacher.slug}`} className="link inline-flex min-h-11 items-center">
+                          See the profile of&nbsp;
                           <Name name={g.teacher.name} />
                         </Link>
-                      </h3>
-                      <p className="text-sm text-fg-muted">
-                        Trained alongside <Name name={g.via.name} />.
                       </p>
                       <ul className="grid" aria-label={`Students of ${g.teacher.name.value}`}>
                         {g.cousins.map((c) => (
                           <PersonRow key={c.slug} person={c} country={country} />
                         ))}
                       </ul>
-                    </div>
+                    </details>
                   ))
                 )}
               </section>

@@ -16,6 +16,8 @@ import type { DashboardNav as NavData } from '@/server/services/dashboard-nav';
 export interface DashboardNavLink {
   href: string;
   label: string;
+  /** Another address that belongs to this entry, when it lies below a different one. */
+  also?: string;
   /** A count beside the label (unread, waiting), or null. */
   count: number | null;
   /** What the count means, for the accessible name ("3 unread"). */
@@ -34,10 +36,15 @@ const under = (pathname: string, href: string) => pathname === href || pathname.
 /** The link of the page at `pathname`: the longest address it is at or below (/dashboard itself only exactly). */
 export function currentHref(groups: readonly DashboardNavGroup[], pathname: string): string | null {
   let best: string | null = null;
-  for (const { href } of groups.flatMap((g) => g.links)) {
-    const path = href.split('?')[0]!;
-    const matches = path === '/dashboard' ? pathname === '/dashboard' : under(pathname, path);
-    if (matches && (best === null || href.length > best.length)) best = href;
+  let length = 0;
+  for (const { href, also } of groups.flatMap((g) => g.links)) {
+    for (const path of [href.split('?')[0]!, ...(also ? [also] : [])]) {
+      const matches = path === '/dashboard' ? pathname === '/dashboard' : under(pathname, path);
+      if (matches && path.length > length) {
+        best = href;
+        length = path.length;
+      }
+    }
   }
   return best;
 }
@@ -63,7 +70,8 @@ export function dashboardNavGroups(nav: NavData): DashboardNavGroup[] {
   const sifu = nav.accountType === 'sifu' && !nav.staffOnly;
   if (sifu) {
     const teaching = [
-      link('/dashboard/students/requests', 'Student requests', nav.waitingStudentRequests || null, 'waiting'),
+      // The invite link's page belongs to the requests it brings, not to the passports.
+      { ...link('/dashboard/students/requests', 'Student requests', nav.waitingStudentRequests || null, 'waiting'), also: '/dashboard/students/invite' },
       link('/dashboard/students', 'Students’ passports'),
     ];
     if (nav.instructor !== 'verified') teaching.push(link('/dashboard/instructor', 'Instructor verification'));

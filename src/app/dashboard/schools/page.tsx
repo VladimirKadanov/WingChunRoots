@@ -168,9 +168,12 @@ export default async function SchoolsDashboardPage({ searchParams }: { searchPar
                     {[s.city, countryName(s.countryCode)].filter(Boolean).join(', ')} · {s.statusLabel} · last edited or confirmed {formatDay(s.lastActivityAt)}
                   </p>
                   <LocationTag precision={s.locationPrivacy === 'exact' ? 'exact' : 'city'} />
-                  <p className="text-sm" data-testid="own-school-pin">
-                    {PIN_TEXT[s.pin]}
-                  </p>
+                  {/* A hidden school says so once, with its date and what to do, just below. */}
+                  {s.pin === 'activity_hidden' && s.status === 'active' && s.activity.stage !== 'current' ? null : (
+                    <p className="text-sm" data-testid="own-school-pin">
+                      {PIN_TEXT[s.pin]}
+                    </p>
+                  )}
                   {s.openTrialRequests > 0 ? (
                     <p className="text-sm">
                       <Link href={`${PAGE}/${s.id}/inquiries`} className="link inline-flex min-h-11 items-center font-semibold" data-testid="own-school-trials">

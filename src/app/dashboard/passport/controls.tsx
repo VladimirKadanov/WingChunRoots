@@ -18,6 +18,9 @@ import { cx } from '@/lib/cx';
 import { type FormState, IDLE } from '@/lib/form-state';
 import { setVisibilityAction } from './actions';
 
+const radioClass =
+  'size-6 shrink-0 cursor-pointer appearance-none rounded-full border-2 border-border-strong bg-surface-1 checked:border-[7px] checked:border-fg hover:border-fg-muted';
+
 /** One entry's "Make private" / "Make public". */
 export function VisibilityForm({ kind, id, visibility, initial }: { kind: string; id: string; visibility: 'private' | 'public'; initial: FormState | null }) {
   const [state, action, pending] = useActionState(setVisibilityAction, initial ?? IDLE);
@@ -143,11 +146,11 @@ export function CertificateUpload({ count, limit }: { count: number; limit: numb
       <fieldset className="grid gap-1">
         <legend className="text-sm font-semibold">Who sees it</legend>
         <label className="flex min-h-11 cursor-pointer items-center gap-3 text-ui">
-          <input type="radio" name="visibility" value="private" defaultChecked className="size-5" />
+          <input type="radio" name="visibility" value="private" defaultChecked className={radioClass} />
           Private: only you and your teachers
         </label>
         <label className="flex min-h-11 cursor-pointer items-center gap-3 text-ui">
-          <input type="radio" name="visibility" value="public" className="size-5" />
+          <input type="radio" name="visibility" value="public" className={radioClass} />
           Public: shown on your profile where your plan shows certificates
         </label>
       </fieldset>

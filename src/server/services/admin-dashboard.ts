@@ -5,7 +5,7 @@
 // permissions again. Billing figures are for administrators only (as /admin/billing); they come
 // from the test provider and the proposed prices (DEFAULT D09), so nothing is a real charge.
 
-import { and, type AnyColumn, count, eq, gte, inArray, isNull, lt, min, sql } from 'drizzle-orm';
+import { and, type AnyColumn, count, eq, gte, inArray, isNull, lt, min, ne, sql } from 'drizzle-orm';
 
 import { requireStaff2FA } from '../auth/guards';
 import type { Principal, StaffRole } from '../auth/principal';
@@ -47,22 +47,34 @@ export const REVIEW_KIND_GROUPS: readonly { key: string; label: string; kinds: r
 ];
 
 export interface AdminNavCounts {
-  /** Open review cases of every kind (open, in review, needs information). */
+  /** Open cases of the review queue (open, in review, needs information); account deletion requests have their own count. */
   openReview: number;
   /** Failed jobs plus e-mails that could not be delivered: something on the system page needs a look. */
   systemProblems: number;
+  /** Open account deletion requests, carried out on the dashboard: administrators only; 0 for others. */
+  deletionRequests: number;
 }
 
 /** The sidebar's counts: two cheap counts on every control panel page. */
 export async function adminNavCounts(principal: Principal | null): Promise<AdminNavCounts> {
-  requireStaff2FA(principal);
+  const p = requireStaff2FA(principal);
   const db = getDb();
   const [[review], [email], failedJobs] = await Promise.all([
-    db.select({ n: count() }).from(reviewCase).where(inArray(reviewCase.status, OPEN_REVIEW_CASE_STATUSES)),
+    db
+      .select({
+        queue: sql<number>`count(*) FILTER (WHERE ${reviewCase.kind} <> 'deletion_request')`.mapWith(Number),
+        deletions: sql<number>`count(*) FILTER (WHERE ${reviewCase.kind} = 'deletion_request')`.mapWith(Number),
+      })
+      .from(reviewCase)
+      .where(inArray(reviewCase.status, OPEN_REVIEW_CASE_STATUSES)),
     db.select({ n: count() }).from(emailDelivery).where(eq(emailDelivery.status, 'failed')),
     failedJobCount(db),
   ]);
-  return { openReview: review?.n ?? 0, systemProblems: (email?.n ?? 0) + failedJobs };
+  return {
+    openReview: review?.queue ?? 0,
+    systemProblems: (email?.n ?? 0) + failedJobs,
+    deletionRequests: p.user.role === 'admin' ? (review?.deletions ?? 0) : 0,
+  };
 }
 
 export interface DashboardFigure {
@@ -187,7 +199,7 @@ export async function adminDashboard(principal: Principal | null, now: Date = ne
         unassigned: sql<number>`count(*) FILTER (WHERE ${reviewCase.assignedToUserId} IS NULL)`.mapWith(Number),
       })
       .from(reviewCase)
-      .where(inArray(reviewCase.status, OPEN_REVIEW_CASE_STATUSES)),
+      .where(and(inArray(reviewCase.status, OPEN_REVIEW_CASE_STATUSES), ne(reviewCase.kind, 'deletion_request'))),
     db
       .select({ week: week(authUser.createdAt), n: count() })
       .from(authUser)
@@ -214,7 +226,8 @@ export async function adminDashboard(principal: Principal | null, now: Date = ne
     label: g.label,
     open: g.kinds.reduce((total, kind) => total + (openByKind.get(kind) ?? 0), 0),
   }));
-  const open = reviewRows.reduce((total, r) => total + r.n, 0);
+  // As the review queue counts them: account deletion requests are carried out on the dashboard itself.
+  const open = reviewRows.reduce((total, r) => (r.kind === 'deletion_request' ? total : total + r.n), 0);
   const oldest = reviewSummary?.oldest ?? null;
 
   let billing: DashboardBilling | null = null;

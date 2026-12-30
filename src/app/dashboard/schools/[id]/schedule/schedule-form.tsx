@@ -99,9 +99,9 @@ export function ScheduleForm({
         </p>
         <ol className="grid gap-4">
           {rows.map((r, row) => (
-            <li key={row} className="grid gap-3 border-b border-border-subtle pb-4 sm:grid-cols-[minmax(9rem,1fr)_7rem_7rem_minmax(8rem,1.4fr)]" data-testid="schedule-row">
+            <li key={row} className="grid grid-cols-2 gap-3 border-b border-border-subtle pb-4 sm:grid-cols-[minmax(9rem,1fr)_7rem_7rem_minmax(8rem,1.4fr)]" data-testid="schedule-row">
               <span className="sr-only">Class {row + 1}</span>
-              <RowField row={row} name="weekday" label="Day" state={state} defaultValue={r.weekday}>
+              <RowField row={row} name="weekday" label="Day" state={state} defaultValue={r.weekday} className="max-sm:col-span-2">
                 {(p) => (
                   <select id={p.id} name={p.name} defaultValue={p.defaultValue} aria-invalid={p.invalid || undefined} aria-describedby={p.describedBy} className={fieldClassName}>
                     <option value="">No class</option>
@@ -123,7 +123,7 @@ export function ScheduleForm({
                   <input id={p.id} name={p.name} type="time" step={300} defaultValue={p.defaultValue} readOnly={p.readOnly} aria-invalid={p.invalid || undefined} aria-describedby={p.describedBy} className={fieldClassName} />
                 )}
               </RowField>
-              <RowField row={row} name="label" label="Class (optional)" state={state} defaultValue={r.label}>
+              <RowField row={row} name="label" label="Class (optional)" state={state} defaultValue={r.label} className="max-sm:col-span-2">
                 {(p) => (
                   <input
                     id={p.id}

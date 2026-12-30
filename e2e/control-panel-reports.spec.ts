@@ -5,6 +5,7 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 
 import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv, signInAs } from './helpers/auth';
+import { openAdminMenu } from './helpers/phone-layout';
 import { expectNoAxeViolations } from './helpers/ui';
 
 test.beforeAll(loadTestEnv);
@@ -23,9 +24,11 @@ async function as(browser: Browser, who: 'admin' | 'moderator'): Promise<{ page:
 test('@controlpanel @admin reports: from the sidebar, each report, the period form and a CSV download', async ({ browser }) => {
   const { page, close } = await as(browser, 'admin');
   await page.goto('/admin');
+  await openAdminMenu(page);
   await visible(visible(page.getByTestId('admin-nav')).getByRole('link', { name: /^Reports/ })).click();
   await page.waitForURL(/\/admin\/reports$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible();
+  await openAdminMenu(page);
   await expect(visible(visible(page.getByTestId('admin-nav')).locator('a[aria-current="page"]'))).toHaveText(/^Reports/);
   await expect(page.getByTestId('report')).toHaveAttribute('data-report', 'growth');
   await expect(page.getByTestId('growth-total')).toHaveCount(4);

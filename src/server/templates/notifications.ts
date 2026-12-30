@@ -461,7 +461,8 @@ const relationshipApproved: NotificationTemplate<RelationshipNotice & { role: 's
             who(other, 'a student'),
             { text: ` as your student${inLineage(lineageName)}.${shown ? ' The link is now public.' : `${NOT_PUBLIC_YET} You see it under Student requests.`}` },
           ],
-          action: { label: shown ? 'See your students' : 'Make the link public', href: STUDENT_QUEUE },
+          // Whoever is still private, the student's row there says it and offers the one-tap choice when it is the teacher.
+          action: { label: 'See your students', href: STUDENT_QUEUE },
         },
   sample: {
     relationshipId: '0190a5c0-0000-7000-8000-000000000004',

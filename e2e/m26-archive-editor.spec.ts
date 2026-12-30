@@ -13,6 +13,7 @@ import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv, signInAs, type Sig
 import { plainImage } from '../src/server/storage/test-images';
 import { confirmYes } from './helpers/confirm';
 import { letters } from './helpers/evidence';
+import { openAdminMenu } from './helpers/phone-layout';
 import { expectNoAxeViolations } from './helpers/ui';
 
 test.beforeAll(loadTestEnv);
@@ -441,8 +442,10 @@ test('@M26 saving one part of a record keeps what is typed in the others; a work
   await visible(page.getByTestId('library-work-add-form')).getByLabel(/^Title/).first().fill(title);
   await visible(page.getByTestId('library-work-add')).click();
   await page.waitForURL(/[?&]done=added/);
+  await openAdminMenu(page);
   await visible(page.getByTestId('admin-nav')).getByRole('link', { name: 'Library' }).filter({ visible: true }).click();
   await page.waitForURL(/\/admin\/archive\/works$/);
+  await openAdminMenu(page);
   await expect(visible(page.getByTestId('admin-nav')).locator('a[aria-current="page"]').filter({ visible: true })).toHaveText('Library');
   const search = visible(page.getByTestId('library-works-search'));
   await search.getByRole('searchbox').fill(title);

@@ -36,6 +36,7 @@ import { SearchIcon } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button-variants';
 import type { PersonHit } from '@/components/ui/search-palette';
 import { cx } from '@/lib/cx';
+import { catchEarlyKeys } from '@/lib/early-keys';
 import { fieldId, type FormState } from '@/lib/form-state';
 import { placeLine } from '@/lib/regions';
 import { REQUEST_FORM } from '../form-ids';
@@ -138,6 +139,7 @@ export function RequestForm({
   const [announce, setAnnounce] = useState('');
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteLoaded, setPaletteLoaded] = useState(false);
+  const [typed, setTyped] = useState('');
   const chooser = useRef<HTMLButtonElement>(null);
   const [count, setCount] = useState(() => Math.min(Math.max(Number((initial?.values ?? prefill).periodCount) || 1, 1), options.maxPeriods));
   const [periodNote, setPeriodNote] = useState('');
@@ -252,6 +254,7 @@ export function RequestForm({
               aria-haspopup="dialog"
               aria-describedby={teacherError ? `${teacherFieldId}-error` : undefined}
               onClick={() => {
+                catchEarlyKeys(setTyped);
                 setPaletteLoaded(true);
                 setPaletteOpen(true);
               }}
@@ -268,7 +271,7 @@ export function RequestForm({
             </p>
             {paletteLoaded ? (
               <Suspense fallback={null}>
-                <SearchPalette open={paletteOpen} onOpenChange={setPaletteOpen} onSelect={choose} selectLabel="Choose your teacher" addHref="/dashboard/teachers/invite?from=search" />
+                <SearchPalette open={paletteOpen} onOpenChange={setPaletteOpen} initialQuery={typed} onSelect={choose} selectLabel="Choose your teacher" addHref="/dashboard/teachers/invite?from=search" />
               </Suspense>
             ) : null}
           </div>

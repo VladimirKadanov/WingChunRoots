@@ -13,6 +13,7 @@ import { SearchIcon } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button-variants';
 import type { PersonHit, SchoolHit } from '@/components/ui/search-palette';
 import { cx } from '@/lib/cx';
+import { catchEarlyKeys } from '@/lib/early-keys';
 
 const loadPalette = () => import('@/components/ui/search-palette');
 const SearchPalette = lazy(loadPalette);
@@ -38,6 +39,7 @@ export function SearchPick({ inputId, kind = 'person', words, className }: { inp
   );
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
   const [chosen, setChosen] = useState<string | null>(null);
   if (!hydrated) return null;
 
@@ -60,6 +62,7 @@ export function SearchPick({ inputId, kind = 'person', words, className }: { inp
         aria-haspopup="dialog"
         aria-controls={inputId}
         onClick={() => {
+          catchEarlyKeys(setTyped);
           setLoaded(true);
           setOpen(true);
         }}
@@ -81,6 +84,7 @@ export function SearchPick({ inputId, kind = 'person', words, className }: { inp
           <SearchPalette
             open={open}
             onOpenChange={setOpen}
+            initialQuery={typed}
             {...(kind === 'school' ? { onSelectSchool: onSchool } : { onSelect: onPerson })}
             selectLabel={words.dialog}
             selectHint={words.hint}

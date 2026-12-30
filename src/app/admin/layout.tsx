@@ -27,7 +27,7 @@ export default async function AdminLayout({ children, nav }: { children: ReactNo
     <div lang={lang} className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
       {/* P2-10: beside this menu the site rail folds to icons. */}
       <CompactRail />
-      <div data-admin-nav-slot="" className="min-h-[3.75rem] border-b border-border-subtle lg:min-h-0 lg:border-r lg:border-b-0">
+      <div data-admin-nav-slot="" className="min-h-[4.0625rem] border-b border-border-subtle lg:min-h-0 lg:border-r lg:border-b-0">
         <Suspense fallback={null}>{nav}</Suspense>
       </div>
       <div className="min-w-0">{children}</div>

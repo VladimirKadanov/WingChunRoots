@@ -6,6 +6,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 
 import { BASE_URL, closeHelpers, giveOwnAddress, loadTestEnv, signInAs } from './helpers/auth';
+import { openAdminMenu } from './helpers/phone-layout';
 import { expectNoAxeViolations } from './helpers/ui';
 
 test.beforeAll(loadTestEnv);
@@ -61,14 +62,25 @@ test('@controlpanel @admin an administrator reaches the control panel from the a
 
   const nav = visible(page.getByTestId('admin-nav'));
   const current = () => visible(nav.locator('a[aria-current="page"]'));
+  const phone = testInfo.project.name.startsWith('mobile');
+  // On a phone one button names the page and opens the grouped menu (ADR 0110).
+  const button = visible(nav.getByTestId('admin-menu')).locator(':scope > summary');
+  if (phone) {
+    await expect(button).toContainText('Control panel · Dashboard');
+    await openAdminMenu(page);
+  }
   await expect(current()).toHaveText(/^Dashboard/);
-  if (testInfo.project.name.startsWith('mobile')) {
+  if (phone) {
     await visible(nav.getByRole('link', { name: /^Accounts/ })).click();
   } else {
     for (const group of ['Overview', 'Queues', 'Directory', 'Archive', 'Money', 'System']) await expect(nav).toContainText(group);
     await visible(nav.getByRole('link', { name: /^Accounts/ })).click();
   }
   await page.waitForURL(/\/admin\/accounts/);
+  if (phone) {
+    await expect(button).toContainText('Control panel · Accounts');
+    await openAdminMenu(page);
+  }
   await expect(current()).toHaveText(/^Accounts/);
 
   // The accounts table: every account, searchable, with a count line.
@@ -81,6 +93,7 @@ test('@controlpanel @admin an administrator reaches the control panel from the a
 
   // A page below a section marks that section.
   await page.goto('/admin/review');
+  await openAdminMenu(page);
   await expect(current()).toHaveText(/^Review requests/);
   await context.close();
 });
@@ -91,6 +104,7 @@ test('@controlpanel @admin a moderator sees only the sections they may open', as
   const page = await context.newPage();
   await signInAs(page, 'moderator');
   await page.goto('/admin');
+  await openAdminMenu(page);
   const nav = visible(page.getByTestId('admin-nav'));
   await expect(nav.getByRole('link', { name: /^Review requests/ }).first()).toBeAttached();
   await expect(nav.getByRole('link', { name: /^Billing/ })).toHaveCount(0);
