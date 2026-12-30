@@ -139,9 +139,11 @@ reload_caddy_if_changed() {
 # rm` refuses an image a container still uses, so a running or stopped container is never broken.
 # Untagged layers left behind (dangling images) go too; other images (postgres, caddy, ...) stay.
 prune_images() {
-  local current previous ref removed=0
+  local current previous healthy ref removed=0
   current="$(get_env WCR_IMAGE)"
   previous="$(cat .staging/previous-image 2>/dev/null || true)"
+  # Differs from the current one only after a deploy that did not become healthy: the way back.
+  healthy="$(cat .staging/healthy-image 2>/dev/null || true)"
   [ -n "$current" ] || { log "no WCR_IMAGE in .env: nothing pruned"; return 0; }
   local refs
   refs="$(docker image ls --format '{{.Repository}}:{{.Tag}}' "$IMAGE_REPO" | grep -v ':<none>$' || true)"
@@ -149,7 +151,7 @@ prune_images() {
   [ -n "$previous" ] || previous="$(printf '%s\n' "$refs" | grep -vxF "$current" | head -n 1 || true)"
   while read -r ref; do
     [ -n "$ref" ] || continue
-    if [ "$ref" = "$current" ] || [ "$ref" = "$previous" ]; then continue; fi
+    if [ "$ref" = "$current" ] || [ "$ref" = "$previous" ] || [ "$ref" = "$healthy" ]; then continue; fi
     if docker image rm "$ref" >/dev/null 2>&1; then
       removed=$((removed + 1))
     else
@@ -171,23 +173,27 @@ cmd_deploy() {
   local ref="${1:-origin/main}" sha
   git fetch -q origin
   sha="$(git rev-parse --verify "${ref}^{commit}" 2>/dev/null)" || die "unknown commit: $ref"
+  local image="${IMAGE_REPO}:sha-${sha}" before
+  # Before anything changes: without the image, the code, .env and `status` keep the running version.
+  if ! docker pull -q "$image" >/dev/null; then
+    die "image ${image} not available, nothing changed: the 'staging image' workflow builds it on GitHub for every commit on main (about 10 minutes), or run it by hand for another commit"
+  fi
   git -c advice.detachedHead=false checkout -q "$sha"
   log "version ${sha:0:12}"
   pnpm install --frozen-lockfile --silent
-  local before
-  before="$(get_env WCR_IMAGE)"
-  set_env WCR_IMAGE "${IMAGE_REPO}:sha-${sha}"
-  if ! docker pull -q "${IMAGE_REPO}:sha-${sha}" >/dev/null; then
-    die "image ${IMAGE_REPO}:sha-${sha} not found: the 'staging image' workflow builds it on GitHub for every commit on main (about 10 minutes), or run it by hand for another commit"
-  fi
+  # The last version that started healthy, not WCR_IMAGE: that one may be a deploy that failed.
+  # No record yet (the first deploy with this script): WCR_IMAGE is the best answer.
+  before="$(cat .staging/healthy-image 2>/dev/null || get_env WCR_IMAGE)"
+  [ -z "$before" ] || printf '%s\n' "$before" > .staging/healthy-image
+  set_env WCR_IMAGE "$image"
   dc pull -q --ignore-buildable 2>/dev/null || dc pull -q
   dc up -d --remove-orphans
   reload_caddy_if_changed
   wait_healthy
-  if [ -n "$before" ] && [ "$before" != "${IMAGE_REPO}:sha-${sha}" ]; then
-    mkdir -p .staging
+  if [ -n "$before" ] && [ "$before" != "$image" ]; then
     printf '%s\n' "$before" > .staging/previous-image
   fi
+  printf '%s\n' "$image" > .staging/healthy-image
   prune_images
   log "running https://$(get_env STAGING_HOST)"
 }
